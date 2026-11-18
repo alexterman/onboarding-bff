@@ -28,9 +28,9 @@ class FlowLoaderShould {
 
     @Test
     fun `fail naming the document when a flow is invalid`() {
-        assertThatThrownBy { loader.load(mapOf("flow_definitions#7" to flowJson("invalid/unknown-start-step.json"))) }
+        assertThatThrownBy { loader.load(mapOf("flow_definitions#7" to flowJson("invalid/multiple-entry-steps.json"))) }
             .hasMessageContaining("flow_definitions#7")
-            .hasMessageContaining("startStep 'nope' is not a step")
+            .hasMessageContaining("more than one entry step")
     }
 
     @Test

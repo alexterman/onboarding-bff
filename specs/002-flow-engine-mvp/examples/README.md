@@ -3,7 +3,7 @@
 `flow.json` is the single current reference example of our **agreed flow structure**, not a formal executable JSON Schema or a finished integration mapping DSL.
 
 - Business order: phone (`USER_INPUT`) → CAPTCHA (`CHALLENGE`) → initiate OTP (`CHALLENGE`) → confirm OTP (`USER_INPUT`) → address (`USER_INPUT`) → risk (`INTERNAL` async REST) → completion or rejection.
-- `steps` define input/challenge and optional `integration`; `transitions` are **separate at flow level** and may use CEL `when` expressions. `startStep` is explicit.
+- `steps` define input/challenge and optional `integration`; `transitions` are **separate at flow level** and may use CEL `when` expressions. The entry step is the one step with no incoming transition.
 - Any configured integration is invoked **when its step is executed**. Initiating OTP sends SMS via REST; confirming OTP submits entered code via REST. The app only receives user-facing steps (`USER_INPUT`, `CHALLENGE`, `WAIT`, `COMPLETE_ONBOARDING`), never internal REST configuration.
 - CAPTCHA is a first-class explicit challenge step, verified by the backend before completion. Ordering guarantees SMS cannot be reached before it; independent anti-abuse rate/spending controls remain required.
 - `INTERNAL` risk is engine-executed, not shown to the app. Its async REST connector provides a polling ID; engine polls and app receives `WAIT` until the result. Exact pending HTTP representation remains deferred.

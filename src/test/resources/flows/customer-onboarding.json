@@ -2,7 +2,6 @@
   "id": "customer-onboarding",
   "type": "PERSONAL",
   "version": 1,
-  "startStep": "phone",
   "steps": [
     {
       "id": "phone",

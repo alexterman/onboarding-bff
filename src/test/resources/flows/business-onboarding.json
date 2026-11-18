@@ -2,7 +2,6 @@
   "id": "business-onboarding",
   "type": "BUSINESS",
   "version": 1,
-  "startStep": "company",
   "steps": [
     {
       "id": "company",

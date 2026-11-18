@@ -213,7 +213,7 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 
 ### Flow example decisions (2026-11-16)
 
-- A flow JSON definition MUST declare an explicit `startStep`, naming an existing step ID. The engine MUST NOT infer the entry step from array ordering.
+- A flow JSON definition MUST have exactly one step with no incoming transition; that step is the entry step. The engine MUST NOT infer the entry step from array ordering.
 - Step submission history uses the field name `submission_version` (integer, incremented per submission attempt for that step within an onboarding). This is distinct from flow/schema definition versioning and database migration versions.
 - CAPTCHA/bot verification MUST be enforced before initiating SMS **or email OTP/verification delivery** in the example onboarding flow, including the first attempt. The backend enforces the gate; frontend display alone is insufficient.
 

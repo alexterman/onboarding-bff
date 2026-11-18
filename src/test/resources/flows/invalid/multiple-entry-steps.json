@@ -1,0 +1,13 @@
+{
+  "id": "invalid",
+  "type": "PERSONAL",
+  "version": 1,
+  "steps": [
+    { "id": "phone", "type": "USER_INPUT", "schema": { "type": "object" } },
+    { "id": "email", "type": "USER_INPUT", "schema": { "type": "object" } }
+  ],
+  "transitions": [
+    { "from": "phone", "to": "COMPLETE_ONBOARDING" },
+    { "from": "email", "to": "COMPLETE_ONBOARDING" }
+  ]
+}

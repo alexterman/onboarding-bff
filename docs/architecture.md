@@ -93,11 +93,11 @@ The engine is for any adopting organization, not banks only. Client applications
 
 ## Entry step and version nomenclature (2026-11-16)
 
-The flow config declares `startStep` explicitly, independent of step array order. Step submission attempts use an incrementing integer `submission_version`, separate from flow definition versions and database migrations. CAPTCHA gates precede SMS and email OTP sends.
+The flow config has no `startStep`: the start step is the single step with no incoming transition, independent of step array order. Step submission attempts use an incrementing integer `submission_version`, separate from flow definition versions and database migrations. CAPTCHA gates precede SMS and email OTP sends.
 
 ## Decision — Single flow controller and explicit CAPTCHA steps (2026-11-16)
 
-- The **sole flow resolver** reads the configured JSON graph (`startStep`, steps, transitions) and persisted completed-step history to determine the current/next executable step. It validates the permitted sequential path and evaluates forward conditional transitions as necessary.
+- The **sole flow resolver** reads the configured JSON graph (steps, transitions; the start step is the one with no incoming transition) and persisted completed-step history to determine the current/next executable step. It validates the permitted sequential path and evaluates forward conditional transitions as necessary.
 - Incomplete async execution yields `WAIT`; only a successfully completed step permits forward advancement. Back-navigation/resubmission invalidates subsequent completions under the agreed rules.
 - **CAPTCHA is a normal, explicit flow step** with server-side verification. The client sees it through the standard `nextStep` contract. A successful provider validation is persisted as a completed step; later provider-token expiry does **not** undo that completion.
 - If the designer wants CAPTCHA twice, it must appear **twice as two distinct step IDs** in the configured path. The flow controller does not secretly insert CAPTCHA or independently override `nextStep`.

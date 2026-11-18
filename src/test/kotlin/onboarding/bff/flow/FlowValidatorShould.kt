@@ -41,8 +41,13 @@ class FlowValidatorShould {
     }
 
     @Test
-    fun `reject a start step that is not a step`() {
-        assertThat(errors("invalid/unknown-start-step.json")).contains("startStep 'nope' is not a step")
+    fun `reject more than one entry step`() {
+        assertThat(errors("invalid/multiple-entry-steps.json")).contains("more than one entry step: email, phone")
+    }
+
+    @Test
+    fun `reject a flow where every step has an incoming transition`() {
+        assertThat(errors("invalid/no-entry-step.json")).contains("no entry step: every step has an incoming transition")
     }
 
     @Test
@@ -57,6 +62,6 @@ class FlowValidatorShould {
 
     @Test
     fun `reject a step that is not reachable from the start step`() {
-        assertThat(errors("invalid/unreachable-step.json")).contains("step 'code' is not reachable from startStep")
+        assertThat(errors("invalid/unreachable-step.json")).contains("step 'code' is not reachable from the entry step")
     }
 }

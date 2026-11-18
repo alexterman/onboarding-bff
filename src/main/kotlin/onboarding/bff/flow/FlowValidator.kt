@@ -27,7 +27,6 @@ class FlowValidator {
         val ids = flow.steps.map { it.id }
         val errors = mutableListOf<String>()
         ids.groupBy { it }.filterValues { it.size > 1 }.keys.forEach { errors += "duplicate step id '$it'" }
-        if (flow.startStep !in ids) errors += "startStep '${flow.startStep}' is not a step"
         flow.transitions.forEach {
             if (it.from !in ids) errors += "transition from '${it.from}' is not a step"
             if (it.to !in ids && it.to !in TERMINAL_OUTCOMES) errors += "transition to '${it.to}' is neither a step nor a terminal outcome"
@@ -35,11 +34,18 @@ class FlowValidator {
         return errors.ifEmpty { forwardOnly(flow, ids.toSet()) }
     }
 
-    /** No cycles, and every step is reachable from startStep. */
+    /** Exactly one entry step (no incoming transition), no cycles, and every step reachable from it. */
     private fun forwardOnly(
         flow: FlowDefinition,
         ids: Set<String>,
     ): List<String> {
+        val entries = ids - flow.transitions.map { it.to }.toSet()
+        if (entries.size != 1) {
+            return listOf(
+                if (entries.isEmpty()) "no entry step: every step has an incoming transition"
+                else "more than one entry step: ${entries.sorted().joinToString()}",
+            )
+        }
         val next = flow.transitions.groupBy({ it.from }, { it.to })
         val errors = mutableSetOf<String>()
         val visited = mutableSetOf<String>()
@@ -54,8 +60,8 @@ class FlowValidator {
             if (visited.add(step)) next[step].orEmpty().forEach(::visit)
             onPath.remove(step)
         }
-        visit(flow.startStep)
-        (ids - visited).sorted().forEach { errors += "step '$it' is not reachable from startStep" }
+        visit(entries.single())
+        (ids - visited).sorted().forEach { errors += "step '$it' is not reachable from the entry step" }
         return errors.toList()
     }
 }

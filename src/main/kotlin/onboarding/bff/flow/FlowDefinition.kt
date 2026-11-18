@@ -7,7 +7,6 @@ data class FlowDefinition(
     val id: String,
     val type: String,
     val version: Int,
-    val startStep: String,
     val steps: List<StepDefinition>,
     val transitions: List<Transition>,
 )

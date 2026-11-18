@@ -55,7 +55,7 @@ The start endpoint returns a polling ID. Subsequent polls must distinguish pendi
 
 ## Flow JSON baseline — decisions (2026-11-16)
 
-**Resolved:** Explicit `startStep` references a defined step. Step history uses integer `submission_version`. Require CAPTCHA before sending SMS or email verification codes/links; further bot policy optimization is later.
+**Resolved:** The start step is derived: the single step with no incoming transition. Step history uses integer `submission_version`. Require CAPTCHA before sending SMS or email verification codes/links; further bot policy optimization is later.
 
 ## Resolved — CAPTCHA and flow progression (2026-11-16)
 

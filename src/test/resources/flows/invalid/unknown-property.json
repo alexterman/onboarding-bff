@@ -3,7 +3,6 @@
   "type": "PERSONAL",
   "version": 1,
   "verzion": 2,
-  "startStep": "phone",
   "steps": [
     { "id": "phone", "type": "USER_INPUT", "schema": { "type": "object" } }
   ],

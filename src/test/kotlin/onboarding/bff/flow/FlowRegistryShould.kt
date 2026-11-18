@@ -46,7 +46,7 @@ class FlowRegistryShould {
         // Then
         assertThat(registry.findByType("PERSONAL")!!.steps.map { it.id })
             .containsExactly("phone", "captcha", "initiate-otp", "confirm-otp")
-        assertThat(registry.findByType("BUSINESS")!!.startStep).isEqualTo("company")
+        assertThat(registry.findByType("BUSINESS")!!.steps.map { it.id }).containsExactly("company")
     }
 
     @Test
@@ -60,8 +60,8 @@ class FlowRegistryShould {
 
     @Test
     fun `refuse to load an invalid stored flow`() {
-        insertFlow("invalid/unknown-start-step.json")
+        insertFlow("invalid/multiple-entry-steps.json")
 
-        assertThatThrownBy { registry.reload() }.hasMessageContaining("startStep 'nope' is not a step")
+        assertThatThrownBy { registry.reload() }.hasMessageContaining("more than one entry step")
     }
 }

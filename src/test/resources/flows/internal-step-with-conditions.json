@@ -2,7 +2,6 @@
   "id": "risk-check",
   "type": "PERSONAL",
   "version": 1,
-  "startStep": "phone",
   "steps": [
     {
       "id": "phone",

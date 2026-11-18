@@ -100,7 +100,7 @@ Agreed: Support multiple onboarding flows concurrently across industries. Each f
 
 ### 2026-11-16 — Flow entry, attempt naming, OTP gates
 
-**Agreed:** Explicit `startStep` in each flow definition. The integer per-step attempt counter is named `submission_version` (not a schema version). CAPTCHA verified server-side before SMS **and email verification/OTP** dispatch; this includes the first send.
+**Agreed (revised 2026-11-18):** No `startStep`; the entry step is the single step with no incoming transition. The integer per-step attempt counter is named `submission_version` (not a schema version). CAPTCHA verified server-side before SMS **and email verification/OTP** dispatch; this includes the first send.
 
 ### ADR-045 — Single resolver and explicit CAPTCHA steps (agreed 2026-11-16)
 
