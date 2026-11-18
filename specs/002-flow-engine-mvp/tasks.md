@@ -2,7 +2,7 @@
 
 **Status:** Preliminary; refine after feature 001 scaffold is implemented and its API contract is validated.
 
-- [ ] **M001** Validate and load startup flow JSON, including unique IDs, step types, schemas and forward-only transitions.
+- [x] **M001** Validate and load startup flow JSON, including unique IDs, step types, schemas and forward-only transitions.
 - [ ] **M002** Store an onboarding session and resolve the next allowed step from validated JWT and persisted history.
 - [ ] **M003** Implement generic step submission and per-step JSON Schema validation.
 - [ ] **M004** Record each user submission attempt with `submission_version`, timestamp, input and result.

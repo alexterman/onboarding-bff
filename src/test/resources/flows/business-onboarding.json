@@ -1,0 +1,20 @@
+{
+  "id": "business-onboarding",
+  "type": "BUSINESS",
+  "version": 1,
+  "startStep": "company",
+  "steps": [
+    {
+      "id": "company",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "properties": { "name": { "type": "string" } },
+        "required": ["name"]
+      }
+    }
+  ],
+  "transitions": [
+    { "from": "company", "to": "COMPLETE_ONBOARDING" }
+  ]
+}

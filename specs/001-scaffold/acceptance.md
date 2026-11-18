@@ -13,7 +13,7 @@
 | OpenAPI served and used | PASS | `/swagger` returns 200; resource implements the interface generated from `openapi.yaml` |
 | REST Assured smoke test | PASS | 6 tests, 0 failures (placeholders answer 501 with the error envelope; bad requests 400) |
 | JSON validation | PASS (manual) | JSON Schema validator `networknt:2.0.8` verified with a throwaway test; no committed test (see T008) |
-| CI | **NOT VERIFIED** | `.github/workflows/ci.yaml` exists and parses, but the repository has no GitHub remote, so it has never run |
+| CI | PASS | GitHub Actions run #3 on `ce9a66d`: `build` job green in 1m 17s (build, tests with Testcontainers, OpenAPI validation) |
 
 ## Deferred decisions (recorded, not selected)
 

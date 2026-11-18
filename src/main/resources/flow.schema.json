@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Onboarding flow",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "version", "startStep", "steps", "transitions"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "type": { "type": "string", "minLength": 1 },
+    "version": { "type": "integer", "minimum": 1 },
+    "startStep": { "type": "string", "minLength": 1 },
+    "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+    "transitions": { "type": "array", "items": { "$ref": "#/$defs/transition" } }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "not": { "enum": ["COMPLETE_ONBOARDING", "REJECT_ONBOARDING"] } },
+        "type": { "enum": ["USER_INPUT", "CHALLENGE", "INTERNAL"] },
+        "schema": { "type": "object", "$ref": "https://json-schema.org/draft/2020-12/schema" },
+        "integration": { "$ref": "#/$defs/integration" },
+        "challengeType": { "type": "string" },
+        "provider": { "type": "string" },
+        "config": { "type": "object" },
+        "maxAttempts": { "type": "integer", "minimum": 1 },
+        "timeoutSeconds": { "type": "integer", "minimum": 1 }
+      },
+      "if": { "properties": { "type": { "enum": ["USER_INPUT", "CHALLENGE"] } } },
+      "then": { "required": ["schema"] }
+    },
+    "integration": {
+      "type": "object",
+      "required": ["type", "connectivity"],
+      "properties": {
+        "type": { "enum": ["sync-rest", "async-rest"] },
+        "mapping": { "type": "object" },
+        "connectivity": { "type": "object" }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "type": "string", "minLength": 1 },
+        "to": { "type": "string", "minLength": 1 },
+        "when": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

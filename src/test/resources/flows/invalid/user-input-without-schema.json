@@ -1,0 +1,12 @@
+{
+  "id": "invalid",
+  "type": "PERSONAL",
+  "version": 1,
+  "startStep": "phone",
+  "steps": [
+    { "id": "phone", "type": "USER_INPUT" }
+  ],
+  "transitions": [
+    { "from": "phone", "to": "COMPLETE_ONBOARDING" }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "risk-check",
+  "type": "PERSONAL",
+  "version": 1,
+  "startStep": "phone",
+  "steps": [
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
+      "schema": { "type": "object", "properties": { "phone": { "type": "string" } } }
+    },
+    { "id": "risk", "type": "INTERNAL" }
+  ],
+  "transitions": [
+    { "from": "phone", "to": "risk" },
+    { "from": "risk", "to": "COMPLETE_ONBOARDING", "when": "result.score >= 70" },
+    { "from": "risk", "to": "REJECT_ONBOARDING", "when": "result.score < 70" }
+  ]
+}

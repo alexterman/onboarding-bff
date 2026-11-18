@@ -5,4 +5,5 @@
                       https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <include file="/db/001_create_scaffold_marker_table.xml"/>
+    <include file="/db/002_create_flow_definitions.xml"/>
 </databaseChangeLog>
