@@ -1,0 +1,23 @@
+{
+  "id": "rejected-onboarding",
+  "type": "REJECTED",
+  "version": 1,
+  "steps": [
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
+      "schema": { "type": "object", "properties": { "phone": { "type": "string" } } }
+    },
+    {
+      "id": "onboarding-rejected",
+      "type": "REJECT_ONBOARDING",
+      "payload": {
+        "call": { "method": "GET", "url": "/api/v1/help/rejected" },
+        "message": "We could not open an account for you."
+      }
+    }
+  ],
+  "transitions": [
+    { "from": "phone", "to": "onboarding-rejected" }
+  ]
+}

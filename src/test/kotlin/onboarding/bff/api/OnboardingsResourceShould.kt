@@ -1,35 +1,139 @@
 package onboarding.bff.api
 
+import io.agroal.api.AgroalDataSource
 import io.quarkus.test.common.QuarkusTestResource
 import io.quarkus.test.common.http.TestHTTPEndpoint
 import io.quarkus.test.junit.QuarkusTest
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
 import io.restassured.response.ValidatableResponse
+import jakarta.inject.Inject
 import onboarding.bff.api.resources.OnboardingsResource
 import onboarding.bff.configs.PostgresTestResource
 import onboarding.bff.configs.RestAssuredTestResource
 import org.assertj.core.api.Assertions.assertThat
+import onboarding.bff.flow.FlowRegistry
+import onboarding.bff.flow.countRows
+import onboarding.bff.flow.runSql
+import onboarding.bff.flow.insertActiveFlow
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 @QuarkusTest
 @QuarkusTestResource(RestAssuredTestResource::class)
 @QuarkusTestResource(PostgresTestResource::class)
 @TestHTTPEndpoint(OnboardingsResource::class)
 class OnboardingsResourceShould {
-    @Test
-    fun `answer start onboarding with the error envelope while not implemented`() {
-        val response = post("", """{"type": "retail"}""", 501)
+    @Inject
+    private lateinit var dataSource: AgroalDataSource
 
-        assertThat(response.errorCode()).isEqualTo("NOT_IMPLEMENTED")
+    @Inject
+    private lateinit var registry: FlowRegistry
+
+    @BeforeEach
+    fun seedFlow() {
+        dataSource.insertActiveFlow("customer-onboarding.json")
+        registry.reload()
+    }
+
+    @AfterEach
+    fun cleanUp() {
+        dataSource.runSql("DELETE FROM onboarding_sessions")
+        dataSource.runSql("DELETE FROM flow_definitions")
+        registry.reload()
+    }
+
+    @Test
+    fun `run a customer through every step of the flow until the onboarding is completed`() {
+        // Given
+        val started = post("", """{"type": "PERSONAL"}""", 200)
+        val jwt = started.extract().path<String>("session.jwt")
+
+        // When / Then
+        assertThat(started.extract().path<String>("nextStep.id")).isEqualTo("phone")
+        assertThat(started.extract().path<String>("nextStep.type")).isEqualTo("USER_INPUT")
+        assertThat(started.extract().path<List<String>>("nextStep.schema.required")).containsExactly("phone")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboarding_sessions WHERE flow_type = 'PERSONAL' AND status = 'IN_PROGRESS'"))
+            .isEqualTo(1)
+
+        listOf("phone", "captcha", "initiate-otp", "confirm-otp").forEach { stepId ->
+            val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
+            assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo(stepId)
+            completeSteps(stepId)
+        }
+
+        val completed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
+        assertThat(completed.extract().path<String>("nextStep.type")).isEqualTo("COMPLETE_ONBOARDING")
+        assertThat(completed.extract().path<String>("nextStep.payload.call.url")).isEqualTo("/api/v1/home")
+        assertThat(completed.extract().path<String>("nextStep.payload.jwt")).isEqualTo("example-app-token")
+    }
+
+    @Test
+    fun `reject starting an onboarding of an unknown flow type`() {
+        val response = post("", """{"type": "UNKNOWN"}""", 400)
+
+        assertThat(response.errorCode()).isEqualTo("UNKNOWN_FLOW_TYPE")
+        assertThat(response.asMap()).doesNotContainKey("nextStep")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboarding_sessions")).isZero()
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "phone captcha | initiate-otp",
+        "phone captcha initiate-otp captcha | initiate-otp",
+        "phone captcha initiate-otp captcha captcha initiate-otp captcha phone | captcha",
+        delimiter = '|',
+    )
+    fun `answer next step following the last valid completed step`(
+        completedStepHistory: String,
+        expectedNextStepId: String,
+    ) {
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+        completeSteps(*completedStepHistory.trim().split(" ").toTypedArray())
+
+        val response = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
+
+        assertThat(response.extract().path<String>("nextStep.id")).isEqualTo(expectedNextStepId.trim())
+    }
+
+    @Test
+    fun `answer next step with the rejection step and its payload`() {
+        dataSource.insertActiveFlow("rejected-onboarding.json")
+        registry.reload()
+        val jwt = post("", """{"type": "REJECTED"}""", 200).extract().path<String>("session.jwt")
+        completeSteps("phone")
+
+        val response = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
+
+        assertThat(response.extract().path<String>("nextStep.type")).isEqualTo("REJECT_ONBOARDING")
+        assertThat(response.extract().path<String>("nextStep.payload.message")).isEqualTo("We could not open an account for you.")
+    }
+
+    @Test
+    fun `reject next step with a jwt that is not valid`() {
+        val response = post("/next-step", """{"session": {"jwt": "eyJ"}}""", 401)
+
+        assertThat(response.errorCode()).isEqualTo("INVALID_SESSION")
         assertThat(response.asMap()).doesNotContainKey("nextStep")
     }
 
     @Test
-    fun `answer next step with the error envelope while not implemented`() {
-        val response = post("/next-step", """{"session": {"jwt": "eyJ"}}""", 501)
+    fun `reject next step when the session no longer exists`() {
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+        dataSource.runSql("DELETE FROM onboarding_sessions")
 
-        assertThat(response.errorCode()).isEqualTo("NOT_IMPLEMENTED")
+        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 401).errorCode().let { assertThat(it).isEqualTo("INVALID_SESSION") }
+    }
+
+    @Test
+    fun `reject next step when the session has expired`() {
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+        dataSource.runSql("UPDATE onboarding_sessions SET expires_at = now() - interval '1 minute'")
+
+        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 401).errorCode().let { assertThat(it).isEqualTo("INVALID_SESSION") }
     }
 
     @Test
@@ -64,6 +168,15 @@ class OnboardingsResourceShould {
         val response = post("", """{"type": """, 400)
 
         assertThat(response.errorCode()).isEqualTo("INVALID_REQUEST")
+    }
+
+    private fun completeSteps(vararg stepIds: String) {
+        stepIds.forEachIndexed { index, stepId ->
+            dataSource.runSql(
+                "INSERT INTO step_submissions (onboarding_id, step_id, submission_version, input, outcome) " +
+                    "SELECT id, '$stepId', ${index + 1}, '{}', 'COMPLETED' FROM onboarding_sessions",
+            )
+        }
     }
 
     private fun post(

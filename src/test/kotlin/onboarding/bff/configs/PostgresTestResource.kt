@@ -1,7 +1,7 @@
 package onboarding.bff.configs
 
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager
-import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 
 class PostgresTestResource : QuarkusTestResourceLifecycleManager {

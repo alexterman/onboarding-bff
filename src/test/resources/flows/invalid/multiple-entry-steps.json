@@ -4,10 +4,11 @@
   "version": 1,
   "steps": [
     { "id": "phone", "type": "USER_INPUT", "schema": { "type": "object" } },
-    { "id": "email", "type": "USER_INPUT", "schema": { "type": "object" } }
+    { "id": "email", "type": "USER_INPUT", "schema": { "type": "object" } },
+    { "id": "done", "type": "COMPLETE_ONBOARDING" }
   ],
   "transitions": [
-    { "from": "phone", "to": "COMPLETE_ONBOARDING" },
-    { "from": "email", "to": "COMPLETE_ONBOARDING" }
+    { "from": "phone", "to": "done" },
+    { "from": "email", "to": "done" }
   ]
 }

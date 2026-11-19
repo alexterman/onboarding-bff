@@ -50,12 +50,12 @@
 | ADR-022 | Step response includes refreshed `session.jwt`, `nextStep`, `additionalAttributes`; no separate `status` or duplicated JWT `expiresAt` | Agreed |
 | ADR-023 | Form `nextStep` returns full JSON Schema, not a list of fields; `userInput` validated server-side | Agreed |
 | ADR-024 | `WAIT` is a `nextStep` instruction with optional poll interval | Agreed |
-| ADR-025 | `COMPLETE_ONBOARDING` is a success instruction; terminal rejection is a separate HTTP error payload with no `nextStep` | Agreed |
+| ADR-025 | `COMPLETE_ONBOARDING` is a success instruction; terminal rejection is a separate HTTP error payload with no `nextStep` | Superseded 2026-11-19 by the decision below |
 | ADR-026 | Client and server may exchange dynamic `additionalAttributes`; integrations must use explicit mappings and trust boundaries | Agreed |
 | ADR-027 | `session.jwt` refreshed on each successful request, subject to absolute expiry / concurrent refresh safeguards | Agreed direction |
 | ADR-028 | No additional public step execution ID or idempotency-key requirement for now | Deferred deliberately |
 
-**Supersedes:** ADR-019's unresolved public terminal representation: client uses `COMPLETE_ONBOARDING` on success and a separate error payload on rejection. Whether internal terminal nodes are used is an implementation detail. Previous contract placeholder responses with top-level `state` / `sessionId` are superseded.
+**Supersedes:** ADR-019's unresolved terminal representation (resolved 2026-11-19 below). Previous contract placeholder responses with top-level `state` / `sessionId` are superseded.
 
 ## Decision — CEL forward branching (2026-11-15)
 
@@ -116,9 +116,19 @@ Steps have an explicit input schema, while the `integration` object is optional 
 
 `initiate-otp` is a mobile-facing `CHALLENGE` step with an OTP-delivery REST integration; `confirm-otp` is a `USER_INPUT` step with a code schema and an OTP-verification REST integration. The next business step after successful phone confirmation is address collection; risk assessment follows address. They are separate steps with transitions at flow level. The previous example using an app-facing `INTERNAL` send-SMS step and `CHALLENGE` confirmation is superseded. Integration remains optional for any step.
 
-### 2026-11-16 — Resolving a WAIT into terminal outcomes (agreed)
+### 2026-11-16 — Resolving a WAIT into a terminal ending (agreed)
 
-`COMPLETE_ONBOARDING` and `REJECT_ONBOARDING` are terminal **flow-transition outcomes**, not step definitions. After a risk step waits asynchronously, mobile polling uses the ordinary next-step endpoint: on approval the engine returns HTTP 200 with `nextStep.type = COMPLETE_ONBOARDING`, refreshed `session`, and permitted `additionalAttributes`; on rejection it returns a separate error response (illustrative HTTP 403, `ONBOARDING_REJECTED`) with no `nextStep`.
+Superseded by the 2026-11-19 decision: the ending is a terminal step. After a risk step waits asynchronously, mobile polling uses the ordinary next-step endpoint and receives the terminal step the resolver selects, as HTTP 200.
+
+### Decision — terminal steps (2026-11-19)
+
+| ID | Decision | Status |
+|---|---|---|
+| ADR-046 | The end of an onboarding is a **terminal step** defined in the flow: type `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`. A transition leads to it like to any step. | Agreed |
+| ADR-047 | A terminal step has no outgoing transitions; every other step must have at least one. The validator enforces both. | Agreed |
+| ADR-048 | Both terminal steps are returned as HTTP 200 `nextStep` with `id`, `type` and a generic flow-defined `payload` (what the app should call next, a new token, an explanation for the user). The engine does not interpret the payload. | Agreed |
+| ADR-049 | Business rejection is no longer a separate HTTP error payload; it is a `REJECT_ONBOARDING` step. Technical failures and invalid sessions remain error responses. | Agreed, reverses ADR-025 |
+| ADR-050 | Testing approach: integration tests through the API first, JSON fixtures, per-test data setup and cleanup, unit tests only as approved exceptions. See [testing-strategy.md](testing-strategy.md) | Agreed 2026-11-19 |
 
 ### Decision — canonical sequential example and readiness (2026-11-16)
 

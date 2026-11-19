@@ -25,7 +25,7 @@
 - Choose counter store and consistency model under distributed concurrent requests.
 - Define safe customer recovery when throttled without allowing attackers to force long phone lockouts.
 
-11. **RESOLVED — Public terminal contract:** success returns `nextStep.type = COMPLETE_ONBOARDING`; rejection returns separate HTTP error payload with no `nextStep`. Internal representation is implementation-specific.
+11. **RESOLVED — Public terminal contract (revised 2026-11-19):** the ending is a terminal step, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`, returned as HTTP 200 `nextStep` with a generic `payload`.
 
 ## API contract — agreed versus unresolved (2026-11-15)
 

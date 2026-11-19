@@ -17,7 +17,7 @@ Run the first valuable configurable onboarding journey, end to end, through the 
 5. On `confirm-otp`, invoke configured REST validation, enforce configured attempt policy and advance on valid input.
 6. Persist session state and every submitted step attempt with integer `submission_version`, timestamp, data and result. Resume by validated JWT `onboardingId` when an unexpired session exists.
 7. Return a new signed session JWT on each successful call; only completed steps renew expiry. Client polling does not renew expiry; expired data is deleted.
-8. Success returns `nextStep.type: COMPLETE_ONBOARDING`; business rejection returns a separate error payload. No internal step is surfaced as `nextStep`.
+8. The ending is a terminal step: success returns `nextStep.type: COMPLETE_ONBOARDING`, rejection returns `nextStep.type: REJECT_ONBOARDING`, both HTTP 200 with a generic flow-defined `payload`. No internal step is surfaced as `nextStep`.
 9. Preserve the architecture for future async REST steps (`WAIT`), backend polling, CEL transitions and later provisioning without requiring that entire feature in the initial OTP slice.
 
 ## Security

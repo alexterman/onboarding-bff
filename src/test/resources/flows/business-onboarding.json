@@ -11,9 +11,10 @@
         "properties": { "name": { "type": "string" } },
         "required": ["name"]
       }
-    }
+    },
+    { "id": "done", "type": "COMPLETE_ONBOARDING" }
   ],
   "transitions": [
-    { "from": "company", "to": "COMPLETE_ONBOARDING" }
+    { "from": "company", "to": "done" }
   ]
 }

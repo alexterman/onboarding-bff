@@ -6,4 +6,5 @@
 
     <include file="/db/001_create_scaffold_marker_table.xml"/>
     <include file="/db/002_create_flow_definitions.xml"/>
+    <include file="/db/003_create_onboarding_sessions.xml"/>
 </databaseChangeLog>

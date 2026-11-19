@@ -28,8 +28,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-slf4j:1.10.2")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("com.networknt:json-schema-validator:2.0.8")
+    implementation("com.auth0:java-jwt:4.5.0")
     implementation("io.quarkus:quarkus-jdbc-postgresql")
     implementation("io.quarkus:quarkus-liquibase")
+    implementation("io.quarkiverse.jooq:quarkus-jooq:2.2.0")
     implementation("io.quarkus:quarkus-smallrye-health")
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
 
@@ -56,6 +58,34 @@ allOpen {
     annotation("jakarta.enterprise.context.ApplicationScoped")
     annotation("io.quarkus.test.junit.QuarkusTest")
 }
+
+// jOOQ code generation: a throwaway Postgres (Testcontainers) runs the production Liquibase changelog and jOOQ generates
+// Kotlin from the resulting schema, so the generated code always matches the migrations.
+val jooqVersion = "3.20.3"
+val jooqOutput = layout.buildDirectory.dir("generated/jooq")
+val codegen: SourceSet by sourceSets.creating
+
+dependencies {
+    "codegenImplementation"(enforcedPlatform("$quarkusPlatformGroupId:$quarkusPlatformArtifactId:$quarkusPlatformVersion"))
+    "codegenImplementation"("org.jooq:jooq-codegen:$jooqVersion")
+    "codegenImplementation"("org.testcontainers:testcontainers-postgresql:2.0.2")
+    "codegenImplementation"("org.liquibase:liquibase-core")
+    "codegenImplementation"("org.postgresql:postgresql")
+}
+
+val generateJooq by tasks.registering(JavaExec::class) {
+    classpath = codegen.runtimeClasspath + files("src/main/resources")
+    mainClass.set("onboarding.codegen.GenerateJooqKt")
+    args(jooqOutput.get().asFile.path)
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) })
+    inputs.dir("src/main/resources/db")
+    outputs.dir(jooqOutput)
+    environment("TESTCONTAINERS_RYUK_DISABLED", "true")
+}
+
+sourceSets["main"].kotlin.srcDir(jooqOutput)
+
+tasks.named("compileKotlin") { dependsOn(generateJooq) }
 
 tasks.withType<Test> {
     systemProperty("java.util.logging.manager", "org.jboss.logmanager.LogManager")

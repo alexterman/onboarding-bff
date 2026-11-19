@@ -9,6 +9,8 @@ import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.Response
 import onboarding.bff.api.generated.model.ErrorResponse
 import onboarding.bff.api.generated.model.ErrorResponseError
+import onboarding.bff.flow.InvalidSessionException
+import onboarding.bff.flow.UnknownFlowTypeException
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper
 
 private val logger = KotlinLogging.logger {}
@@ -46,10 +48,28 @@ class ExceptionMappers {
         return invalidRequest()
     }
 
-    private fun invalidRequest(): Response =
+    @ServerExceptionMapper
+    fun mapUnknownFlowType(exception: UnknownFlowTypeException): Response {
+        logger.debug { exception.message }
+        return errorResponse(Response.Status.BAD_REQUEST, "UNKNOWN_FLOW_TYPE", "The flow type is not available.")
+    }
+
+    @ServerExceptionMapper
+    fun mapInvalidSession(exception: InvalidSessionException): Response {
+        logger.debug { exception.message }
+        return errorResponse(Response.Status.UNAUTHORIZED, "INVALID_SESSION", "The session is not valid.")
+    }
+
+    private fun invalidRequest(): Response = errorResponse(Response.Status.BAD_REQUEST, INVALID_REQUEST, "The request is invalid.")
+
+    private fun errorResponse(
+        status: Response.Status,
+        code: String,
+        message: String,
+    ): Response =
         Response
-            .status(Response.Status.BAD_REQUEST)
+            .status(status)
             .type(MediaType.APPLICATION_JSON)
-            .entity(ErrorResponse(ErrorResponseError(INVALID_REQUEST, "The request is invalid.")))
+            .entity(ErrorResponse(ErrorResponseError(code, message)))
             .build()
 }

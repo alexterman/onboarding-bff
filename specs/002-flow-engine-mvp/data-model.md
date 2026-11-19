@@ -5,9 +5,9 @@
 | Entity | Candidate fields / role |
 |---|---|
 | `FlowDefinition` | `flowId`, `version`, `schemaVersion`, immutable document, activation policy |
-| `StepDefinition` | `stepId` (business-defined screen or system activity), `inputSchema` (one or many fields), `outputSchema`, optional `action` (none / REST / async, including on-submit action), explicit mappings, forward-only transitions, predicates |
-| `OnboardingSession` | `onboardingId` (authoritative JWT claim and DB lookup key), flow version ref, lifecycle status, current step, timestamps, authorization reference |
-| `StepExecution` | session, step, `submission_version` (integer attempt counter), timestamp, status, input/output references, started/completed times |
+| `StepDefinition` | `stepId` (business-defined screen or system activity), `type` (`USER_INPUT`, `CHALLENGE`, `INTERNAL`, or terminal `COMPLETE_ONBOARDING` / `REJECT_ONBOARDING`), `inputSchema` (one or many fields), `outputSchema`, optional `action` (none / REST / async, including on-submit action), explicit mappings, generic `payload` (terminal steps), forward-only transitions, predicates |
+| `OnboardingSession` | `onboardingId` (authoritative JWT claim and DB lookup key), `flowType`, `status` (`IN_PROGRESS`, `COMPLETED`, `REJECTED`), `createdAt`, `expiresAt`. The current step is not stored: it is derived from the history of completed steps. |
+| `StepExecution` (table `step_submissions`) | `onboardingId`, `stepId`, `submission_version` (integer attempt counter), timestamp, `input`, `outcome` (`COMPLETED`, or not completed: pending, rejected, failed). Only `COMPLETED` rows move the flow forward. |
 | `PendingAction` | `onboardingId`, step/action reference, deadline, dispatch status, external result status |
 | `TransitionRecord` | from/to steps, reason, version, timestamp, sequence number |
 | `OutboxMessage` | message ID, type, correlation, dispatch status, retry metadata (if outbox adopted) |

@@ -17,13 +17,14 @@
       "additionalProperties": false,
       "required": ["id", "type"],
       "properties": {
-        "id": { "type": "string", "minLength": 1, "not": { "enum": ["COMPLETE_ONBOARDING", "REJECT_ONBOARDING"] } },
-        "type": { "enum": ["USER_INPUT", "CHALLENGE", "INTERNAL"] },
+        "id": { "type": "string", "minLength": 1 },
+        "type": { "enum": ["USER_INPUT", "CHALLENGE", "INTERNAL", "COMPLETE_ONBOARDING", "REJECT_ONBOARDING"] },
         "schema": { "type": "object", "$ref": "https://json-schema.org/draft/2020-12/schema" },
         "integration": { "$ref": "#/$defs/integration" },
         "challengeType": { "type": "string" },
         "provider": { "type": "string" },
         "config": { "type": "object" },
+        "payload": { "type": "object" },
         "maxAttempts": { "type": "integer", "minimum": 1 },
         "timeoutSeconds": { "type": "integer", "minimum": 1 }
       },

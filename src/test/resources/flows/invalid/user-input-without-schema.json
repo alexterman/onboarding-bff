@@ -3,9 +3,10 @@
   "type": "PERSONAL",
   "version": 1,
   "steps": [
-    { "id": "phone", "type": "USER_INPUT" }
+    { "id": "phone", "type": "USER_INPUT" },
+    { "id": "done", "type": "COMPLETE_ONBOARDING" }
   ],
   "transitions": [
-    { "from": "phone", "to": "COMPLETE_ONBOARDING" }
+    { "from": "phone", "to": "done" }
   ]
 }

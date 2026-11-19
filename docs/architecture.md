@@ -54,7 +54,7 @@ Internet traffic -> gateway/admission -> authorized onboarding API -> flow engin
 - **Storage-only:** persist the schema-validated input and advance.
 - **REST:** call allowlisted configured endpoint with explicit input/header mapping and retry/business response policy.
 - **Async:** call a customer-owned REST connector to start background work, store the returned polling ID, and poll the connector while `WAITING`. No native broker client is required.
-- **Terminal:** allow successful completion and unsuccessful termination. **Open:** special terminal step versus terminal transition.
+- **Terminal:** successful completion and rejection are terminal steps (`COMPLETE_ONBOARDING`, `REJECT_ONBOARDING`) with a generic `payload`; they have no outgoing transitions.
 
 A customer-input step may invoke an action before advancing. CAPTCHA is an explicitly configured step in the flow, not a separately injected `nextStep`; its successful verification is recorded in persisted step history. Independent spending, rate, and abuse limits still protect chargeable actions. A business step can contain one or many fields.
 

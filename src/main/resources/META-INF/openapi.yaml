@@ -29,8 +29,6 @@ paths:
           $ref: '#/components/responses/NextStepResponse'
         '400':
           $ref: '#/components/responses/Error'
-        '501':
-          $ref: '#/components/responses/Error'
   /api/v1/onboardings/next-step:
     post:
       tags: [onboardings]
@@ -50,8 +48,6 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '403':
-          $ref: '#/components/responses/Error'
-        '501':
           $ref: '#/components/responses/Error'
   /api/v1/onboardings/steps:
     post:
@@ -147,6 +143,7 @@ components:
         - $ref: '#/components/schemas/InputStep'
         - $ref: '#/components/schemas/WaitStep'
         - $ref: '#/components/schemas/CompleteOnboardingStep'
+        - $ref: '#/components/schemas/RejectOnboardingStep'
     InputStep:
       type: object
       required: [id, type, schema]
@@ -173,11 +170,30 @@ components:
           description: Optional polling advice, not a guarantee
     CompleteOnboardingStep:
       type: object
-      required: [type]
+      required: [id, type]
       properties:
+        id:
+          type: string
         type:
           type: string
           enum: [COMPLETE_ONBOARDING]
+        payload:
+          allOf:
+            - $ref: '#/components/schemas/JsonObject'
+          description: Flow-defined content telling the app what to do next, for example the call to make or a new token.
+    RejectOnboardingStep:
+      type: object
+      required: [id, type]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [REJECT_ONBOARDING]
+        payload:
+          allOf:
+            - $ref: '#/components/schemas/JsonObject'
+          description: Flow-defined content helping the user understand what to do next.
     ErrorResponse:
       type: object
       required: [error]
@@ -188,7 +204,7 @@ components:
           properties:
             code:
               type: string
-              example: ONBOARDING_REJECTED
+              example: INVALID_SESSION
             message:
               type: string
               description: Safe for end users; never exposes internal decisions

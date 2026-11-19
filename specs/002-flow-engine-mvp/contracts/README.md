@@ -65,24 +65,44 @@ The app polls the next-step endpoint; `retryAfterSeconds` is optional advice, no
 ```json
 {
   "session": { "jwt": "eyJ...refreshed" },
-  "nextStep": { "type": "COMPLETE_ONBOARDING" },
-  "additionalAttributes": { "customerId": "12345", "accessToken": "eyJ..." }
+  "nextStep": {
+    "id": "onboarding-completed",
+    "type": "COMPLETE_ONBOARDING",
+    "payload": { "call": { "method": "GET", "url": "/api/v1/home" }, "jwt": "eyJ..." }
+  },
+  "additionalAttributes": { "customerId": "12345" }
 }
 ```
 
-The final app token is an *example*, not necessarily issued by the engine: trusted integrations can make explicitly mapped outputs available to the app. `COMPLETE_ONBOARDING` is an app-facing instruction; the engine records a terminal outcome internally.
+The `payload` is generic and defined by the flow; the call and the token above are *examples*. The engine does not interpret it.
 
-After an asynchronous risk step returns `WAIT`, the mobile polls the existing next-step API. Once the backend finishes and the flow resolver selects `COMPLETE_ONBOARDING`, the response is HTTP 200 with the normal `session`, `nextStep: { "type": "COMPLETE_ONBOARDING" }`, and `additionalAttributes`. If it selects `REJECT_ONBOARDING`, respond with a separate HTTP error payload (illustrative HTTP 403 and `ONBOARDING_REJECTED`); never return a `nextStep` on rejection. `COMPLETE_ONBOARDING` and `REJECT_ONBOARDING` are **terminal transition outcomes, not step definitions**.
+After an asynchronous risk step returns `WAIT`, the mobile polls the existing next-step API. Once the backend finishes, the flow resolver selects a terminal step and the response is HTTP 200 with the normal `session` and that step as `nextStep`: `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`, each with its generic `payload`. Both are **terminal steps** defined in the flow.
 
-## Errors and business rejection
+## Rejection and errors
 
-No `nextStep` in error responses. Onboarding rejection returns an appropriate HTTP error and a **separate** error payload. HTTP 403 with `ONBOARDING_REJECTED` is the agreed illustrative risk-rejection response; the exact general error-code/status mapping remains open:
+Business rejection is a terminal step, HTTP 200:
+
+```json
+{
+  "session": { "jwt": "eyJ...refreshed" },
+  "nextStep": {
+    "id": "onboarding-rejected",
+    "type": "REJECT_ONBOARDING",
+    "payload": {
+      "call": { "method": "GET", "url": "/api/v1/help/rejected" },
+      "message": "We could not open an account for you."
+    }
+  }
+}
+```
+
+Technical failures and invalid sessions return a **separate** error payload with no `nextStep`; the exact general error-code/status mapping remains open:
 
 ```json
 {
   "error": {
-    "code": "ONBOARDING_REJECTED",
-    "message": "We cannot complete your onboarding."
+    "code": "INVALID_SESSION",
+    "message": "The session is not valid."
   }
 }
 ```

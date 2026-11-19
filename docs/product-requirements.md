@@ -133,7 +133,7 @@ Choose service -> phone OTP -> additional questions -> risk command -> wait for 
 - REST actions invoke a configured, allowlisted endpoint synchronously; async actions invoke a configured customer-owned **REST connector**, persist its polling ID, and poll that REST connector until completion while the step is in durable `WAITING` state. Broker integration is outside the engine.
 - A step may initiate a configured action when its customer input is successfully submitted (e.g., send OTP after collecting phone), subject to security gates.
 - Steps evaluate forward-only transitions on completion, using appropriately scoped/mapped integration outputs; no arbitrary client-supplied integration URLs or unfiltered response propagation.
-- The flow must support a successful and an unsuccessful terminal outcome. On successful completion, the app receives `nextStep.type = COMPLETE_ONBOARDING`; on rejection, a separate HTTP error payload is returned with no `nextStep`. No special business `END` step is required in the public contract.
+- The flow must support a successful and an unsuccessful ending, each a terminal step. On completion the app receives `nextStep.type = COMPLETE_ONBOARDING`; on rejection `nextStep.type = REJECT_ONBOARDING`. Both are HTTP 200 with a generic flow-defined `payload` telling the app or user what to do next.
 
 ## Non-goals / not decided
 
@@ -157,10 +157,10 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 
 - The client interacts with **only the onboarding API**, which controls and validates step progression.
 - Step submission request has `stepId`, `session`, `userInput` (a JSON object conforming to the previously returned complete step schema), and `additionalAttributes` (customer-defined dynamic integration attributes).
-- Successful response contains `session` (refreshed JWT), `nextStep` (the complete JSON Schema for a form, a `WAIT` instruction, or `COMPLETE_ONBOARDING`), and `additionalAttributes`.
+- Successful response contains `session` (refreshed JWT), `nextStep` (the complete JSON Schema for a form, a `WAIT` instruction, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`), and `additionalAttributes`.
 - No top-level `status`; JWT `exp` is not duplicated as `expiresAt`. Session renewal uses bounded sliding expiry; issuer/claims and concurrent refresh policy remain open.
 - `additionalAttributes` can travel in either direction for configured integrations; only explicitly mapped, permitted outputs are exposed. Client input is never automatically trusted.
-- Rejection and unrecoverable failures return a **different error payload** with HTTP error status and **no `nextStep`**; incorrect OTP can remain a recoverable validation error on the same step.
+- Business rejection is a `REJECT_ONBOARDING` step. Unrecoverable technical failures return a **different error payload** with HTTP error status and **no `nextStep`**; incorrect OTP can remain a recoverable validation error on the same step.
 - `WAIT` is a response indicating an async operation is incomplete, with optional `retryAfterSeconds`. The app polls the next-step endpoint.
 - No mandatory step execution ID / idempotency key at this stage; duplicate-submission specifics deferred.
 - Integration request/response mapping belongs in internal company flow configuration, not mobile-facing step schema. See `contracts/README.md`.
@@ -237,16 +237,16 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 
 ## OTP initiation and confirmation — latest agreed model (2026-11-16)
 
-- The mobile-facing step types are `USER_INPUT`, `CHALLENGE`, `WAIT`, and `COMPLETE_ONBOARDING`; internal integration configuration is never returned as a mobile-facing `INTERNAL` step.
+- The mobile-facing step types are `USER_INPUT`, `CHALLENGE`, `WAIT`, `COMPLETE_ONBOARDING` and `REJECT_ONBOARDING`; internal integration configuration is never returned as a mobile-facing `INTERNAL` step.
 - `initiate-otp` is a **`CHALLENGE`** step: invoking it initiates OTP delivery using its optional configured `sync-rest` integration, subject to a previously completed explicit CAPTCHA step and independent rate/cost limits. On successful initiation, the resolver returns the next configured step.
 - `confirm-otp` is a **`USER_INPUT`** step: its complete JSON Schema describes the entered code; submitting it triggers its optional configured `sync-rest` verification integration. It advances only on successful verification.
 - They are two separate steps, with transitions at the flow level. `integration` is optional for all steps and, when present, defines `type`, `mapping`, and `connectivity`.
 - Illustrative sequence: `phone (USER_INPUT) → captcha (CHALLENGE) → initiate-otp (CHALLENGE) → confirm-otp (USER_INPUT) → address (USER_INPUT) → risk`.
 - Earlier descriptions of `send-sms` as an app-facing `INTERNAL` step, and of `confirm-otp` as `CHALLENGE`, are superseded. Exact semantics for how an app initiates a challenge step without duplicating the send on retries remain a detailed-design question.
 
-### Async risk resolution at a terminal transition (agreed)
+### Async risk resolution into a terminal step (agreed)
 
-When an async risk step is waiting, the mobile continues polling the next-step endpoint and receives `WAIT` until completion. When the result arrives, the flow resolver evaluates transitions. `COMPLETE_ONBOARDING` returns the standard HTTP 200 response with `nextStep.type` set to `COMPLETE_ONBOARDING`; `REJECT_ONBOARDING` returns the distinct error response (illustrative HTTP 403 with `ONBOARDING_REJECTED`) and no `nextStep`. Neither outcome is a business step.
+When an async risk step is waiting, the mobile continues polling the next-step endpoint and receives `WAIT` until completion. When the result arrives, the flow resolver evaluates transitions. The resolver selects the terminal step: `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`. Both return the standard HTTP 200 response with that `nextStep.type` and the step's `payload`.
 
 ## Canonical flow example (agreed conceptual baseline)
 

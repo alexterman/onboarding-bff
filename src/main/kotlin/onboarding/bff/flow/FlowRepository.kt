@@ -1,19 +1,19 @@
 package onboarding.bff.flow
 
-import io.agroal.api.AgroalDataSource
 import jakarta.enterprise.context.ApplicationScoped
+import onboarding.bff.persistence.jooq.tables.references.FLOW_DEFINITIONS
+import org.jooq.DSLContext
 
 @ApplicationScoped
 class FlowRepository(
-    private val dataSource: AgroalDataSource,
+    private val dsl: DSLContext,
 ) {
-    /** Active flow documents keyed by a label ("flow_definitions#id") for error messages. */
-    fun findActiveDocuments(): Map<String, String> =
-        dataSource.connection.use { connection ->
-            connection.createStatement().use { statement ->
-                statement.executeQuery("SELECT id, document::text FROM flow_definitions WHERE active ORDER BY id").use { rows ->
-                    buildMap { while (rows.next()) put("flow_definitions#${rows.getLong(1)}", rows.getString(2)) }
-                }
-            }
-        }
+    fun findActiveFlowDocuments(): Map<String, String> =
+        dsl
+            .select(FLOW_DEFINITIONS.ID, FLOW_DEFINITIONS.DOCUMENT)
+            .from(FLOW_DEFINITIONS)
+            .where(FLOW_DEFINITIONS.ACTIVE.isTrue)
+            .orderBy(FLOW_DEFINITIONS.ID)
+            .fetch()
+            .associate { "flow_definitions#${it[FLOW_DEFINITIONS.ID]}" to it[FLOW_DEFINITIONS.DOCUMENT]!!.data() }
 }

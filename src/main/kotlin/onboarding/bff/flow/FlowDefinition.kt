@@ -2,7 +2,6 @@ package onboarding.bff.flow
 
 import com.fasterxml.jackson.databind.node.ObjectNode
 
-/** Versioned flow loaded from JSON. Its structure is guaranteed by `flow.schema.json` before it is mapped. */
 data class FlowDefinition(
     val id: String,
     val type: String,
@@ -19,6 +18,7 @@ data class StepDefinition(
     val challengeType: String? = null,
     val provider: String? = null,
     val config: ObjectNode? = null,
+    val payload: ObjectNode? = null,
     val maxAttempts: Int? = null,
     val timeoutSeconds: Int? = null,
 )
@@ -29,5 +29,4 @@ data class Transition(
     val `when`: String? = null,
 )
 
-/** Terminal outcomes are transition targets, not steps. */
-val TERMINAL_OUTCOMES = setOf("COMPLETE_ONBOARDING", "REJECT_ONBOARDING")
+val TERMINAL_STEP_TYPES = setOf("COMPLETE_ONBOARDING", "REJECT_ONBOARDING")

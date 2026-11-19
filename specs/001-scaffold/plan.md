@@ -22,7 +22,7 @@ Use one deployable Kotlin + Quarkus application and Gradle Kotlin DSL. Set up AP
 | Database access | Plain JDBC; no ORM |
 | Schema migrations | Liquibase |
 | JSON | Jackson; compatible JSON Schema validator |
-| Tests | JUnit 5, Testcontainers, REST Assured |
+| Tests | JUnit 5, Testcontainers, REST Assured; approach in [docs/testing-strategy.md](../../docs/testing-strategy.md) |
 | Integration resilience | SmallRye Fault Tolerance (bounded retries/circuit breakers) |
 | CAPTCHA default | Cloudflare Turnstile, replaceable provider |
 | Conditional branching | CEL expressions; concrete Java implementation to choose |

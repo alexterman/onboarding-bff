@@ -6,9 +6,12 @@ import io.quarkus.test.junit.QuarkusTest
 import jakarta.inject.Inject
 import onboarding.bff.configs.PostgresTestResource
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 @QuarkusTest
 @QuarkusTestResource(PostgresTestResource::class)
@@ -21,47 +24,59 @@ class FlowRegistryShould {
 
     @AfterEach
     fun cleanUp() {
-        dataSource.connection.use { it.createStatement().use { s -> s.execute("DELETE FROM flow_definitions") } }
+        dataSource.runSql("DELETE FROM flow_definitions")
         registry.reload()
-    }
-
-    private fun insertFlow(name: String) {
-        dataSource.connection.use { connection ->
-            connection.prepareStatement("INSERT INTO flow_definitions (document) VALUES (?::jsonb)").use {
-                it.setString(1, flowJson(name))
-                it.executeUpdate()
-            }
-        }
     }
 
     @Test
     fun `load the active flows from the database`() {
         // Given
-        insertFlow("customer-onboarding.json")
-        insertFlow("business-onboarding.json")
+        dataSource.insertActiveFlow("customer-onboarding.json")
+        dataSource.insertActiveFlow("business-onboarding.json")
 
         // When
         registry.reload()
 
         // Then
         assertThat(registry.findByType("PERSONAL")!!.steps.map { it.id })
-            .containsExactly("phone", "captcha", "initiate-otp", "confirm-otp")
-        assertThat(registry.findByType("BUSINESS")!!.steps.map { it.id }).containsExactly("company")
+            .containsExactly("phone", "captcha", "initiate-otp", "confirm-otp", "onboarding-completed")
+        assertThat(registry.findByType("BUSINESS")!!.steps.map { it.id }).containsExactly("company", "done")
     }
 
     @Test
-    fun `know nothing about an unconfigured type`() {
-        insertFlow("customer-onboarding.json")
+    fun `load a flow with an internal step and conditional transitions`() {
+        dataSource.insertActiveFlow("internal-step-with-conditions.json")
 
-        registry.reload()
-
-        assertThat(registry.findByType("UNKNOWN")).isNull()
+        assertThatCode { registry.reload() }.doesNotThrowAnyException()
     }
 
     @Test
-    fun `refuse to load an invalid stored flow`() {
-        insertFlow("invalid/multiple-entry-steps.json")
+    fun `start without any flow`() {
+        assertThatCode { registry.reload() }.doesNotThrowAnyException()
+    }
 
-        assertThatThrownBy { registry.reload() }.hasMessageContaining("more than one entry step")
+    @ParameterizedTest
+    @CsvSource(
+        "unknown-property.json, verzion",
+        "user-input-without-schema.json, schema",
+        "invalid-step-schema.json, /steps/0/schema/type: does not have a value in the enumeration",
+        "duplicate-step-ids.json, duplicate step id 'phone'",
+        "multiple-entry-steps.json, more than one entry step: email; phone",
+        "no-entry-step.json, no entry step: every step has an incoming transition",
+        "step-without-outgoing-transition.json, step 'code' has no outgoing transition and is not a terminal step",
+        "terminal-step-with-outgoing-transition.json, terminal step 'done' must not have outgoing transitions",
+        "unknown-transition-target.json, transition to 'nowhere' is not a step",
+        "backward-transition-cycle.json, cycle",
+        "unreachable-step.json, step 'code' is not reachable from the entry step",
+    )
+    fun `refuse to load an invalid stored flow`(
+        invalidFlow: String,
+        expectedProblem: String,
+    ) {
+        dataSource.insertActiveFlow("invalid/$invalidFlow")
+
+        assertThatThrownBy { registry.reload() }
+            .hasMessageContaining("flow_definitions#")
+            .hasMessageContaining(expectedProblem.replace(";", ","))
     }
 }

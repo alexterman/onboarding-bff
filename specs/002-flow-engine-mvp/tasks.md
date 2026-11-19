@@ -2,8 +2,8 @@
 
 **Status:** Preliminary; refine after feature 001 scaffold is implemented and its API contract is validated.
 
-- [x] **M001** Validate and load startup flow JSON, including unique IDs, step types, schemas and forward-only transitions.
-- [ ] **M002** Store an onboarding session and resolve the next allowed step from validated JWT and persisted history.
+- [x] **M001** Validate and load startup flow JSON, including unique IDs, step types, schemas, forward-only transitions, a single derived entry step and terminal steps (`COMPLETE_ONBOARDING`, `REJECT_ONBOARDING`) with no outgoing transitions.
+- [x] **M002** Store an onboarding session and resolve the next step from the validated JWT and the history of completed steps. Start and next-step are real; a resubmitted step invalidates the steps completed after it.
 - [ ] **M003** Implement generic step submission and per-step JSON Schema validation.
 - [ ] **M004** Record each user submission attempt with `submission_version`, timestamp, input and result.
 - [ ] **M005** Implement `USER_INPUT` and `CHALLENGE` step handlers; optional integration execution when invoked.
@@ -12,7 +12,7 @@
 - [ ] **M008** Enforce CAPTCHA-before-SMS flow progression plus destination/global rate limits and cost controls.
 - [ ] **M009** Implement configurable retry/attempt behavior for OTP validation and consistent error envelopes.
 - [ ] **M010** Implement bounded sliding session JWT refresh, expiry and secure data cleanup.
-- [ ] **M011** Implement terminal completion and failure responses plus end-to-end REST Assured/Testcontainers tests.
+- [ ] **M011** Record reaching a terminal step on the session (`COMPLETED` / `REJECTED`) and refuse further submissions, plus end-to-end REST Assured/Testcontainers tests. Terminal steps are already returned as HTTP 200 with their generic `payload`.
 
 ## Subsequent slice (not committed to this first MVP)
 

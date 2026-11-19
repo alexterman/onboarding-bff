@@ -7,10 +7,9 @@ import jakarta.enterprise.event.Observes
 
 private val logger = KotlinLogging.logger {}
 
-/** Holds the active flows loaded from the database at startup. An invalid flow stops the application; having none is allowed. */
 @ApplicationScoped
 class FlowRegistry(
-    private val repository: FlowRepository,
+    private val flowRepository: FlowRepository,
 ) {
     private lateinit var flows: Map<String, FlowDefinition>
 
@@ -18,9 +17,8 @@ class FlowRegistry(
         @Observes event: StartupEvent,
     ) = reload()
 
-    /** Re-reads the active flows from the database. */
     fun reload() {
-        flows = FlowLoader().load(repository.findActiveDocuments())
+        flows = FlowLoader().loadFlows(flowRepository.findActiveFlowDocuments())
         if (flows.isEmpty()) logger.warn { "No active flows in flow_definitions; no onboarding can be started" }
         else logger.info { "Loaded flows: ${flows.map { "${it.key} v${it.value.version}" }}" }
     }

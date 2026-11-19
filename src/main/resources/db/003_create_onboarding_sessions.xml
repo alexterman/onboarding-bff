@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Active onboarding sessions. The current step is not stored: it is replayed from step_submissions. -->
+    <changeSet id="003_create_onboarding_sessions_table" author="alex.terman">
+        <createTable tableName="onboarding_sessions">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="flow_type" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)" defaultValue="IN_PROGRESS">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expires_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <rollback>
+            <dropTable tableName="onboarding_sessions"/>
+        </rollback>
+    </changeSet>
+
+    <!-- Append-only history of every submission attempt. -->
+    <changeSet id="003_create_step_submissions_table" author="alex.terman">
+        <createTable tableName="step_submissions">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="onboarding_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_step_submissions_session"
+                             references="onboarding_sessions(id)" deleteCascade="true"/>
+            </column>
+            <column name="step_id" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="submission_version" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="submitted_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="input" type="JSONB">
+                <constraints nullable="false"/>
+            </column>
+            <column name="outcome" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="step_submissions" columnNames="onboarding_id, step_id, submission_version"/>
+        <rollback>
+            <dropTable tableName="step_submissions"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

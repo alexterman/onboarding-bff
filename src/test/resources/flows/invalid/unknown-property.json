@@ -4,9 +4,10 @@
   "version": 1,
   "verzion": 2,
   "steps": [
-    { "id": "phone", "type": "USER_INPUT", "schema": { "type": "object" } }
+    { "id": "phone", "type": "USER_INPUT", "schema": { "type": "object" } },
+    { "id": "done", "type": "COMPLETE_ONBOARDING" }
   ],
   "transitions": [
-    { "from": "phone", "to": "COMPLETE_ONBOARDING" }
+    { "from": "phone", "to": "done" }
   ]
 }

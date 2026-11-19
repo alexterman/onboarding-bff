@@ -100,6 +100,17 @@
         }
       },
       "maxAttempts": 3
+    },
+    {
+      "id": "onboarding-completed",
+      "type": "COMPLETE_ONBOARDING",
+      "payload": {
+        "call": {
+          "method": "GET",
+          "url": "/api/v1/home"
+        },
+        "jwt": "example-app-token"
+      }
     }
   ],
   "transitions": [
@@ -117,7 +128,7 @@
     },
     {
       "from": "confirm-otp",
-      "to": "COMPLETE_ONBOARDING"
+      "to": "onboarding-completed"
     }
   ]
 }
