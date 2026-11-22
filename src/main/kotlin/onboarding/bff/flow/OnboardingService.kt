@@ -57,10 +57,12 @@ class OnboardingService(
         val onboarding = findActiveOnboarding(sessionJwt)
         val completedStepHistory = sessionRepository.completedStepHistory(onboarding.onboardingId)
         val expectedStep = flowResolver.resolveNextStep(onboarding.flow, completedStepHistory)
-        if (expectedStep.id != submittedStepId) throw StepNotAllowedException(submittedStepId)
+        val validCompletedSteps = flowResolver.validCompletedSteps(completedStepHistory)
+        if (submittedStepId != expectedStep.id && submittedStepId !in validCompletedSteps) throw StepNotAllowedException(submittedStepId)
 
-        val stepHandler = stepHandlers.firstOrNull { it.stepType == expectedStep.type } ?: throw StepTypeNotSupportedException(expectedStep.type)
-        stepHandler.handle(expectedStep, userInput)
+        val submittedStep = onboarding.flow.steps.first { it.id == submittedStepId }
+        val stepHandler = stepHandlers.firstOrNull { it.stepType == submittedStep.type } ?: throw StepTypeNotSupportedException(submittedStep.type)
+        stepHandler.handle(submittedStep, userInput)
 
         sessionRepository.recordCompletedSubmission(onboarding.onboardingId, submittedStepId, userInput)
         return progressOf(onboarding, flowResolver.resolveNextStep(onboarding.flow, completedStepHistory + submittedStepId))

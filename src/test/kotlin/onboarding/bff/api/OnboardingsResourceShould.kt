@@ -103,6 +103,25 @@ class OnboardingsResourceShould {
     }
 
     @Test
+    fun `accept resubmitting an earlier completed step and send the customer back to the step after it`() {
+        // Given
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+        submit(jwt, "phone", """{"phone": "+37255512345"}""", 200)
+        completeSteps("captcha")
+
+        // When
+        val resubmitted = submit(jwt, "phone", """{"phone": "+37255599999"}""", 200)
+
+        // Then
+        assertThat(resubmitted.extract().path<String>("nextStep.id")).isEqualTo("captcha")
+        assertThat(post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200).extract().path<String>("nextStep.id")).isEqualTo("captcha")
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 1 AND input ->> 'phone' = '+37255512345'"))
+            .isEqualTo(1)
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 2 AND input ->> 'phone' = '+37255599999'"))
+            .isEqualTo(1)
+    }
+
+    @Test
     fun `reject submitting a step that is not the next step`() {
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
 
