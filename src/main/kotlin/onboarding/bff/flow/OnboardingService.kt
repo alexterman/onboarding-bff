@@ -18,6 +18,8 @@ class InvalidSessionException : RuntimeException("Session is missing, invalid or
 
 class StepNotAllowedException(stepId: String) : RuntimeException("Step '$stepId' is not the next step")
 
+class InvalidInputException(stepId: String) : RuntimeException("Input for step '$stepId' does not match its schema")
+
 class StepTypeNotSupportedException(stepType: String) : RuntimeException("Step type '$stepType' cannot be submitted yet")
 
 data class OnboardingProgress(val onboardingId: UUID, val sessionJwt: String, val nextStep: StepDefinition)

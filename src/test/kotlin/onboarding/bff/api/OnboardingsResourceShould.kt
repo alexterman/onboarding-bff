@@ -77,6 +77,31 @@ class OnboardingsResourceShould {
             .isEqualTo(1)
     }
 
+    @ParameterizedTest
+    @CsvSource(
+        "phone | - | {}",
+        "phone | - | {\"phone\": 123}",
+        "confirm-otp | phone captcha initiate-otp | {}",
+        "confirm-otp | phone captcha initiate-otp | {\"code\": \"12\"}",
+        "confirm-otp | phone captcha initiate-otp | {\"code\": \"12345\"}",
+        delimiter = '|',
+    )
+    fun `reject submitting input that does not match the step schema`(
+        stepId: String,
+        completedBefore: String,
+        userInput: String,
+    ) {
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+        val completedStepIds = completedBefore.trim().split(" ").filter { it != "-" }
+        completeSteps(*completedStepIds.toTypedArray())
+
+        val response = submit(jwt, stepId.trim(), userInput.trim(), 400)
+
+        assertThat(response.errorCode()).isEqualTo("INVALID_INPUT")
+        assertThat(response.asMap()).doesNotContainKey("nextStep")
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(completedStepIds.size)
+    }
+
     @Test
     fun `reject submitting a step that is not the next step`() {
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")

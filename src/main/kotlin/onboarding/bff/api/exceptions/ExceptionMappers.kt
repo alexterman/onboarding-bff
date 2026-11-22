@@ -9,6 +9,7 @@ import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.Response
 import onboarding.bff.api.generated.model.ErrorResponse
 import onboarding.bff.api.generated.model.ErrorResponseError
+import onboarding.bff.flow.InvalidInputException
 import onboarding.bff.flow.InvalidSessionException
 import onboarding.bff.flow.StepNotAllowedException
 import onboarding.bff.flow.StepTypeNotSupportedException
@@ -66,6 +67,12 @@ class ExceptionMappers {
     fun mapStepNotAllowed(exception: StepNotAllowedException): Response {
         logger.debug { exception.message }
         return errorResponse(Response.Status.CONFLICT, "STEP_NOT_ALLOWED", "The step cannot be submitted now.")
+    }
+
+    @ServerExceptionMapper
+    fun mapInvalidInput(exception: InvalidInputException): Response {
+        logger.debug { exception.message }
+        return errorResponse(Response.Status.BAD_REQUEST, "INVALID_INPUT", "The input is not valid.")
     }
 
     @ServerExceptionMapper

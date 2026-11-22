@@ -1,15 +1,23 @@
 package onboarding.bff.steps
 
 import com.fasterxml.jackson.databind.node.ObjectNode
+import com.networknt.schema.SchemaRegistry
+import com.networknt.schema.SpecificationVersion
 import jakarta.enterprise.context.ApplicationScoped
+import onboarding.bff.flow.InvalidInputException
 import onboarding.bff.flow.StepDefinition
 
 @ApplicationScoped
 class UserInputHandler : StepHandler {
     override val stepType = "USER_INPUT"
 
+    private val schemaRegistry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
+
     override fun handle(
         step: StepDefinition,
         userInput: ObjectNode,
-    ): StepResult = StepResult.Completed
+    ) {
+        val violations = schemaRegistry.getSchema(step.schema).validate(userInput)
+        if (violations.isNotEmpty()) throw InvalidInputException(step.id)
+    }
 }
