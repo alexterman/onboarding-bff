@@ -10,6 +10,8 @@ import jakarta.ws.rs.core.Response
 import onboarding.bff.api.generated.model.ErrorResponse
 import onboarding.bff.api.generated.model.ErrorResponseError
 import onboarding.bff.flow.InvalidSessionException
+import onboarding.bff.flow.StepNotAllowedException
+import onboarding.bff.flow.StepTypeNotSupportedException
 import onboarding.bff.flow.UnknownFlowTypeException
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper
 
@@ -58,6 +60,18 @@ class ExceptionMappers {
     fun mapInvalidSession(exception: InvalidSessionException): Response {
         logger.debug { exception.message }
         return errorResponse(Response.Status.UNAUTHORIZED, "INVALID_SESSION", "The session is not valid.")
+    }
+
+    @ServerExceptionMapper
+    fun mapStepNotAllowed(exception: StepNotAllowedException): Response {
+        logger.debug { exception.message }
+        return errorResponse(Response.Status.CONFLICT, "STEP_NOT_ALLOWED", "The step cannot be submitted now.")
+    }
+
+    @ServerExceptionMapper
+    fun mapStepTypeNotSupported(exception: StepTypeNotSupportedException): Response {
+        logger.debug { exception.message }
+        return errorResponse(Response.Status.NOT_IMPLEMENTED, "NOT_IMPLEMENTED", "This step cannot be submitted yet.")
     }
 
     private fun invalidRequest(): Response = errorResponse(Response.Status.BAD_REQUEST, INVALID_REQUEST, "The request is invalid.")

@@ -9,8 +9,6 @@ import io.micrometer.core.annotation.Timed
 import jakarta.ws.rs.core.Response
 import onboarding.bff.api.generated.OnboardingsApi
 import onboarding.bff.api.generated.model.CompleteOnboardingStep
-import onboarding.bff.api.generated.model.ErrorResponse
-import onboarding.bff.api.generated.model.ErrorResponseError
 import onboarding.bff.api.generated.model.InputStep
 import onboarding.bff.api.generated.model.NextStepRequest
 import onboarding.bff.api.generated.model.OnboardingResponse
@@ -54,9 +52,14 @@ class OnboardingsResource(
     override suspend fun submitStep(submitStepRequest: SubmitStepRequest): Response =
         withCommonContext {
             logger.debug { "Request submit step [stepId: ${submitStepRequest.stepId}]" }
-            val response = notImplemented()
-            logger.debug { "Completed submit step [stepId: ${submitStepRequest.stepId}, status: ${response.status}]" }
-            response
+            val progress =
+                onboardingService.submitStep(submitStepRequest.session.jwt,
+                    submitStepRequest.stepId,
+                    mapper.valueToTree(submitStepRequest.userInput)
+                )
+            logger.debug { "Completed submit step [onboardingId: ${progress.onboardingId}, " +
+                    "stepId: ${submitStepRequest.stepId}, next: ${progress.nextStep.id} (${progress.nextStep.type})]" }
+            respondWith(progress)
         }
 
     private fun respondWith(progress: OnboardingProgress): Response {
@@ -74,10 +77,4 @@ class OnboardingsResource(
     private fun StepDefinition.schemaAsMap(): Map<String, Any> = mapper.convertValue(schema ?: JsonNodeFactory.instance.objectNode())
 
     private fun StepDefinition.payloadAsMap(): Map<String, Any> = mapper.convertValue(payload ?: JsonNodeFactory.instance.objectNode())
-
-    private fun notImplemented(): Response =
-        Response
-            .status(Response.Status.NOT_IMPLEMENTED)
-            .entity(ErrorResponse(ErrorResponseError("NOT_IMPLEMENTED", "Not implemented yet.")))
-            .build()
 }

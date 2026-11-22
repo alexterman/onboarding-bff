@@ -8,12 +8,11 @@ class FlowResolver {
         flow: FlowDefinition,
         completedStepHistory: List<String>,
     ): StepDefinition {
-        val validCompletedSteps = stepsStillValid(completedStepHistory)
-        val nextStepId = nextStepIdAfter(flow, validCompletedSteps)
+        val nextStepId = nextStepIdAfter(flow, validCompletedSteps(completedStepHistory))
         return flow.steps.first { it.id == nextStepId }
     }
 
-    internal fun stepsStillValid(completedStepHistory: List<String>): List<String> {
+    internal fun validCompletedSteps(completedStepHistory: List<String>): List<String> {
         val validSteps = mutableListOf<String>()
         completedStepHistory.forEach { completedStep ->
             invalidateStepsCompletedAfter(completedStep, validSteps)

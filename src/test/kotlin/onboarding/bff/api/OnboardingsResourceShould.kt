@@ -59,16 +59,43 @@ class OnboardingsResourceShould {
         assertThat(dataSource.countRows("SELECT count(*) FROM onboarding_sessions WHERE flow_type = 'PERSONAL' AND status = 'IN_PROGRESS'"))
             .isEqualTo(1)
 
-        listOf("phone", "captcha", "initiate-otp", "confirm-otp").forEach { stepId ->
-            val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
-            assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo(stepId)
-            completeSteps(stepId)
-        }
+        val phoneSubmitted = submit(jwt, "phone", """{"phone": "+37255512345"}""", 200)
+        assertThat(phoneSubmitted.extract().path<String>("nextStep.id")).isEqualTo("captcha")
 
-        val completed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
+        completeSteps("captcha", "initiate-otp")
+
+        val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
+        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("confirm-otp")
+
+        val completed = submit(jwt, "confirm-otp", """{"code": "1234"}""", 200)
         assertThat(completed.extract().path<String>("nextStep.type")).isEqualTo("COMPLETE_ONBOARDING")
         assertThat(completed.extract().path<String>("nextStep.payload.call.url")).isEqualTo("/api/v1/home")
         assertThat(completed.extract().path<String>("nextStep.payload.jwt")).isEqualTo("example-app-token")
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 1 AND status = 'COMPLETED' AND input ->> 'phone' = '+37255512345'"))
+            .isEqualTo(1)
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'confirm-otp' AND status = 'COMPLETED' AND input ->> 'code' = '1234'"))
+            .isEqualTo(1)
+    }
+
+    @Test
+    fun `reject submitting a step that is not the next step`() {
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+
+        val response = submit(jwt, "confirm-otp", """{"code": "1234"}""", 409)
+
+        assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isZero()
+    }
+
+    @Test
+    fun `answer not implemented when submitting a challenge step`() {
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+        completeSteps("phone")
+
+        val response = submit(jwt, "captcha", """{"token": "any"}""", 501)
+
+        assertThat(response.errorCode()).isEqualTo("NOT_IMPLEMENTED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(1)
     }
 
     @Test
@@ -137,25 +164,6 @@ class OnboardingsResourceShould {
     }
 
     @Test
-    fun `answer submit step accepting dynamic user input while not implemented`() {
-        val response =
-            post(
-                "/steps",
-                """
-                {
-                  "stepId": "verify-phone",
-                  "session": {"jwt": "eyJ"},
-                  "userInput": {"verification": {"code": "1234"}},
-                  "additionalAttributes": {"verificationId": "abc123"}
-                }
-                """.trimIndent(),
-                501
-            )
-
-        assertThat(response.errorCode()).isEqualTo("NOT_IMPLEMENTED")
-    }
-
-    @Test
     fun `reject a request missing required fields with the error envelope`() {
         val response = post("/steps", """{"stepId": "verify-phone", "session": {"jwt": "eyJ"}}""", 400)
 
@@ -173,11 +181,19 @@ class OnboardingsResourceShould {
     private fun completeSteps(vararg stepIds: String) {
         stepIds.forEachIndexed { index, stepId ->
             dataSource.runSql(
-                "INSERT INTO step_submissions (onboarding_id, step_id, submission_version, input, outcome) " +
+                "INSERT INTO step_submissions (onboarding_id, step_id, submission_version, input, status) " +
                     "SELECT id, '$stepId', ${index + 1}, '{}', 'COMPLETED' FROM onboarding_sessions",
             )
         }
     }
+
+    private fun submit(
+        jwt: String,
+        stepId: String,
+        userInput: String,
+        expectedStatus: Int,
+    ): ValidatableResponse =
+        post("/steps", """{"stepId": "$stepId", "session": {"jwt": "$jwt"}, "userInput": $userInput}""", expectedStatus)
 
     private fun post(
         path: String,

@@ -21,7 +21,7 @@ class ResubmittedStepHistoryResolvingShould {
         completedStepHistory: List<String>,
         expectedValidSteps: List<String>,
     ) {
-        assertThat(flowResolver.stepsStillValid(completedStepHistory)).isEqualTo(expectedValidSteps)
+        assertThat(flowResolver.validCompletedSteps(completedStepHistory)).isEqualTo(expectedValidSteps)
     }
 
     @Test

@@ -1,9 +1,14 @@
 package onboarding.bff.flow
 
+import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.enterprise.context.ApplicationScoped
+import jakarta.enterprise.inject.Any
+import jakarta.enterprise.inject.Instance
+import onboarding.bff.persistence.OnboardingSession
 import onboarding.bff.persistence.SessionRepository
 import onboarding.bff.security.SessionConfig
 import onboarding.bff.security.SessionTokens
+import onboarding.bff.steps.StepHandler
 import java.time.Instant
 import java.util.UUID
 
@@ -11,7 +16,13 @@ class UnknownFlowTypeException(flowType: String) : RuntimeException("Unknown flo
 
 class InvalidSessionException : RuntimeException("Session is missing, invalid or expired")
 
+class StepNotAllowedException(stepId: String) : RuntimeException("Step '$stepId' is not the next step")
+
+class StepTypeNotSupportedException(stepType: String) : RuntimeException("Step type '$stepType' cannot be submitted yet")
+
 data class OnboardingProgress(val onboardingId: UUID, val sessionJwt: String, val nextStep: StepDefinition)
+
+private data class ActiveOnboarding(val onboardingId: UUID, val session: OnboardingSession, val flow: FlowDefinition)
 
 @ApplicationScoped
 class OnboardingService(
@@ -20,6 +31,7 @@ class OnboardingService(
     private val sessionTokens: SessionTokens,
     private val sessionConfig: SessionConfig,
     private val flowResolver: FlowResolver,
+    @Any private val stepHandlers: Instance<StepHandler>,
 ) {
     fun startOnboarding(flowType: String): OnboardingProgress {
         val flow = flowRegistry.findByType(flowType) ?: throw UnknownFlowTypeException(flowType)
@@ -30,11 +42,44 @@ class OnboardingService(
     }
 
     fun resumeOnboarding(sessionJwt: String): OnboardingProgress {
+        val onboarding = findActiveOnboarding(sessionJwt)
+        val completedStepHistory = sessionRepository.completedStepHistory(onboarding.onboardingId)
+        return progressOf(onboarding, flowResolver.resolveNextStep(onboarding.flow, completedStepHistory))
+    }
+
+    fun submitStep(
+        sessionJwt: String,
+        submittedStepId: String,
+        userInput: ObjectNode,
+    ): OnboardingProgress {
+        val onboarding = findActiveOnboarding(sessionJwt)
+        val completedStepHistory = sessionRepository.completedStepHistory(onboarding.onboardingId)
+        val expectedStep = flowResolver.resolveNextStep(onboarding.flow, completedStepHistory)
+        if (expectedStep.id != submittedStepId) throw StepNotAllowedException(submittedStepId)
+
+        val stepHandler = stepHandlers.firstOrNull { it.stepType == expectedStep.type } ?: throw StepTypeNotSupportedException(expectedStep.type)
+        stepHandler.handle(expectedStep, userInput)
+
+        sessionRepository.recordCompletedSubmission(onboarding.onboardingId, submittedStepId, userInput)
+        return progressOf(onboarding, flowResolver.resolveNextStep(onboarding.flow, completedStepHistory + submittedStepId))
+    }
+
+    private fun findActiveOnboarding(sessionJwt: String): ActiveOnboarding {
         val onboardingId = sessionTokens.onboardingIdFrom(sessionJwt) ?: throw InvalidSessionException()
         val session = sessionRepository.findUnexpiredSession(onboardingId) ?: throw InvalidSessionException()
         val flow = flowRegistry.findByType(session.flowType) ?: throw InvalidSessionException()
-        val completedStepHistory = sessionRepository.completedStepHistory(onboardingId)
-        val refreshedSessionJwt = sessionTokens.issueSessionJwt(onboardingId, session.expiresAt)
-        return OnboardingProgress(onboardingId, refreshedSessionJwt, flowResolver.resolveNextStep(flow, completedStepHistory))
+        return ActiveOnboarding(onboardingId, session, flow)
     }
+
+    private fun progressOf(
+        onboarding: ActiveOnboarding,
+        nextStep: StepDefinition,
+    ): OnboardingProgress =
+        OnboardingProgress(onboarding.onboardingId,
+            sessionTokens.issueSessionJwt(
+                onboarding.onboardingId,
+                onboarding.session.expiresAt
+            ),
+            nextStep
+        )
 }

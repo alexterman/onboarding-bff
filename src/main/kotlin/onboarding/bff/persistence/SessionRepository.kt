@@ -1,9 +1,11 @@
 package onboarding.bff.persistence
 
+import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.enterprise.context.ApplicationScoped
 import onboarding.bff.persistence.jooq.tables.references.ONBOARDING_SESSIONS
 import onboarding.bff.persistence.jooq.tables.references.STEP_SUBMISSIONS
 import org.jooq.DSLContext
+import org.jooq.JSONB
 import org.jooq.impl.DSL
 import java.time.Instant
 import java.time.ZoneOffset
@@ -36,11 +38,38 @@ class SessionRepository(
             .where(ONBOARDING_SESSIONS.ID.eq(onboardingId).and(ONBOARDING_SESSIONS.EXPIRES_AT.gt(DSL.currentOffsetDateTime())))
             .fetchOne { OnboardingSession(onboardingId, it[ONBOARDING_SESSIONS.FLOW_TYPE]!!, it[ONBOARDING_SESSIONS.EXPIRES_AT]!!.toInstant()) }
 
+    fun recordCompletedSubmission(
+        onboardingId: UUID,
+        stepId: String,
+        input: ObjectNode,
+    ) {
+        val nextSubmissionVersion =
+            DSL.coalesce(DSL.max(STEP_SUBMISSIONS.SUBMISSION_VERSION), 0).plus(1)
+        dsl
+            .insertInto(
+                STEP_SUBMISSIONS,
+                STEP_SUBMISSIONS.ONBOARDING_ID,
+                STEP_SUBMISSIONS.STEP_ID,
+                STEP_SUBMISSIONS.SUBMISSION_VERSION,
+                STEP_SUBMISSIONS.INPUT,
+                STEP_SUBMISSIONS.STATUS,
+            ).select(
+                dsl
+                    .select(DSL.inline(onboardingId),
+                        DSL.inline(stepId),
+                        nextSubmissionVersion,
+                        DSL.inline(JSONB.valueOf(input.toString())),
+                        DSL.inline("COMPLETED"))
+                    .from(STEP_SUBMISSIONS)
+                    .where(STEP_SUBMISSIONS.ONBOARDING_ID.eq(onboardingId).and(STEP_SUBMISSIONS.STEP_ID.eq(stepId))),
+            ).execute()
+    }
+
     fun completedStepHistory(onboardingId: UUID): List<String> =
         dsl
             .select(STEP_SUBMISSIONS.STEP_ID)
             .from(STEP_SUBMISSIONS)
-            .where(STEP_SUBMISSIONS.ONBOARDING_ID.eq(onboardingId).and(STEP_SUBMISSIONS.OUTCOME.eq("COMPLETED")))
+            .where(STEP_SUBMISSIONS.ONBOARDING_ID.eq(onboardingId).and(STEP_SUBMISSIONS.STATUS.eq("COMPLETED")))
             .orderBy(STEP_SUBMISSIONS.ID)
             .fetch { it[STEP_SUBMISSIONS.STEP_ID]!! }
 }

@@ -10,6 +10,6 @@
 - Success (risk score >= 70) leads to the terminal step `COMPLETE_ONBOARDING`; rejection leads to the terminal step `REJECT_ONBOARDING`. Both are HTTP 200 with the step's generic `payload`.
 - The `mapping`, `connectivity` placeholders, OTP initiation challenge payload, and exact response mapping rules remain illustrative. Their precise wire contracts will be determined during implementation, not architecture.
 - `integration` is optional and omitted for pure data-collection steps; no extra `onEnter` or `onSubmit` trigger is required. Per-customer connectors (OTP, risk, async REST) and CAPTCHA provider/public settings belong in this flow JSON, **not `application.yml`**; resolve sensitive credentials from secure external references.
-- Each step submission is persisted with `submission_version` integer, timestamp and data/outcome. Flow/schema versioning and database migrations are different concepts.
+- Each step submission is persisted with `submission_version` integer, timestamp and data/status. Flow/schema versioning and database migrations are different concepts.
 
 **Agreed to defer:** Exact connector response formats (including whether pending uses HTTP 202); error mapping; duplicate request protections; detailed implementation/persistence strategies.

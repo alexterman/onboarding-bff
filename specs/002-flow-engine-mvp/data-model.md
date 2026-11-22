@@ -7,7 +7,7 @@
 | `FlowDefinition` | `flowId`, `version`, `schemaVersion`, immutable document, activation policy |
 | `StepDefinition` | `stepId` (business-defined screen or system activity), `type` (`USER_INPUT`, `CHALLENGE`, `INTERNAL`, or terminal `COMPLETE_ONBOARDING` / `REJECT_ONBOARDING`), `inputSchema` (one or many fields), `outputSchema`, optional `action` (none / REST / async, including on-submit action), explicit mappings, generic `payload` (terminal steps), forward-only transitions, predicates |
 | `OnboardingSession` | `onboardingId` (authoritative JWT claim and DB lookup key), `flowType`, `status` (`IN_PROGRESS`, `COMPLETED`, `REJECTED`), `createdAt`, `expiresAt`. The current step is not stored: it is derived from the history of completed steps. |
-| `StepExecution` (table `step_submissions`) | `onboardingId`, `stepId`, `submission_version` (integer attempt counter), timestamp, `input`, `outcome` (`COMPLETED`, or not completed: pending, rejected, failed). Only `COMPLETED` rows move the flow forward. |
+| `StepExecution` (table `step_submissions`) | `onboardingId`, `stepId`, `submission_version` (integer attempt counter), timestamp, `input`, `status` (`COMPLETED`, or not completed such as `PENDING`). Only `COMPLETED` rows move the flow forward. Input that fails schema validation is rejected before the database and is not recorded. |
 | `PendingAction` | `onboardingId`, step/action reference, deadline, dispatch status, external result status |
 | `TransitionRecord` | from/to steps, reason, version, timestamp, sequence number |
 | `OutboxMessage` | message ID, type, correlation, dispatch status, retry metadata (if outbox adopted) |
@@ -34,7 +34,7 @@ How many simultaneous pending actions? Parallel step execution? Deterministic or
 
 ## Historical edits and invalidation
 
-Each resubmission creates a new step record with an incrementing integer `submission_version`, timestamp, user input, and outcome. The latest valid attempt is effective; older attempts are retained. A resubmission of an earlier step marks every subsequent step execution/result invalid for the current path. Forward progression can then recompute downstream work. Introduce a conceptual **point-of-no-return** constraint for irreversible steps; representation and persistence are TBD.
+Each resubmission creates a new step record with an incrementing integer `submission_version`, timestamp, user input, and status. The latest valid attempt is effective; older attempts are retained. A resubmission of an earlier step marks every subsequent step execution/result invalid for the current path. Forward progression can then recompute downstream work. Introduce a conceptual **point-of-no-return** constraint for irreversible steps; representation and persistence are TBD.
 
 ## Multiple flow types (agreed)
 `FlowDefinition` includes an industry-agnostic `type` (e.g., `RETAIL_SIGNUP`, `PERSONAL_BANKING`), alongside `flowId` and `version`. The client app supplies this type at onboarding start; the server resolves and validates the allowed flow. Multiple flow types can be active concurrently. `type` does not replace unique flow ID or version.

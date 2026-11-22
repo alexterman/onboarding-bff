@@ -182,6 +182,10 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 - **FR-025** Propagate `X-Onboarding-ID` from that trusted value to every outbound REST call, including asynchronous connector start/poll requests.
 - **FR-026** Async REST connector results must be authenticated and associated with the correct onboarding, saved polling ID and pending step before advancing. Handle stale/late results and timeout outcomes safely; exact mechanisms remain to be designed.
 
+### Step notifications to external systems (added 2026-11-22)
+
+- **FR-027** When a step submission is saved, the engine MUST be able to passively inform external systems about it (step, status, `onboardingId`, `submission_version`, timestamp). This is notification only, separate from the REST `integration` that is part of the onboarding logic: it never influences the journey, and a slow or failing receiver MUST NOT block, fail or delay the onboarding. Payloads exclude sensitive user input by default. **OPEN:** delivery mechanism (webhook, broker through a customer bridge, outbox), per-flow configuration, retry and ordering guarantees, and the receiver authentication.
+
 ### Session expiration and resumption (agreed)
 
 - Each onboarding session has a server-enforced expiration and temporary storage lifetime. Proposed default: **1 hour**, configurable per deployment/flow.
@@ -194,7 +198,7 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 
 - The configured business flow is forward-only: no backward edges or loops.
 - The client may offer Back navigation to an earlier completed business step when allowed. This is not a backward flow transition.
-- Resubmitting an earlier step records a new attempt with integer `submission_version`, timestamp, input and outcome; the latest valid attempt is effective.
+- Resubmitting an earlier step records a new attempt with integer `submission_version`, timestamp, input and status; the latest valid attempt is effective.
 - Resubmission invalidates subsequent step executions/results, which must be recalculated or re-executed as the flow proceeds forward again. Previous attempts remain in history.
 - **Point of no return (design pending):** An irreversible step (e.g., opening a bank account) must prevent navigating back beyond a defined boundary to avoid replaying irreversible actions. The schema syntax and enforcement rules are not yet decided.
 
