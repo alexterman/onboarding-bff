@@ -1,6 +1,8 @@
 package onboarding.bff.api
 
 import io.agroal.api.AgroalDataSource
+import io.quarkus.cache.Cache
+import io.quarkus.cache.CacheName
 import io.quarkus.test.common.QuarkusTestResource
 import io.quarkus.test.common.http.TestHTTPEndpoint
 import io.quarkus.test.junit.QuarkusTest
@@ -33,17 +35,19 @@ class OnboardingsResourceShould {
     @Inject
     private lateinit var registry: FlowRegistry
 
+    @CacheName("flows")
+    private lateinit var flowCache: Cache
+
     @BeforeEach
     fun seedFlow() {
         dataSource.insertActiveFlow("customer-onboarding.json")
-        registry.reload()
     }
 
     @AfterEach
     fun cleanUp() {
         dataSource.runSql("DELETE FROM onboarding_sessions")
         dataSource.runSql("DELETE FROM flow_definitions")
-        registry.reload()
+        flowCache.invalidateAll().await().indefinitely()
     }
 
     @Test
@@ -173,7 +177,6 @@ class OnboardingsResourceShould {
     @Test
     fun `answer next step with the rejection step and its payload`() {
         dataSource.insertActiveFlow("rejected-onboarding.json")
-        registry.reload()
         val jwt = post("", """{"type": "REJECTED"}""", 200).extract().path<String>("session.jwt")
         completeSteps("phone")
 

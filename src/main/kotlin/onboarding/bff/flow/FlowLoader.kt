@@ -23,12 +23,11 @@ class FlowLoader(private val flowValidator: FlowValidator = FlowValidator()) {
             allProblems += flowProblems.map { "$documentName: $it" }
             if (flowProblems.isEmpty()) {
                 val flow = mapper.treeToValue<FlowDefinition>(flowDocument)
-                if (flowsByType.putIfAbsent(flow.type, flow) != null) {
-                    allProblems += "$documentName: flow type '${flow.type}' is already defined; only one active version per type"
-                }
+                flowsByType[flow.type] = flow
             }
         }
-        if (allProblems.isNotEmpty()) throw InvalidFlowException("Invalid flow configuration:\n" + allProblems.joinToString("\n") { " - $it" })
+        if (allProblems.isNotEmpty()) throw InvalidFlowException(
+            "Invalid flow configuration:\n" + allProblems.joinToString("\n") { " - $it" })
         return flowsByType
     }
 }

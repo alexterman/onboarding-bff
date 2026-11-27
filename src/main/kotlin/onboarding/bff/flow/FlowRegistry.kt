@@ -1,9 +1,9 @@
 package onboarding.bff.flow
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import io.quarkus.runtime.StartupEvent
+import io.quarkus.cache.CacheKey
+import io.quarkus.cache.CacheResult
 import jakarta.enterprise.context.ApplicationScoped
-import jakarta.enterprise.event.Observes
 
 private val logger = KotlinLogging.logger {}
 
@@ -11,17 +11,15 @@ private val logger = KotlinLogging.logger {}
 class FlowRegistry(
     private val flowRepository: FlowRepository,
 ) {
-    private lateinit var flows: Map<String, FlowDefinition>
+    @CacheResult(cacheName = "flows")
+    fun getByType(
+        @CacheKey type: String,
+    ): FlowDefinition {
+        val flowDocuments = flowRepository.findActiveFlowDocument(type)
+        if (flowDocuments.isEmpty()) throw UnknownFlowTypeException(type)
 
-    fun onStart(
-        @Observes event: StartupEvent,
-    ) = reload()
-
-    fun reload() {
-        flows = FlowLoader().loadFlows(flowRepository.findActiveFlowDocuments())
-        if (flows.isEmpty()) logger.warn { "No active flows in flow_definitions; no onboarding can be started" }
-        else logger.info { "Loaded flows: ${flows.map { "${it.key} v${it.value.version}" }}" }
+        val flow = FlowLoader().loadFlows(flowDocuments).getValue(type)
+        logger.debug { "Loaded flow [type: $type, version: ${flow.version}]" }
+        return flow
     }
-
-    fun findByType(type: String): FlowDefinition? = flows[type]
 }

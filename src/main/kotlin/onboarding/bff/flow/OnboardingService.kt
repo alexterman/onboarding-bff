@@ -36,7 +36,7 @@ class OnboardingService(
     @Any private val stepHandlers: Instance<StepHandler>,
 ) {
     fun startOnboarding(flowType: String): OnboardingProgress {
-        val flow = flowRegistry.findByType(flowType) ?: throw UnknownFlowTypeException(flowType)
+        val flow = flowRegistry.getByType(flowType)
         val sessionExpiresAt = Instant.now().plus(sessionConfig.lifetime())
         val onboardingId = sessionRepository.startSession(flowType, sessionExpiresAt)
         val sessionJwt = sessionTokens.issueSessionJwt(onboardingId, sessionExpiresAt)
@@ -71,7 +71,7 @@ class OnboardingService(
     private fun findActiveOnboarding(sessionJwt: String): ActiveOnboarding {
         val onboardingId = sessionTokens.onboardingIdFrom(sessionJwt) ?: throw InvalidSessionException()
         val session = sessionRepository.findUnexpiredSession(onboardingId) ?: throw InvalidSessionException()
-        val flow = flowRegistry.findByType(session.flowType) ?: throw InvalidSessionException()
+        val flow = flowRegistry.getByType(session.flowType)
         return ActiveOnboarding(onboardingId, session, flow)
     }
 

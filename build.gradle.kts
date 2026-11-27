@@ -31,6 +31,7 @@ dependencies {
     implementation("com.auth0:java-jwt:4.5.0")
     implementation("io.quarkus:quarkus-jdbc-postgresql")
     implementation("io.quarkus:quarkus-liquibase")
+    implementation("io.quarkus:quarkus-cache")
     implementation("io.quarkiverse.jooq:quarkus-jooq:2.2.0")
     implementation("io.quarkus:quarkus-smallrye-health")
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
