@@ -76,6 +76,7 @@ class FlowRegistryShould {
         "no-entry-step.json, no entry step: every step has an incoming transition",
         "step-without-outgoing-transition.json, step 'code' has no outgoing transition and is not a terminal step",
         "terminal-step-with-outgoing-transition.json, terminal step 'done' must not have outgoing transitions",
+        "unknown-transition-source.json, transition from 'nowhere' is not a step",
         "unknown-transition-target.json, transition to 'nowhere' is not a step",
         "backward-transition-cycle.json, cycle",
         "unreachable-step.json, step 'code' is not reachable from the entry step",

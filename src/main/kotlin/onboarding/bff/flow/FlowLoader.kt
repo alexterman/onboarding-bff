@@ -19,7 +19,7 @@ class FlowLoader(private val flowValidator: FlowValidator = FlowValidator()) {
                     allProblems += "$documentName: not valid JSON"
                     return@forEach
                 }
-            val flowProblems = flowValidator.findProblems(flowDocument)
+            val flowProblems = flowValidator.validate(flowDocument)
             allProblems += flowProblems.map { "$documentName: $it" }
             if (flowProblems.isEmpty()) {
                 val flow = mapper.treeToValue<FlowDefinition>(flowDocument)

@@ -13,54 +13,95 @@ class FlowValidator {
             .withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
             .getSchema(FlowValidator::class.java.getResource("/flow.schema.json")!!.readText())
 
-    fun findProblems(flowDocument: JsonNode): List<String> {
-        val structureProblems = flowSchema.validate(flowDocument).map { "${it.instanceLocation}: ${it.message}" }
-        return structureProblems.ifEmpty { findStepAndTransitionProblems(mapper.treeToValue<FlowDefinition>(flowDocument)) }
-    }
+    fun validate(flowDocument: JsonNode): List<String> =
+        validateAgainstFlowSchema(flowDocument).ifEmpty { validateGraph(mapper.treeToValue<FlowDefinition>(flowDocument)) }
 
-    private fun findStepAndTransitionProblems(flow: FlowDefinition): List<String> {
-        val stepIds = flow.steps.map { it.id }
-        val terminalStepIds = flow.steps.filter { it.type in TERMINAL_STEP_TYPES }.map { it.id }
-        val problems = mutableListOf<String>()
-        stepIds.groupBy { it }.filterValues { it.size > 1 }.keys.forEach { problems += "duplicate step id '$it'" }
-        flow.transitions.forEach {
-            if (it.from !in stepIds) problems += "transition from '${it.from}' is not a step"
-            if (it.to !in stepIds) problems += "transition to '${it.to}' is not a step"
-            if (it.from in terminalStepIds) problems += "terminal step '${it.from}' must not have outgoing transitions"
-        }
-        val stepIdsWithOutgoingTransition = flow.transitions.map { it.from }.toSet()
-        (stepIds - stepIdsWithOutgoingTransition - terminalStepIds.toSet()).sorted()
-            .forEach { problems += "step '$it' has no outgoing transition and is not a terminal step" }
-        return problems.ifEmpty { findRoutingProblems(flow, stepIds.toSet()) }
-    }
+    private fun validateAgainstFlowSchema(flowDocument: JsonNode): List<String> =
+        flowSchema.validate(flowDocument).map { "${it.instanceLocation}: ${it.message}" }
 
-    private fun findRoutingProblems(
-        flow: FlowDefinition,
-        stepIds: Set<String>,
-    ): List<String> {
-        val entryStepIds = stepIds - flow.transitions.map { it.to }.toSet()
-        if (entryStepIds.size != 1) {
-            return listOf(
-                if (entryStepIds.isEmpty()) "no entry step: every step has an incoming transition"
-                else "more than one entry step: ${entryStepIds.sorted().joinToString()}",
+    /** Each stage runs only if the previous one found nothing, because it relies on what that stage guarantees. */
+    private fun validateGraph(flow: FlowDefinition): List<String> =
+        validateStepsAndTransitions(flow)
+            .ifEmpty { validateSingleEntryStep(flow) }
+            .ifEmpty { validateNoCycles(flow) + validateAllStepsAreReachable(flow) }
+
+    private fun validateStepsAndTransitions(flow: FlowDefinition): List<String> =
+        validateStepIdsAreUnique(flow) +
+            validateTransitionsConnectExistingSteps(flow) +
+            validateTerminalStepsHaveNoOutgoingTransition(flow) +
+            validateOtherStepsHaveOutgoingTransition(flow)
+
+    private fun validateStepIdsAreUnique(flow: FlowDefinition): List<String> =
+        flow.steps.groupBy { it.id }.filterValues { it.size > 1 }.keys.map { "duplicate step id '$it'" }
+
+    private fun validateTransitionsConnectExistingSteps(flow: FlowDefinition): List<String> {
+        val stepIds = flow.steps.map { it.id }.toSet()
+        return flow.transitions.flatMap {
+            listOfNotNull(
+                "transition from '${it.from}' is not a step".takeIf { _ -> it.from !in stepIds },
+                "transition to '${it.to}' is not a step".takeIf { _ -> it.to !in stepIds },
             )
         }
-        val nextStepIds = flow.transitions.groupBy({ it.from }, { it.to })
+    }
+
+    private fun validateTerminalStepsHaveNoOutgoingTransition(flow: FlowDefinition): List<String> {
+        val terminalStepIds = terminalStepIds(flow)
+        return flow.transitions
+            .filter { it.from in terminalStepIds }
+            .map { "terminal step '${it.from}' must not have outgoing transitions" }
+    }
+
+    private fun validateOtherStepsHaveOutgoingTransition(flow: FlowDefinition): List<String> {
+        val stepIdsWithOutgoingTransition = flow.transitions.map { it.from }.toSet()
+        return buildList {
+            addAll(flow.steps.map { it.id })
+            removeAll(stepIdsWithOutgoingTransition)
+            removeAll(terminalStepIds(flow))
+        }.sorted()
+            .map { "step '$it' has no outgoing transition and is not a terminal step" }
+    }
+
+    private fun validateSingleEntryStep(flow: FlowDefinition): List<String> {
+        val entryStepIds = entryStepIds(flow)
+        return when {
+            entryStepIds.isEmpty() -> listOf("no entry step: every step has an incoming transition")
+            entryStepIds.size > 1 -> listOf("more than one entry step: ${entryStepIds.sorted().joinToString()}")
+            else -> emptyList()
+        }
+    }
+
+    private fun validateNoCycles(flow: FlowDefinition): List<String> {
+        val nextStepIds = nextStepIds(flow)
         val problems = mutableSetOf<String>()
-        val reachedStepIds = mutableSetOf<String>()
+        val visitedStepIds = mutableSetOf<String>()
         val stepIdsOnCurrentRoute = mutableSetOf<String>()
 
         fun follow(stepId: String) {
-            if (stepId !in stepIds) return
             if (!stepIdsOnCurrentRoute.add(stepId)) {
                 problems += "transitions contain a cycle through '$stepId'; flows are forward-only"
                 return
             }
-            if (reachedStepIds.add(stepId)) nextStepIds[stepId].orEmpty().forEach(::follow)
+            if (visitedStepIds.add(stepId)) nextStepIds[stepId].orEmpty().forEach(::follow)
             stepIdsOnCurrentRoute.remove(stepId)
         }
-        follow(entryStepIds.single())
-        (stepIds - reachedStepIds).sorted().forEach { problems += "step '$it' is not reachable from the entry step" }
+        follow(entryStepIds(flow).single())
         return problems.toList()
     }
+
+    private fun validateAllStepsAreReachable(flow: FlowDefinition): List<String> {
+        val nextStepIds = nextStepIds(flow)
+        val reachedStepIds = mutableSetOf<String>()
+
+        fun reach(stepId: String) {
+            if (reachedStepIds.add(stepId)) nextStepIds[stepId].orEmpty().forEach(::reach)
+        }
+        reach(entryStepIds(flow).single())
+        return (flow.steps.map { it.id } - reachedStepIds).sorted().map { "step '$it' is not reachable from the entry step" }
+    }
+
+    private fun terminalStepIds(flow: FlowDefinition): Set<String> = flow.steps.filter { it.type in TERMINAL_STEP_TYPES }.map { it.id }.toSet()
+
+    private fun entryStepIds(flow: FlowDefinition): Set<String> = flow.steps.map { it.id }.toSet() - flow.transitions.map { it.to }.toSet()
+
+    private fun nextStepIds(flow: FlowDefinition): Map<String, List<String>> = flow.transitions.groupBy({ it.from }, { it.to })
 }
