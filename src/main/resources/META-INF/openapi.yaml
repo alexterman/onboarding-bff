@@ -7,7 +7,7 @@ info:
     Paths and field names are candidates pending the open decisions in `specs/002-flow-engine-mvp/contracts/README.md`.
     Dynamic payloads (`userInput`, `additionalAttributes`, `nextStep.schema`) are free-form JSON objects;
     `userInput` is validated at runtime against the complete JSON Schema returned for that step.
-    In the scaffold all operations are placeholders and answer 501.
+    Submitting a step type that is not supported yet answers 501.
 servers:
   - url: /
 tags:

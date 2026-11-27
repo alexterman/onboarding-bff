@@ -153,3 +153,7 @@ Gradle group ID is `io.altera`; the main Kotlin package is `onboarding.bff`, wit
 ### Decision — Port and configuration style (2026-11-17)
 
 The service does not use Quarkus default port 8080: HTTP `8100`, overridable via `HTTP_PORT`. Test port is `18100`. A management port is intentionally not configured for now. Configuration follows the Plumery services' conventions (`application.yml`, `${ENV_VAR:default}` for environment-specific values, devservices disabled, graceful shutdown).
+
+### Decision — flows loaded on demand (2026-11-27)
+
+The active flow of a type is read from the database, validated and cached on its first request, replacing loading at startup. A new flow type becomes available without a restart; changing an already cached flow still needs one. An invalid flow no longer stops startup: requests for its type fail.

@@ -2,7 +2,7 @@
 
 **Status:** Preliminary; refine after feature 001 scaffold is implemented and its API contract is validated.
 
-- [x] **M001** Validate and load startup flow JSON, including unique IDs, step types, schemas, forward-only transitions, a single derived entry step and terminal steps (`COMPLETE_ONBOARDING`, `REJECT_ONBOARDING`) with no outgoing transitions.
+- [x] **M001** Validate and load flow JSON (on first request per type, then cached), including unique IDs, step types, schemas, forward-only transitions, a single derived entry step and terminal steps (`COMPLETE_ONBOARDING`, `REJECT_ONBOARDING`) with no outgoing transitions.
 - [x] **M002** Store an onboarding session and resolve the next step from the validated JWT and the history of completed steps. Start and next-step are real; a resubmitted step invalidates the steps completed after it.
 - [x] **M003-1** Submit a `USER_INPUT` step: the `stepId` must be the next step; store a `COMPLETED` submission and return the next step.
 - [x] **M003-2** Validate `userInput` against the step's JSON Schema; invalid input returns 400 `INVALID_INPUT` and stores nothing.

@@ -10,7 +10,7 @@ Run the first valuable configurable onboarding journey, end to end, through the 
 
 ## Acceptance scenarios
 
-1. Load a versioned JSON flow at startup, validate its single entry step (no incoming transition), step schemas and separately defined transitions. One active version per flow type in v1; redeploy to change flow.
+1. Load a versioned JSON flow when its type is first requested and cache it; validate its single entry step (no incoming transition), step schemas and separately defined transitions. One active version per flow type in v1; a new flow type needs no restart, changing an already loaded flow does.
 2. Phone input is stored and later steps may access only explicitly mapped data.
 3. The CAPTCHA step supplies provider/public config **from its flow JSON step definition** to the client and validates the response with default provider Cloudflare Turnstile; protected verification credentials are obtained from secret references, never sent to the app. CAPTCHA precedes sending any SMS.
 4. When `initiate-otp` executes, its optional `sync-rest` integration sends an SMS, and the engine returns the OTP confirmation form. Integration execution occurs when its step executes.

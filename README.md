@@ -2,7 +2,9 @@
 
 A configurable, industry-agnostic onboarding engine. A client app (mobile or web) talks to one generic API; the server decides which step comes next, based on a flow defined in JSON. Steps can call external REST services (CAPTCHA, OTP, risk checks) that are configured per step in the flow, not in the application config.
 
-**Status:** the scaffold is in place (Kotlin, Quarkus, PostgreSQL, Liquibase, OpenAPI contract, tests, CI). The flow engine itself is the next feature, so the onboarding endpoints currently answer `501 Not Implemented`.
+**Status:** the flow engine is in progress. An onboarding can be started and resumed, and `USER_INPUT` steps can be submitted. Submitting other step types, such as `CHALLENGE`, answers `501 Not Implemented`. External integrations are not implemented yet.
+
+Flows are rows in the `flow_definitions` table, one active per type. A flow is loaded and validated on the first request for its type, then cached; restart the service to apply changes to a loaded flow.
 
 ## Endpoints
 
@@ -10,9 +12,9 @@ Base URL: `http://localhost:8100`
 
 | Endpoint | Purpose | Status |
 |---|---|---|
-| `POST /api/v1/onboardings` | Start an onboarding for a flow `type` | Placeholder, returns `501` |
-| `POST /api/v1/onboardings/next-step` | Get the current next step; also used to poll while a step is `WAIT` | Placeholder, returns `501` |
-| `POST /api/v1/onboardings/steps` | Submit the user input (`userInput`) for the current step | Placeholder, returns `501` |
+| `POST /api/v1/onboardings` | Start an onboarding for a flow `type` | Working |
+| `POST /api/v1/onboardings/next-step` | Get the current next step; also used to poll while a step is `WAIT` | Working; `WAIT` is not produced yet |
+| `POST /api/v1/onboardings/steps` | Submit the user input (`userInput`) for the current or an earlier completed step | `USER_INPUT` only; other types return `501` |
 | `GET /swagger` | The OpenAPI contract | Working |
 | `GET /q/health` (`/live`, `/ready`, `/started`) | Health checks; readiness includes the database | Working |
 | `GET /q/metrics` | Prometheus metrics | Working |

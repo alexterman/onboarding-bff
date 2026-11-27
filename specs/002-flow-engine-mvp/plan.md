@@ -5,7 +5,7 @@
 ## Design
 
 - Kotlin/Quarkus single service, PostgreSQL/JSONB via JDBC, Liquibase and generic OpenAPI API from feature 001.
-- Load flow JSON at startup, validate schema, ensure unique step IDs, resolvable forward-only transitions, one derived entry step, and terminal steps (`COMPLETE_ONBOARDING`, `REJECT_ONBOARDING`) as the only steps without outgoing transitions.
+- Load the active flow JSON of a type on first request and cache it; validate schema, ensure unique step IDs, resolvable forward-only transitions, one derived entry step, and terminal steps (`COMPLETE_ONBOARDING`, `REJECT_ONBOARDING`) as the only steps without outgoing transitions.
 - Flow controller uses persisted history to determine next active step; step-specific JSON Schema validates `userInput`.
 - Step handlers: `USER_INPUT` and `CHALLENGE`; integrations are optional per step and run when the step executes.
 - External REST integration configuration is **exclusively per step in versioned flow JSON**: optional `integration` with `type`, `mapping` and `connectivity` (URL/path/method/headers/payload). **No named OTP, risk, async-connector, or CAPTCHA connector configuration in `application.yml`.** Protected credentials are resolved via secret references; exact mapping grammar is an implementation choice.
