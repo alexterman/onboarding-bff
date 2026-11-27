@@ -2,6 +2,7 @@ package onboarding.bff.persistence
 
 import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.enterprise.context.ApplicationScoped
+import jakarta.transaction.Transactional
 import onboarding.bff.persistence.jooq.tables.references.ONBOARDING_SESSIONS
 import onboarding.bff.persistence.jooq.tables.references.STEP_SUBMISSIONS
 import org.jooq.DSLContext
@@ -38,10 +39,12 @@ class SessionRepository(
             .where(ONBOARDING_SESSIONS.ID.eq(onboardingId).and(ONBOARDING_SESSIONS.EXPIRES_AT.gt(DSL.currentOffsetDateTime())))
             .fetchOne { OnboardingSession(onboardingId, it[ONBOARDING_SESSIONS.FLOW_TYPE]!!, it[ONBOARDING_SESSIONS.EXPIRES_AT]!!.toInstant()) }
 
+    @Transactional
     fun recordCompletedSubmission(
         onboardingId: UUID,
         stepId: String,
         input: ObjectNode,
+        completesOnboarding: Boolean,
     ) {
         val nextSubmissionVersion =
             DSL.coalesce(DSL.max(STEP_SUBMISSIONS.SUBMISSION_VERSION), 0).plus(1)
@@ -63,6 +66,15 @@ class SessionRepository(
                     .from(STEP_SUBMISSIONS)
                     .where(STEP_SUBMISSIONS.ONBOARDING_ID.eq(onboardingId).and(STEP_SUBMISSIONS.STEP_ID.eq(stepId))),
             ).execute()
+        if (completesOnboarding) markSessionCompleted(onboardingId)
+    }
+
+    private fun markSessionCompleted(onboardingId: UUID) {
+        dsl
+            .update(ONBOARDING_SESSIONS)
+            .set(ONBOARDING_SESSIONS.STATUS, "COMPLETED")
+            .where(ONBOARDING_SESSIONS.ID.eq(onboardingId))
+            .execute()
     }
 
     fun completedStepHistory(onboardingId: UUID): List<String> =

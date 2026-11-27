@@ -64,8 +64,14 @@ class OnboardingService(
         val stepHandler = stepHandlers.firstOrNull { it.stepType == submittedStep.type } ?: throw StepTypeNotSupportedException(submittedStep.type)
         stepHandler.handle(submittedStep, userInput)
 
-        sessionRepository.recordCompletedSubmission(onboarding.onboardingId, submittedStepId, userInput)
-        return progressOf(onboarding, flowResolver.resolveNextStep(onboarding.flow, completedStepHistory + submittedStepId))
+        val nextStep = flowResolver.resolveNextStep(onboarding.flow, completedStepHistory + submittedStepId)
+        sessionRepository.recordCompletedSubmission(
+            onboarding.onboardingId,
+            submittedStepId,
+            userInput,
+            completesOnboarding = nextStep.type == COMPLETE_ONBOARDING,
+        )
+        return progressOf(onboarding, nextStep)
     }
 
     private fun findActiveOnboarding(sessionJwt: String): ActiveOnboarding {

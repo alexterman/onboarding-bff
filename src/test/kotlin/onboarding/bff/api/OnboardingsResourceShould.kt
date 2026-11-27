@@ -75,6 +75,8 @@ class OnboardingsResourceShould {
         assertThat(completed.extract().path<String>("nextStep.type")).isEqualTo("COMPLETE_ONBOARDING")
         assertThat(completed.extract().path<String>("nextStep.payload.call.url")).isEqualTo("/api/v1/home")
         assertThat(completed.extract().path<String>("nextStep.payload.jwt")).isEqualTo("example-app-token")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboarding_sessions WHERE status = 'COMPLETED'"))
+            .isEqualTo(1)
         assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 1 AND status = 'COMPLETED' AND input ->> 'phone' = '+37255512345'"))
             .isEqualTo(1)
         assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'confirm-otp' AND status = 'COMPLETED' AND input ->> 'code' = '1234'"))
