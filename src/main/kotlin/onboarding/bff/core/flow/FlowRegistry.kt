@@ -14,13 +14,13 @@ class FlowRegistry(
     private val flowRepository: FlowRepository,
 ) {
     @CacheResult(cacheName = "flows")
-    fun getByType(
-        @CacheKey type: String,
+    fun getFlow(
+        @CacheKey flowType: String,
     ): Flow {
-        val flowDocument = flowRepository.findFlowByType(type) ?: throw UnknownFlowTypeException(type)
+        val flowDocument = flowRepository.findFlowByType(flowType) ?: throw UnknownFlowTypeException(flowType)
 
         val flow = FlowParser().parseFlow(flowDocument)
-        logger.debug { "Loaded flow [type: $type, version: ${flow.version}]" }
+        logger.debug { "Loaded flow [type: $flowType, version: ${flow.version}]" }
         return flow
     }
 }

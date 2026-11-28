@@ -41,30 +41,30 @@ class FlowRegistryShould {
         dataSource.insertActiveFlow("business-onboarding.json")
 
         // When / Then
-        assertThat(registry.getByType("PERSONAL").steps.map { it.id })
+        assertThat(registry.getFlow("PERSONAL").steps.map { it.id })
             .containsExactly("phone", "captcha", "initiate-otp", "confirm-otp", "onboarding-completed")
-        assertThat(registry.getByType("BUSINESS").steps.map { it.id }).containsExactly("company", "done")
+        assertThat(registry.getFlow("BUSINESS").steps.map { it.id }).containsExactly("company", "done")
     }
 
     @Test
     fun `find a flow inserted after an earlier lookup found nothing`() {
-        assertThatThrownBy { registry.getByType("PERSONAL") }.isInstanceOf(UnknownFlowTypeException::class.java)
+        assertThatThrownBy { registry.getFlow("PERSONAL") }.isInstanceOf(UnknownFlowTypeException::class.java)
 
         dataSource.insertActiveFlow("customer-onboarding.json")
 
-        assertThat(registry.getByType("PERSONAL").type).isEqualTo("PERSONAL")
+        assertThat(registry.getFlow("PERSONAL").type).isEqualTo("PERSONAL")
     }
 
     @Test
     fun `load a flow with an internal step and conditional transitions`() {
         dataSource.insertActiveFlow("internal-step-with-conditions.json")
 
-        assertThatCode { registry.getByType("PERSONAL") }.doesNotThrowAnyException()
+        assertThatCode { registry.getFlow("PERSONAL") }.doesNotThrowAnyException()
     }
 
     @Test
     fun `refuse an unknown flow type`() {
-        assertThatThrownBy { registry.getByType("PERSONAL") }.isInstanceOf(UnknownFlowTypeException::class.java)
+        assertThatThrownBy { registry.getFlow("PERSONAL") }.isInstanceOf(UnknownFlowTypeException::class.java)
     }
 
     @ParameterizedTest
@@ -88,7 +88,7 @@ class FlowRegistryShould {
     ) {
         dataSource.insertActiveFlow("invalid/$invalidFlow")
 
-        assertThatThrownBy { registry.getByType("PERSONAL") }
+        assertThatThrownBy { registry.getFlow("PERSONAL") }
             .hasMessageContaining("flow_definitions#")
             .hasMessageContaining(expectedProblem.replace(";", ","))
     }

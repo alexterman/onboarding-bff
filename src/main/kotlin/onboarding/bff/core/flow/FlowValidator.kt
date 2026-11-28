@@ -2,11 +2,11 @@ package onboarding.bff.core.flow
 
 internal object FlowValidator {
     fun validate(flow: Flow): List<String> =
-        validateStepsAndTransitions(flow)
+        validateConnections(flow)
             .ifEmpty { validateSingleEntryStep(flow) }
             .ifEmpty { validateNoCycles(flow) + validateAllStepsAreReachable(flow) }
 
-    private fun validateStepsAndTransitions(flow: Flow): List<String> =
+    private fun validateConnections(flow: Flow): List<String> =
         buildList {
             addAll(this@FlowValidator.validateStepIdsAreUnique(flow))
             addAll(this@FlowValidator.validateTransitionsConnectExistingSteps(flow))
@@ -63,15 +63,15 @@ internal object FlowValidator {
         val visitedStepIds = mutableSetOf<String>()
         val stepIdsOnCurrentRoute = mutableSetOf<String>()
 
-        fun follow(stepId: String) {
+        fun findCycles(stepId: String) {
             if (!stepIdsOnCurrentRoute.add(stepId)) {
                 problems += "transitions contain a cycle through '$stepId'; flows are forward-only"
                 return
             }
-            if (visitedStepIds.add(stepId)) nextStepIds[stepId].orEmpty().forEach(::follow)
+            if (visitedStepIds.add(stepId)) nextStepIds[stepId].orEmpty().forEach(::findCycles)
             stepIdsOnCurrentRoute.remove(stepId)
         }
-        follow(entryStepIds(flow).single())
+        findCycles(entryStepIds(flow).single())
         return problems.toList()
     }
 
@@ -79,10 +79,10 @@ internal object FlowValidator {
         val nextStepIds = nextStepIds(flow)
         val reachedStepIds = mutableSetOf<String>()
 
-        fun reach(stepId: String) {
-            if (reachedStepIds.add(stepId)) nextStepIds[stepId].orEmpty().forEach(::reach)
+        fun markReachable(stepId: String) {
+            if (reachedStepIds.add(stepId)) nextStepIds[stepId].orEmpty().forEach(::markReachable)
         }
-        reach(entryStepIds(flow).single())
+        markReachable(entryStepIds(flow).single())
         return (
             flow.steps.map {
                 it.id
