@@ -6,7 +6,7 @@
 2. **Pre-auth admission:** For OTP-first or service-selection-first signup, what is the minimum state created before proving the request is legitimate? What protection can reject scripted abuse before expensive state/provider calls?
 3. **Logical ownership:** Does the JSON interpreter drive *all* steps (current direction) with Temporal optional only for specialized async execution, or is a durable orchestrator part of the core?
 4. **Step definitions:** RESOLVED: a step is a business-defined unit, with one or many fields, optional action, sync/async execution and forward-only branches; `WAITING` is a state, not a step kind. OPEN: full JSON grammar; conditional `next` is AGREED as plain step ID or CEL `if`/`then`/`else` targeting forward steps. DECIDED: phone entry and phone verification are two business steps; mobile submits the OTP code to onboarding API, which invokes configured REST verifier; earlier client JWT approach superseded.
-5. **Flow evolution:** How are active sessions pinned or migrated when JSON definitions change?
+5. **Flow evolution:** DECIDED 2026-11-28: an onboarding stays on the flow it started with (task M012, not implemented). OPEN: migrating onboardings in progress.
 6. **OTP integration details:** Which REST response mapping/error codes, resend/attempt-count contract, and provider authentication convention should be required? **Async lifecycle:** RESOLVED at conceptual level: start a customer-owned REST connector, store a polling ID, backend polls and completes the waiting step. OPEN: authentication, retries, timeout, pending-response contract, and handling late poll responses.
 7. **Customer edits (RESOLVED):** App Back navigation may revisit completed steps even though configured flow edges are forward-only. Resubmitting creates a new attempt, invalidates all subsequent steps/results, and re-resolves forward. **OPEN:** Define a configurable point-of-no-return boundary preventing edits before irreversible side effects (e.g., account provisioning); exact representation and handling are pending.
 8. **Integration scope:** All core external actions use REST, including customer-owned bridges to Kafka/other brokers. OPEN: allowlisting/SSRF controls, connector auth and deployment.
@@ -41,7 +41,7 @@
 
 ## Session lifetime (decided / open)
 
-**Decided:** Configurable onboarding expiration (suggested initial default 1 hour); completed steps extend expiry by a configurable duration; expired session-scoped data is deleted. Resume requires validated JWT `onboardingId` plus existing unexpired DB state.
+**Decided:** Configurable onboarding expiration (suggested initial default 1 hour); completed steps extend expiry by a configurable duration; expired session-scoped data is deleted. Resume requires a valid, unexpired session JWT and an existing onboarding (revised 2026-11-28).
 
 **Open implementation details:** Cleanup scheduling, JWT/session expiry synchronization, whether polling during WAIT extends the session, and separately mandated legal/audit retention.
 

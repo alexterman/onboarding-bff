@@ -1,10 +1,10 @@
 # Implementation plan — 002 Flow engine MVP
 
-**Status:** Provisional: begin after feature 001 acceptance.
+**Status:** In progress; see [tasks](tasks.md).
 
 ## Design
 
-- Kotlin/Quarkus single service, PostgreSQL/JSONB via JDBC, Liquibase and generic OpenAPI API from feature 001.
+- Kotlin/Quarkus single service, PostgreSQL/JSONB via jOOQ, Liquibase and generic OpenAPI API from feature 001.
 - Load the active flow JSON of a type on first request and cache it; validate schema, ensure unique step IDs, resolvable forward-only transitions, one derived entry step, and terminal steps (`COMPLETE_ONBOARDING`, `REJECT_ONBOARDING`) as the only steps without outgoing transitions.
 - Flow controller uses persisted history to determine next active step; step-specific JSON Schema validates `userInput`.
 - Step handlers: `USER_INPUT` and `CHALLENGE`; integrations are optional per step and run when the step executes.
@@ -15,9 +15,9 @@
 
 ## Build sequence
 
-1. Flow loader and strict structural validation.
-2. Session persistence, JWT and step history. (done)
-3. Input-schema validation and transition resolver.
+1. Flow parsing and strict structural validation. (done)
+2. Onboarding persistence, session JWT and step history. (done)
+3. Input-schema validation and unconditional transition resolver. (done)
 4. CAPTCHA challenge integration, OTP initiation and confirmation.
 5. API responses and error policies, security tests and end-to-end acceptance.
 6. Later: address, async REST risk polling, CEL branching, cleanup worker and future enhancements.

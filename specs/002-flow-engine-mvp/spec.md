@@ -1,6 +1,6 @@
 # Feature 002 — Flow engine MVP
 
-**Status:** Planned after scaffold.
+**Status:** In progress; see [tasks](tasks.md).
 
 ## Goal
 
@@ -15,7 +15,7 @@ Run the first valuable configurable onboarding journey, end to end, through the 
 3. The CAPTCHA step supplies provider/public config **from its flow JSON step definition** to the client and validates the response with default provider Cloudflare Turnstile; protected verification credentials are obtained from secret references, never sent to the app. CAPTCHA precedes sending any SMS.
 4. When `initiate-otp` executes, its optional `sync-rest` integration sends an SMS, and the engine returns the OTP confirmation form. Integration execution occurs when its step executes.
 5. On `confirm-otp`, invoke configured REST validation, enforce configured attempt policy and advance on valid input.
-6. Persist session state and every submitted step attempt with integer `submission_version`, timestamp, data and result. Resume by validated JWT `onboardingId` when an unexpired session exists.
+6. Persist the onboarding and every submitted step attempt with integer `submission_version`, timestamp, data and result. Resume by the `onboardingId` of a valid, unexpired session JWT when the onboarding exists.
 7. Return a new signed session JWT on each successful call; only completed steps renew expiry. Client polling does not renew expiry; expired data is deleted.
 8. The ending is a terminal step: success returns `nextStep.type: COMPLETE_ONBOARDING`, rejection returns `nextStep.type: REJECT_ONBOARDING`, both HTTP 200 with a generic flow-defined `payload`. No internal step is surfaced as `nextStep`.
 9. Preserve the architecture for future async REST steps (`WAIT`), backend polling, CEL transitions and later provisioning without requiring that entire feature in the initial OTP slice.

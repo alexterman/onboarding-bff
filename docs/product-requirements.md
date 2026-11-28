@@ -191,7 +191,7 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 - Each onboarding session has a server-enforced expiration and temporary storage lifetime. Proposed default: **1 hour**, configurable per deployment/flow.
 - Completing a step extends that session expiration by a configurable duration (sliding expiration). A successful API call may return a refreshed `session.jwt` as already specified; this does not by itself guarantee that persistent session data still exists.
 - At session expiration, all onboarding session data, including step-attempt history and sensitive inputs, is deleted according to the deletion policy. Required external audit/retention records, if any, need a separately defined lawful retention boundary.
-- Resume: verify JWT, extract trusted `onboardingId`, retrieve its session from persistent storage and verify it is unexpired; then resolve the next step. If missing/expired, reject resumption (not a new onboarding).
+- Resume: verify the session JWT including its expiry, extract the trusted `onboardingId` and retrieve the onboarding; then resolve the next step. If the JWT is invalid or expired, or the onboarding is missing, reject resumption (not a new onboarding).
 - Expired async callbacks must not recreate deleted sessions.
 
 ## Revisiting earlier steps (agreed conceptual behavior)

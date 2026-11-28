@@ -2,9 +2,9 @@
 
 A configurable, industry-agnostic onboarding engine. A client app (mobile or web) talks to one generic API; the server decides which step comes next, based on a flow defined in JSON. Steps can call external REST services (CAPTCHA, OTP, risk checks) that are configured per step in the flow, not in the application config.
 
-**Status:** the flow engine is in progress. An onboarding can be started and resumed, and `USER_INPUT` steps can be submitted. Submitting other step types, such as `CHALLENGE`, answers `501 Not Implemented`. External integrations are not implemented yet.
+**Status:** the flow engine is in progress. An onboarding can be started and resumed, `USER_INPUT` steps can be submitted and resubmitted, and reaching `COMPLETE_ONBOARDING` marks the onboarding `COMPLETED`. Submitting other step types, such as `CHALLENGE`, answers `501 Not Implemented`. External integrations are not implemented yet.
 
-Flows are rows in the `flow_definitions` table, one active per type. A flow is loaded and validated on the first request for its type, then cached; restart the service to apply changes to a loaded flow.
+Flows are rows in the `flow_definitions` table, one active per type. A flow is loaded on the first request for its type, validated as it is created, then cached; restart the service to apply changes to a loaded flow. An invalid flow makes requests for its type fail with HTTP 500.
 
 ## Endpoints
 
@@ -21,6 +21,38 @@ Base URL: `http://localhost:8100`
 
 Requests carry `session` (a JWT), `stepId`, `userInput` and `additionalAttributes`. Successful responses return `session`, `nextStep` and `additionalAttributes`. Failures return a separate `{ "error": { "code", "message" } }` body and never contain `nextStep`. The full contract is in [`src/main/resources/META-INF/openapi.yaml`](src/main/resources/META-INF/openapi.yaml).
 
+| Error | Status | Meaning |
+|---|---|---|
+| `INVALID_REQUEST` | 400 | Malformed body or missing fields |
+| `UNKNOWN_FLOW_TYPE` | 400 | No active flow of that type |
+| `INVALID_INPUT` | 400 | `userInput` does not match the step schema |
+| `INVALID_SESSION` | 401 | The session JWT is invalid or expired |
+| `ONBOARDING_NOT_FOUND` | 404 | The onboarding no longer exists |
+| `STEP_NOT_ALLOWED` | 409 | The step is neither next nor an earlier one that still counts |
+| `NOT_IMPLEMENTED` | 501 | The step type cannot be submitted yet |
+
+### Known gaps
+
+- An ended onboarding still accepts earlier steps, submitting its final step answers 501, and rejected onboardings are not marked (M011).
+- An onboarding is not pinned to the flow version it started with (M012).
+- The public CAPTCHA configuration is not returned to the app yet (M006).
+
+## Code layout
+
+Under `src/main/kotlin/onboarding/bff`:
+
+| Package | Contents |
+|---|---|
+| `api` | REST resource and exception mappers |
+| `core/onboarding` | `OnboardingService` |
+| `core/flow` | `Flow`, parser, validator, resolver, registry |
+| `core/steps` | Step handlers |
+| `core/exceptions` | Business exceptions |
+| `persistence` | `FlowRepository`, `OnboardingRepository` |
+| `security` | Session JWT |
+
+Endpoints are blocking Kotlin on virtual threads. Log lines carry the `onboardingId` once it is known.
+
 ## Run it locally
 
 Prerequisites: JDK 25 and Podman with `podman-compose` (or Docker with compose).
@@ -33,7 +65,7 @@ podman compose up -d         # PostgreSQL on localhost:5432
 ./gradlew quarkusDev         # starts the service; database migrations run on startup
 ```
 
-Run the tests with `./gradlew test` (they start their own PostgreSQL with Testcontainers; use `./gradlew cleanTest test` to force a re-run). `./gradlew build` also validates the OpenAPI contract. Stop the database with `podman compose down`.
+Run the tests with `./gradlew test` (they start their own PostgreSQL with Testcontainers; use `./gradlew cleanTest test` to force a re-run). `./gradlew build` also validates the OpenAPI contract and handles formatting (see below). The build needs Podman running, because jOOQ code is generated from a temporary PostgreSQL. Stop the database with `podman compose down`.
 
 If Testcontainers cannot find Docker when using Podman:
 

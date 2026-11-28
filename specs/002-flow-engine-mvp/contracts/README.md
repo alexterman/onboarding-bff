@@ -132,8 +132,8 @@ Example pattern: phone collection stores the number and triggers a protected OTP
 
 ## Session resume and lifetime
 
-- The engine validates the JWT from `session`, reads its `onboardingId`, and only resumes if the DB session exists and has not expired. Missing/expired means an error response, never a silently recreated session.
-- The engine refreshes the JWT in successful responses as previously agreed. Completing a step extends the DB session expiry by a configurable duration; default session lifetime is proposed at one hour. JWT expiry is not duplicated as a separate `expiresAt` response field.
+- The engine validates the JWT from `session`, including its expiry, reads its `onboardingId`, and only resumes if that onboarding exists. An invalid or expired JWT answers 401 `INVALID_SESSION`, a missing onboarding 404 `ONBOARDING_NOT_FOUND`; nothing is silently recreated.
+- The engine refreshes the JWT in successful responses as previously agreed. Completing a step extends the expiry by a configurable duration (not implemented yet, M010); default session lifetime is proposed at one hour. JWT expiry is not duplicated as a separate `expiresAt` response field.
 
 ## Start onboarding — flow selection (agreed concept)
 The client supplies a flow `type` in its start-onboarding request. The exact endpoint/body shape remains to be specified. The engine resolves a configured flow for that type server-side.

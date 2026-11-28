@@ -79,10 +79,10 @@ A customer-input step may invoke an action before advancing. CAPTCHA is an expli
 
 ## Session expiration and resume (agreed)
 
-- Persistent onboarding sessions expire; configurable lifetime with **1 hour** as proposed default. Completing each business step moves the expiry forward by a configurable amount.
-- The signed JWT carries the trusted `onboardingId`. Resume validates it and looks up that ID in the database; only an existing, unexpired session can resume and resolve its next step.
+- Onboardings expire; configurable lifetime with **1 hour** as proposed default. Completing each business step moves the expiry forward by a configurable amount.
+- The signed session JWT carries the trusted `onboardingId`. Resume validates the JWT, including its expiry (401 `INVALID_SESSION`), and looks up that onboarding (404 `ONBOARDING_NOT_FOUND`).
 - On expiry delete the session and its session-scoped step/user data. Cleanup implementation and separation from legally required audit records are detailed-design questions.
-- The JWT `exp` and database TTL are separate validity checks; refreshing a JWT cannot revive deleted session data.
+- Expiry is enforced by the JWT `exp` only; `expires_at` is stored for cleanup. Refreshing a JWT cannot revive deleted data.
 
 ## Editing earlier data versus forward-only execution
 
@@ -119,3 +119,7 @@ Mobile-visible business steps: `phone` (`USER_INPUT`) → `captcha` (`CHALLENGE`
 ## Canonical flow baseline — 2026-11-16
 
 See `../specs/002-flow-engine-mvp/examples/flow.json` and its README. Step execution invokes its configured integration; transition routing is external to steps. The engine automatically executes internal work, returns only user-facing steps, and uses WAIT for async work. Conceptual architecture is complete; detailed connector mappings/wire formats are deferred.
+
+## Current implementation (2026-11-28)
+
+One Quarkus service. Blocking code on virtual threads. Logic in `core`, technical parts in `api`, `persistence` and `security`. `FlowRegistry` finds the active flow of a type, `FlowParser` checks its shape and creates a `Flow`, which checks its own graph; the result is cached. `FlowResolver` derives the effective history and the next step. See the [decision log](decisions.md).
