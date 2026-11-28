@@ -1,0 +1,34 @@
+{
+  "id": "demo-onboarding",
+  "type": "DEMO",
+  "version": 1,
+  "steps": [
+    {
+      "id": "first-name",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "properties": { "firstName": { "type": "string", "minLength": 1 } },
+        "required": ["firstName"]
+      }
+    },
+    {
+      "id": "last-name",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "properties": { "lastName": { "type": "string", "minLength": 1 } },
+        "required": ["lastName"]
+      }
+    },
+    {
+      "id": "onboarding-completed",
+      "type": "COMPLETE_ONBOARDING",
+      "payload": { "message": "Welcome!" }
+    }
+  ],
+  "transitions": [
+    { "from": "first-name", "to": "last-name" },
+    { "from": "last-name", "to": "onboarding-completed" }
+  ]
+}

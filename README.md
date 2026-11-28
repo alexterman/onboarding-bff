@@ -8,7 +8,7 @@ Flows are rows in the `flow_definitions` table, one per type and `version`. A ne
 
 ## Endpoints
 
-Base URL: `http://localhost:8100`
+Base URL: `http://localhost:8099`
 
 | Endpoint | Purpose | Status |
 |---|---|---|
@@ -57,7 +57,7 @@ Endpoints are blocking Kotlin on virtual threads. Log lines carry the `onboardin
 Prerequisites: JDK 25 and Podman with `podman-compose` (or Docker with compose).
 
 ```sh
-cp .env.example .env         # local settings; git-ignored
+cp .env.example .env         # the two secrets; git-ignored
 podman machine init          # once
 podman machine start         # after each reboot
 podman compose up -d         # PostgreSQL on localhost:5432
@@ -71,6 +71,10 @@ If Testcontainers cannot find Docker when using Podman:
 ```sh
 export DOCKER_HOST=unix://$(podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}')
 ```
+
+## Try it locally
+
+See [`local-test/`](local-test/README.md) for an end-to-end test with a demo flow and a Postman collection.
 
 ## Formatting
 

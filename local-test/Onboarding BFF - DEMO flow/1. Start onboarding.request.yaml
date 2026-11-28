@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/api/v1/onboardings"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "type": "DEMO"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('next step is first-name', () => pm.expect(body.nextStep.id).to.eql('first-name'));
+      pm.collectionVariables.set('jwt', body.session.jwt);
+    language: text/javascript
+order: 1000

@@ -1,0 +1,5 @@
+$kind: collection
+description: Run the requests in order. Start saves the session JWT for the following requests.
+variables:
+  baseUrl: http://localhost:8099
+  jwt: ""
