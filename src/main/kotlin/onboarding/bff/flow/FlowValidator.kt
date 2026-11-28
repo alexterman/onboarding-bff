@@ -21,7 +21,6 @@ class FlowValidator {
     private fun validateAgainstFlowSchema(flowDocument: JsonNode): List<String> =
         flowSchema.validate(flowDocument).map { "${it.instanceLocation}: ${it.message}" }
 
-    /** Each stage runs only if the previous one found nothing, because it relies on what that stage guarantees. */
     private fun validateGraph(flow: FlowDefinition): List<String> =
         validateStepsAndTransitions(flow)
             .ifEmpty { validateSingleEntryStep(flow) }

@@ -131,7 +131,6 @@ openApiValidate {
 
 tasks.named("check") { dependsOn("openApiValidate") }
 
-// Formatting. Rules live in .editorconfig. The pre-commit hook (.githooks) passes -PformatFiles to format only staged files.
 val ktlintVersion = "1.8.0"
 val formatFiles = providers.gradleProperty("formatFiles").orNull?.split(",")
 
@@ -143,7 +142,6 @@ fun formatTargets(
 spotless {
     kotlin {
         target(formatTargets("src/**/*.kt", ".kt"))
-        // Intentionally empty placeholder.
         targetExclude("**/Package.kt")
         ktlint(ktlintVersion)
     }
@@ -153,7 +151,6 @@ spotless {
     }
 }
 
-// Local builds format the code automatically. CI only checks, so unformatted commits fail there.
 if (System.getenv("CI") == null) {
     tasks.named("compileKotlin") { dependsOn("spotlessApply") }
 }

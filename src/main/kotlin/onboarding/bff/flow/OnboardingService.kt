@@ -9,6 +9,7 @@ import onboarding.bff.persistence.SessionRepository
 import onboarding.bff.security.SessionConfig
 import onboarding.bff.security.SessionTokens
 import onboarding.bff.steps.StepHandler
+import org.jboss.logging.MDC
 import java.time.Instant
 import java.util.UUID
 
@@ -55,6 +56,7 @@ class OnboardingService(
         val flow = flowRegistry.getByType(flowType)
         val sessionExpiresAt = Instant.now().plus(sessionConfig.lifetime())
         val onboardingId = sessionRepository.startSession(flowType, sessionExpiresAt)
+        addToLogContext(onboardingId)
         val sessionJwt = sessionTokens.issueSessionJwt(onboardingId, sessionExpiresAt)
         return OnboardingNextStep(onboardingId, sessionJwt, flowResolver.resolveNextStep(flow, emptyList()))
     }
@@ -98,6 +100,7 @@ class OnboardingService(
 
     private fun findActiveOnboarding(sessionJwt: String): ActiveOnboarding {
         val onboardingId = sessionTokens.onboardingIdFrom(sessionJwt) ?: throw InvalidSessionException()
+        addToLogContext(onboardingId)
         val session = sessionRepository.findUnexpiredSession(onboardingId) ?: throw InvalidSessionException()
         val flow = flowRegistry.getByType(session.flowType)
         return ActiveOnboarding(onboardingId, session, flow)
@@ -115,4 +118,8 @@ class OnboardingService(
             ),
             nextStep,
         )
+
+    private fun addToLogContext(onboardingId: UUID) {
+        MDC.put("onboardingId", onboardingId.toString())
+    }
 }
