@@ -24,9 +24,6 @@ dependencies {
     implementation("io.quarkus:quarkus-hibernate-validator")
     implementation("io.github.oshai:kotlin-logging-jvm:7.0.14")
     implementation("io.quarkus:quarkus-micrometer-registry-prometheus")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-jdk8:1.10.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-slf4j:1.10.2")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("com.networknt:json-schema-validator:2.0.8")
     implementation("com.auth0:java-jwt:4.5.0")
@@ -114,7 +111,7 @@ openApiGenerate {
         mapOf(
             "interfaceOnly" to "true",
             "useJakartaEe" to "true",
-            "useCoroutines" to "true",
+            "useCoroutines" to "false",
             "returnResponse" to "true",
             "useBeanValidation" to "true",
             "serializationLibrary" to "jackson",

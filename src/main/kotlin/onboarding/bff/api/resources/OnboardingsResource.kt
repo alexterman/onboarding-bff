@@ -6,6 +6,7 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.micrometer.core.annotation.Counted
 import io.micrometer.core.annotation.Timed
+import io.smallrye.common.annotation.RunOnVirtualThread
 import jakarta.ws.rs.core.Response
 import onboarding.bff.api.generated.OnboardingsApi
 import onboarding.bff.api.generated.model.CompleteOnboardingStep
@@ -16,7 +17,6 @@ import onboarding.bff.api.generated.model.RejectOnboardingStep
 import onboarding.bff.api.generated.model.Session
 import onboarding.bff.api.generated.model.StartOnboardingRequest
 import onboarding.bff.api.generated.model.SubmitStepRequest
-import onboarding.bff.api.withCommonContext
 import onboarding.bff.flow.OnboardingNextStep
 import onboarding.bff.flow.OnboardingService
 import onboarding.bff.flow.StepDefinition
@@ -24,50 +24,48 @@ import onboarding.bff.flow.StepDefinition
 private val logger = KotlinLogging.logger {}
 private val mapper = jacksonObjectMapper()
 
+@RunOnVirtualThread
 class OnboardingsResource(
     private val onboardingService: OnboardingService,
 ) : OnboardingsApi {
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
     @Counted
-    override suspend fun startOnboarding(startOnboardingRequest: StartOnboardingRequest): Response =
-        withCommonContext {
-            logger.debug { "Request start onboarding [type: ${startOnboardingRequest.type}]" }
-            val onboardingNextStep = onboardingService.startOnboarding(startOnboardingRequest.type)
-            logger.debug {
-                "Completed start onboarding [onboardingId: ${onboardingNextStep.onboardingId}, type: ${startOnboardingRequest.type}, next: ${onboardingNextStep.nextStep.id} (${onboardingNextStep.nextStep.type})]"
-            }
-            respondWith(onboardingNextStep)
+    override fun startOnboarding(startOnboardingRequest: StartOnboardingRequest): Response {
+        logger.debug { "Request start onboarding [type: ${startOnboardingRequest.type}]" }
+        val onboardingNextStep = onboardingService.startOnboarding(startOnboardingRequest.type)
+        logger.debug {
+            "Completed start onboarding [onboardingId: ${onboardingNextStep.onboardingId}, type: ${startOnboardingRequest.type}, next: ${onboardingNextStep.nextStep.id} (${onboardingNextStep.nextStep.type})]"
         }
+        return respondWith(onboardingNextStep)
+    }
 
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
     @Counted
-    override suspend fun getNextStep(nextStepRequest: NextStepRequest): Response =
-        withCommonContext {
-            logger.debug { "Request next step" }
-            val onboardingNextStep = onboardingService.resumeOnboarding(nextStepRequest.session.jwt)
-            logger.debug {
-                "Completed next step [onboardingId: ${onboardingNextStep.onboardingId}, next: ${onboardingNextStep.nextStep.id} (${onboardingNextStep.nextStep.type})]"
-            }
-            respondWith(onboardingNextStep)
+    override fun getNextStep(nextStepRequest: NextStepRequest): Response {
+        logger.debug { "Request next step" }
+        val onboardingNextStep = onboardingService.resumeOnboarding(nextStepRequest.session.jwt)
+        logger.debug {
+            "Completed next step [onboardingId: ${onboardingNextStep.onboardingId}, next: ${onboardingNextStep.nextStep.id} (${onboardingNextStep.nextStep.type})]"
         }
+        return respondWith(onboardingNextStep)
+    }
 
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
     @Counted
-    override suspend fun submitStep(submitStepRequest: SubmitStepRequest): Response =
-        withCommonContext {
-            logger.debug { "Request submit step [stepId: ${submitStepRequest.stepId}]" }
-            val onboardingNextStep =
-                onboardingService.submitStep(
-                    submitStepRequest.session.jwt,
-                    submitStepRequest.stepId,
-                    mapper.valueToTree(submitStepRequest.userInput),
-                )
-            logger.debug {
-                "Completed submit step [onboardingId: ${onboardingNextStep.onboardingId}, " +
-                    "stepId: ${submitStepRequest.stepId}, next: ${onboardingNextStep.nextStep.id} (${onboardingNextStep.nextStep.type})]"
-            }
-            respondWith(onboardingNextStep)
+    override fun submitStep(submitStepRequest: SubmitStepRequest): Response {
+        logger.debug { "Request submit step [stepId: ${submitStepRequest.stepId}]" }
+        val onboardingNextStep =
+            onboardingService.submitStep(
+                submitStepRequest.session.jwt,
+                submitStepRequest.stepId,
+                mapper.valueToTree(submitStepRequest.userInput),
+            )
+        logger.debug {
+            "Completed submit step [onboardingId: ${onboardingNextStep.onboardingId}, " +
+                "stepId: ${submitStepRequest.stepId}, next: ${onboardingNextStep.nextStep.id} (${onboardingNextStep.nextStep.type})]"
         }
+        return respondWith(onboardingNextStep)
+    }
 
     private fun respondWith(onboardingNextStep: OnboardingNextStep): Response {
         val nextStep = onboardingNextStep.nextStep

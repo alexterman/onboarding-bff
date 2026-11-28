@@ -157,3 +157,7 @@ The service does not use Quarkus default port 8080: HTTP `8100`, overridable via
 ### Decision — flows loaded on demand (2026-11-27)
 
 The active flow of a type is read from the database, validated and cached on its first request, replacing loading at startup. A new flow type becomes available without a restart; changing an already cached flow still needs one. An invalid flow no longer stops startup: requests for its type fail.
+
+### Decision — blocking code on virtual threads (2026-11-28)
+
+Endpoints are plain blocking Kotlin running on virtual threads (`@RunOnVirtualThread`); coroutines are not used. Design target per instance: 100 requests per second with 200 waiting at once. A step may later run several external calls in parallel on separate virtual threads, with a plain executor (structured concurrency is still a preview in Java 25). Rules: no database connection or transaction is held during an external call; every external call has a timeout, with a default that a flow step can override. Fallback if virtual threads cause problems: worker threads (`@Blocking`).
