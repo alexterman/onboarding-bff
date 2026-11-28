@@ -52,7 +52,7 @@ class OnboardingService(
         val onboarding = findOnboarding(onboardingId)
 
         val flow = flowRegistry.getByType(onboarding.flowType)
-        val nextStep = flowResolver.resolveNextStep(flow, effectiveHistoryOf(onboardingId))
+        val nextStep = flowResolver.resolveNextStep(flow, loadEffectiveHistory(onboardingId))
 
         return toOnboardingNextStep(onboarding, nextStep)
     }
@@ -65,13 +65,22 @@ class OnboardingService(
         val onboardingId = onboardingIdFromSession(sessionJwt)
         val onboarding = findOnboarding(onboardingId)
 
-        val effectiveHistory = effectiveHistoryOf(onboardingId)
+        val effectiveHistory = loadEffectiveHistory(onboardingId)
         val flow = flowRegistry.getByType(onboarding.flowType)
         checkStepCanBeSubmitted(flow, effectiveHistory, submittedStepId)
 
         handleStep(flow, submittedStepId, userInput)
 
-        val nextStep = saveStepAndResolveNext(onboardingId, flow, effectiveHistory, submittedStepId, userInput)
+        val updatedHistory = flowResolver.effectiveHistory(effectiveHistory + submittedStepId)
+        val nextStep = flowResolver.resolveNextStep(flow, updatedHistory)
+
+        onboardingRepository.saveCompletedStep(
+            onboardingId,
+            submittedStepId,
+            userInput,
+            completesOnboarding = nextStep.type == COMPLETE_ONBOARDING,
+        )
+
         return toOnboardingNextStep(onboarding, nextStep)
     }
 
@@ -103,29 +112,10 @@ class OnboardingService(
         stepHandler.handle(submittedStep, userInput)
     }
 
-    private fun saveStepAndResolveNext(
-        onboardingId: UUID,
-        flow: Flow,
-        effectiveHistory: List<String>,
-        submittedStepId: String,
-        userInput: ObjectNode,
-    ): StepDefinition {
-        val newHistory = flowResolver.effectiveHistory(effectiveHistory + submittedStepId)
-        val nextStep = flowResolver.resolveNextStep(flow, newHistory)
-
-        onboardingRepository.saveCompletedStep(
-            onboardingId,
-            submittedStepId,
-            userInput,
-            completesOnboarding = nextStep.type == COMPLETE_ONBOARDING,
-        )
-        return nextStep
-    }
-
     private fun findOnboarding(onboardingId: UUID): Onboarding =
         onboardingRepository.findById(onboardingId) ?: throw OnboardingNotFoundException()
 
-    private fun effectiveHistoryOf(onboardingId: UUID): List<String> =
+    private fun loadEffectiveHistory(onboardingId: UUID): List<String> =
         flowResolver.effectiveHistory(onboardingRepository.completedStepHistory(onboardingId))
 
     private fun toOnboardingNextStep(
