@@ -27,10 +27,12 @@ class FlowValidator {
             .ifEmpty { validateNoCycles(flow) + validateAllStepsAreReachable(flow) }
 
     private fun validateStepsAndTransitions(flow: FlowDefinition): List<String> =
-        validateStepIdsAreUnique(flow) +
-            validateTransitionsConnectExistingSteps(flow) +
-            validateTerminalStepsHaveNoOutgoingTransition(flow) +
-            validateOtherStepsHaveOutgoingTransition(flow)
+        buildList {
+            addAll(this@FlowValidator.validateStepIdsAreUnique(flow))
+            addAll(this@FlowValidator.validateTransitionsConnectExistingSteps(flow))
+            addAll(this@FlowValidator.validateTerminalStepsHaveNoOutgoingTransition(flow))
+            addAll(this@FlowValidator.validateOtherStepsHaveOutgoingTransition(flow))
+        }
 
     private fun validateStepIdsAreUnique(flow: FlowDefinition): List<String> =
         flow.steps

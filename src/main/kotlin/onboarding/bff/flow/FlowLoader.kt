@@ -12,27 +12,23 @@ class FlowLoader(
 ) {
     private val mapper = jacksonObjectMapper()
 
-    fun loadFlows(flowDocuments: Map<String, String>): Map<String, FlowDefinition> {
-        val allProblems = mutableListOf<String>()
-        val flowsByType = mutableMapOf<String, FlowDefinition>()
-        flowDocuments.forEach { (documentName, flowJson) ->
-            val flowDocument =
-                try {
-                    mapper.readTree(flowJson)
-                } catch (e: Exception) {
-                    allProblems += "$documentName: not valid JSON"
-                    return@forEach
-                }
-            val flowProblems = flowValidator.validate(flowDocument)
-            allProblems += flowProblems.map { "$documentName: $it" }
-            if (flowProblems.isEmpty()) {
-                val flow = mapper.treeToValue<FlowDefinition>(flowDocument)
-                flowsByType[flow.type] = flow
+    fun parseFlow(
+        documentName: String,
+        flowJson: String,
+    ): FlowDefinition {
+        val flowDocument =
+            try {
+                mapper.readTree(flowJson)
+            } catch (e: Exception) {
+                throw invalidFlow(documentName, listOf("not valid JSON"))
             }
-        }
-        if (allProblems.isNotEmpty()) {
-            throw InvalidFlowException("Invalid flow configuration:\n" + allProblems.joinToString("\n") { " - $it" })
-        }
-        return flowsByType
+        val problems = flowValidator.validate(flowDocument)
+        if (problems.isNotEmpty()) throw invalidFlow(documentName, problems)
+        return mapper.treeToValue<FlowDefinition>(flowDocument)
     }
+
+    private fun invalidFlow(
+        documentName: String,
+        problems: List<String>,
+    ) = InvalidFlowException("Invalid flow configuration:\n" + problems.joinToString("\n") { " - $documentName: $it" })
 }

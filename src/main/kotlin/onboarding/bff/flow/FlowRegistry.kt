@@ -15,10 +15,10 @@ class FlowRegistry(
     fun getByType(
         @CacheKey type: String,
     ): FlowDefinition {
-        val flowDocuments = flowRepository.findActiveFlowDocument(type)
-        if (flowDocuments.isEmpty()) throw UnknownFlowTypeException(type)
+        val (documentName, flowJson) =
+            flowRepository.findActiveFlowDocument(type).entries.singleOrNull() ?: throw UnknownFlowTypeException(type)
 
-        val flow = FlowLoader().loadFlows(flowDocuments).getValue(type)
+        val flow = FlowLoader().parseFlow(documentName, flowJson)
         logger.debug { "Loaded flow [type: $type, version: ${flow.version}]" }
         return flow
     }
