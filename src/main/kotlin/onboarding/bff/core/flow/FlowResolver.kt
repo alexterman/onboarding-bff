@@ -6,9 +6,9 @@ import jakarta.enterprise.context.ApplicationScoped
 class FlowResolver {
     fun resolveNextStep(
         flow: Flow,
-        completedStepHistory: List<String>,
+        effectiveHistory: List<String>,
     ): StepDefinition {
-        val nextStepId = nextStepId(flow, effectiveHistory(completedStepHistory))
+        val nextStepId = nextStepId(flow, effectiveHistory)
         return flow.steps.first { it.id == nextStepId }
     }
 
