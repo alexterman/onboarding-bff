@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.MethodSource
 import java.util.stream.Stream
 
 class ResubmittedStepHistoryResolvingShould {
-    private val flow = jacksonObjectMapper().readValue<FlowDefinition>(flowJson("customer-onboarding.json"))
+    private val flow = jacksonObjectMapper().readValue<Flow>(flowJson("customer-onboarding.json"))
     private val flowResolver = FlowResolver()
 
     @ParameterizedTest

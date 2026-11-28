@@ -9,11 +9,11 @@ import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.Response
 import onboarding.bff.api.generated.model.ErrorResponse
 import onboarding.bff.api.generated.model.ErrorResponseError
-import onboarding.bff.flow.InvalidInputException
-import onboarding.bff.flow.InvalidSessionException
-import onboarding.bff.flow.StepNotAllowedException
-import onboarding.bff.flow.StepTypeNotSupportedException
-import onboarding.bff.flow.UnknownFlowTypeException
+import onboarding.bff.exceptions.InvalidInputException
+import onboarding.bff.exceptions.InvalidSessionException
+import onboarding.bff.exceptions.StepNotAllowedException
+import onboarding.bff.exceptions.StepTypeNotSupportedException
+import onboarding.bff.exceptions.UnknownFlowTypeException
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper
 
 private val logger = KotlinLogging.logger {}

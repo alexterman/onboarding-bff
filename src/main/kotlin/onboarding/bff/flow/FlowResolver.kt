@@ -5,39 +5,37 @@ import jakarta.enterprise.context.ApplicationScoped
 @ApplicationScoped
 class FlowResolver {
     fun resolveNextStep(
-        flow: FlowDefinition,
+        flow: Flow,
         completedStepHistory: List<String>,
     ): StepDefinition {
-        val nextStepId = nextStepIdAfter(flow, validCompletedSteps(completedStepHistory))
+        val nextStepId = nextStepId(flow, validCompletedSteps(completedStepHistory))
         return flow.steps.first { it.id == nextStepId }
     }
 
     internal fun validCompletedSteps(completedStepHistory: List<String>): List<String> {
         val validSteps = mutableListOf<String>()
         completedStepHistory.forEach { completedStep ->
-            invalidateStepsCompletedAfter(completedStep, validSteps)
+            validSteps.resetHistoryToTheCurrentStep(completedStep)
             if (completedStep !in validSteps) validSteps += completedStep
         }
         return validSteps
     }
 
-    private fun invalidateStepsCompletedAfter(
-        resubmittedStep: String,
-        validSteps: MutableList<String>,
-    ) {
-        val index = validSteps.indexOf(resubmittedStep)
-        if (index >= 0) validSteps.subList(index + 1, validSteps.size).clear()
+    private fun MutableList<String>.resetHistoryToTheCurrentStep(currentStep: String) {
+        val index = indexOf(currentStep)
+        if (index >= 0) subList(index + 1, size).clear()
     }
 
-    private fun nextStepIdAfter(
-        flow: FlowDefinition,
+    private fun nextStepId(
+        flow: Flow,
         validCompletedSteps: List<String>,
     ): String {
         val lastCompletedStep = validCompletedSteps.lastOrNull() ?: return entryStepId(flow)
-        return stepIdFollowing(flow, lastCompletedStep)
+        return flow.transitions.firstOrNull { it.from == lastCompletedStep && it.`when` == null }?.to
+            ?: error("Flow '${flow.id}' has no unconditional transition from '$lastCompletedStep'")
     }
 
-    private fun entryStepId(flow: FlowDefinition): String =
+    private fun entryStepId(flow: Flow): String =
         flow.steps
             .first { step ->
                 flow.transitions.none {
@@ -45,11 +43,4 @@ class FlowResolver {
                         step.id
                 }
             }.id
-
-    private fun stepIdFollowing(
-        flow: FlowDefinition,
-        completedStepId: String,
-    ): String =
-        flow.transitions.firstOrNull { it.from == completedStepId && it.`when` == null }?.to
-            ?: error("Flow '${flow.id}' has no unconditional transition from '$completedStepId'")
 }

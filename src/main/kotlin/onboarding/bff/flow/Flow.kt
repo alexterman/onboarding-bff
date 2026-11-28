@@ -1,14 +1,20 @@
 package onboarding.bff.flow
 
 import com.fasterxml.jackson.databind.node.ObjectNode
+import onboarding.bff.exceptions.InvalidFlowException
 
-data class FlowDefinition(
+data class Flow(
     val id: String,
     val type: String,
     val version: Int,
     val steps: List<StepDefinition>,
     val transitions: List<Transition>,
-)
+) {
+    init {
+        val problems = FlowValidator.validate(this)
+        if (problems.isNotEmpty()) throw InvalidFlowException(problems)
+    }
+}
 
 data class StepDefinition(
     val id: String,

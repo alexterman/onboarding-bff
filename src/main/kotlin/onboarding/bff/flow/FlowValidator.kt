@@ -1,32 +1,12 @@
 package onboarding.bff.flow
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
-import com.fasterxml.jackson.module.kotlin.treeToValue
-import com.networknt.schema.SchemaRegistry
-import com.networknt.schema.SpecificationVersion
-
-class FlowValidator {
-    private val mapper = jacksonObjectMapper()
-    private val flowSchema =
-        SchemaRegistry
-            .withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
-            .getSchema(FlowValidator::class.java.getResource("/flow.schema.json")!!.readText())
-
-    fun validate(flowDocument: JsonNode): List<String> =
-        validateAgainstFlowSchema(
-            flowDocument,
-        ).ifEmpty { validateGraph(mapper.treeToValue<FlowDefinition>(flowDocument)) }
-
-    private fun validateAgainstFlowSchema(flowDocument: JsonNode): List<String> =
-        flowSchema.validate(flowDocument).map { "${it.instanceLocation}: ${it.message}" }
-
-    private fun validateGraph(flow: FlowDefinition): List<String> =
+internal object FlowValidator {
+    fun validate(flow: Flow): List<String> =
         validateStepsAndTransitions(flow)
             .ifEmpty { validateSingleEntryStep(flow) }
             .ifEmpty { validateNoCycles(flow) + validateAllStepsAreReachable(flow) }
 
-    private fun validateStepsAndTransitions(flow: FlowDefinition): List<String> =
+    private fun validateStepsAndTransitions(flow: Flow): List<String> =
         buildList {
             addAll(this@FlowValidator.validateStepIdsAreUnique(flow))
             addAll(this@FlowValidator.validateTransitionsConnectExistingSteps(flow))
@@ -34,14 +14,14 @@ class FlowValidator {
             addAll(this@FlowValidator.validateOtherStepsHaveOutgoingTransition(flow))
         }
 
-    private fun validateStepIdsAreUnique(flow: FlowDefinition): List<String> =
+    private fun validateStepIdsAreUnique(flow: Flow): List<String> =
         flow.steps
             .groupBy { it.id }
             .filterValues { it.size > 1 }
             .keys
             .map { "duplicate step id '$it'" }
 
-    private fun validateTransitionsConnectExistingSteps(flow: FlowDefinition): List<String> {
+    private fun validateTransitionsConnectExistingSteps(flow: Flow): List<String> {
         val stepIds = flow.steps.map { it.id }.toSet()
         return flow.transitions.flatMap {
             listOfNotNull(
@@ -51,14 +31,14 @@ class FlowValidator {
         }
     }
 
-    private fun validateTerminalStepsHaveNoOutgoingTransition(flow: FlowDefinition): List<String> {
+    private fun validateTerminalStepsHaveNoOutgoingTransition(flow: Flow): List<String> {
         val terminalStepIds = terminalStepIds(flow)
         return flow.transitions
             .filter { it.from in terminalStepIds }
             .map { "terminal step '${it.from}' must not have outgoing transitions" }
     }
 
-    private fun validateOtherStepsHaveOutgoingTransition(flow: FlowDefinition): List<String> {
+    private fun validateOtherStepsHaveOutgoingTransition(flow: Flow): List<String> {
         val stepIdsWithOutgoingTransition = flow.transitions.map { it.from }.toSet()
         return buildList {
             addAll(flow.steps.map { it.id })
@@ -68,7 +48,7 @@ class FlowValidator {
             .map { "step '$it' has no outgoing transition and is not a terminal step" }
     }
 
-    private fun validateSingleEntryStep(flow: FlowDefinition): List<String> {
+    private fun validateSingleEntryStep(flow: Flow): List<String> {
         val entryStepIds = entryStepIds(flow)
         return when {
             entryStepIds.isEmpty() -> listOf("no entry step: every step has an incoming transition")
@@ -77,7 +57,7 @@ class FlowValidator {
         }
     }
 
-    private fun validateNoCycles(flow: FlowDefinition): List<String> {
+    private fun validateNoCycles(flow: Flow): List<String> {
         val nextStepIds = nextStepIds(flow)
         val problems = mutableSetOf<String>()
         val visitedStepIds = mutableSetOf<String>()
@@ -95,7 +75,7 @@ class FlowValidator {
         return problems.toList()
     }
 
-    private fun validateAllStepsAreReachable(flow: FlowDefinition): List<String> {
+    private fun validateAllStepsAreReachable(flow: Flow): List<String> {
         val nextStepIds = nextStepIds(flow)
         val reachedStepIds = mutableSetOf<String>()
 
@@ -110,17 +90,17 @@ class FlowValidator {
         ).sorted().map { "step '$it' is not reachable from the entry step" }
     }
 
-    private fun terminalStepIds(flow: FlowDefinition): Set<String> =
+    private fun terminalStepIds(flow: Flow): Set<String> =
         flow.steps
             .filter {
                 it.type in TERMINAL_STEP_TYPES
             }.map { it.id }
             .toSet()
 
-    private fun entryStepIds(flow: FlowDefinition): Set<String> =
+    private fun entryStepIds(flow: Flow): Set<String> =
         flow.steps.map { it.id }.toSet() - flow.transitions.map { it.to }.toSet()
 
-    private fun nextStepIds(flow: FlowDefinition): Map<String, List<String>> =
+    private fun nextStepIds(flow: Flow): Map<String, List<String>> =
         flow.transitions.groupBy({
             it.from
         }, { it.to })

@@ -6,7 +6,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class ConditionalOnlyTransitionsResolvingShould {
-    private val flow = jacksonObjectMapper().readValue<FlowDefinition>(flowJson("internal-step-with-conditions.json"))
+    private val flow = jacksonObjectMapper().readValue<Flow>(flowJson("internal-step-with-conditions.json"))
 
     @Test
     fun `fail when the last completed step has only conditional transitions`() {

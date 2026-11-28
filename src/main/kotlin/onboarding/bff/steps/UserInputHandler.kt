@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import com.networknt.schema.SchemaRegistry
 import com.networknt.schema.SpecificationVersion
 import jakarta.enterprise.context.ApplicationScoped
-import onboarding.bff.flow.InvalidInputException
+import onboarding.bff.exceptions.InvalidInputException
 import onboarding.bff.flow.StepDefinition
 
 @ApplicationScoped

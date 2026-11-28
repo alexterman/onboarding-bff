@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.inject.Any
 import jakarta.enterprise.inject.Instance
+import onboarding.bff.exceptions.InvalidSessionException
+import onboarding.bff.exceptions.StepNotAllowedException
+import onboarding.bff.exceptions.StepTypeNotSupportedException
 import onboarding.bff.persistence.OnboardingSession
 import onboarding.bff.persistence.SessionRepository
 import onboarding.bff.security.SessionConfig
@@ -12,24 +15,6 @@ import onboarding.bff.steps.StepHandler
 import org.jboss.logging.MDC
 import java.time.Instant
 import java.util.UUID
-
-class UnknownFlowTypeException(
-    flowType: String,
-) : RuntimeException("Unknown flow type '$flowType'")
-
-class InvalidSessionException : RuntimeException("Session is missing, invalid or expired")
-
-class StepNotAllowedException(
-    stepId: String,
-) : RuntimeException("Step '$stepId' is not the next step")
-
-class InvalidInputException(
-    stepId: String,
-) : RuntimeException("Input for step '$stepId' does not match its schema")
-
-class StepTypeNotSupportedException(
-    stepType: String,
-) : RuntimeException("Step type '$stepType' cannot be submitted yet")
 
 data class OnboardingNextStep(
     val onboardingId: UUID,
@@ -40,7 +25,7 @@ data class OnboardingNextStep(
 private data class ActiveOnboarding(
     val onboardingId: UUID,
     val session: OnboardingSession,
-    val flow: FlowDefinition,
+    val flow: Flow,
 )
 
 @ApplicationScoped
