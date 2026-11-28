@@ -123,6 +123,18 @@ sourceSets["main"].kotlin.srcDir(layout.buildDirectory.dir("generated/openapi/sr
 
 tasks.named("compileKotlin") { dependsOn("openApiGenerate") }
 
+tasks.named("openApiGenerate") {
+    val generatedSources = layout.buildDirectory.dir("generated/openapi/src/main/kotlin")
+    val validOnContainer =
+        Regex("""@field:Valid\s+(?=(?:@field:NotNull\s+)?val \w+: (?:kotlin\.collections\.Map|NextStep\b))""")
+
+    doLast {
+        generatedSources.get().asFileTree.forEach { file ->
+            file.writeText(file.readText().replace(validOnContainer, ""))
+        }
+    }
+}
+
 // Fails the build when the contract is not a valid OpenAPI document.
 openApiValidate {
     inputSpec.set("$projectDir/src/main/resources/META-INF/openapi.yaml")

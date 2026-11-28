@@ -185,3 +185,7 @@ Kotlin is formatted with Spotless and ktlint, 120 characters per line. Local bui
 ### Decision — flow versions (2026-11-28)
 
 An onboarding stores the flow `type` and `version` and keeps using them. The database allows one flow row per type and version; there is no `active` flag. A new onboarding uses the highest version that is valid when loaded, an invalid one being skipped with an error log. That choice is cached for 10 minutes (configurable). Problems that only appear after loading are fixed with downtime. A change to a flow is a new version. Existing onboardings were removed by the migration. Revises "flows loaded on demand" (2026-11-27).
+
+### Decision — local configuration (2026-11-28)
+
+The default HTTP port is `8099`. `.env` holds only settings without a default (`DB_PASSWORD`, `SESSION_JWT_SECRET`); every other setting has its default in `application.yml` and can still be overridden by an environment variable. Revises the port in "Port and configuration style" (2026-11-17).
