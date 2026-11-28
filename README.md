@@ -41,6 +41,16 @@ If Testcontainers cannot find Docker when using Podman:
 export DOCKER_HOST=unix://$(podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}')
 ```
 
+## Formatting
+
+Spotless with ktlint formats Kotlin (rules in `.editorconfig`, 120 characters per line). Enable the pre-commit hook once per clone; it formats the staged files:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+Local builds format the code automatically. In CI, `./gradlew build` only checks and fails on unformatted code.
+
 ## Documentation
 
 - [`docs/`](docs/): product requirements, architecture, security requirements, decisions and open questions.

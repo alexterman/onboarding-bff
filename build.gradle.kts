@@ -3,6 +3,7 @@ plugins {
     kotlin("plugin.allopen")
     id("io.quarkus")
     id("org.openapi.generator")
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 repositories {
@@ -67,7 +68,9 @@ val jooqOutput = layout.buildDirectory.dir("generated/jooq")
 val codegen: SourceSet by sourceSets.creating
 
 dependencies {
-    "codegenImplementation"(enforcedPlatform("$quarkusPlatformGroupId:$quarkusPlatformArtifactId:$quarkusPlatformVersion"))
+    "codegenImplementation"(
+        enforcedPlatform("$quarkusPlatformGroupId:$quarkusPlatformArtifactId:$quarkusPlatformVersion"),
+    )
     "codegenImplementation"("org.jooq:jooq-codegen:$jooqVersion")
     "codegenImplementation"("org.testcontainers:testcontainers-postgresql:2.0.2")
     "codegenImplementation"("org.liquibase:liquibase-core")
@@ -99,7 +102,12 @@ openApiGenerate {
     generatorName.set("kotlin-server")
     library.set("jaxrs-spec")
     inputSpec.set("$projectDir/src/main/resources/META-INF/openapi.yaml")
-    outputDir.set(layout.buildDirectory.dir("generated/openapi").get().asFile.path)
+    outputDir.set(
+        layout.buildDirectory
+            .dir("generated/openapi")
+            .get()
+            .asFile.path,
+    )
     apiPackage.set("onboarding.bff.api.generated")
     modelPackage.set("onboarding.bff.api.generated.model")
     configOptions.set(
@@ -110,7 +118,7 @@ openApiGenerate {
             "returnResponse" to "true",
             "useBeanValidation" to "true",
             "serializationLibrary" to "jackson",
-        )
+        ),
     )
 }
 
@@ -125,3 +133,30 @@ openApiValidate {
 }
 
 tasks.named("check") { dependsOn("openApiValidate") }
+
+// Formatting. Rules live in .editorconfig. The pre-commit hook (.githooks) passes -PformatFiles to format only staged files.
+val ktlintVersion = "1.8.0"
+val formatFiles = providers.gradleProperty("formatFiles").orNull?.split(",")
+
+fun formatTargets(
+    all: String,
+    extension: String,
+): Any = formatFiles?.let { files(it.filter { file -> file.endsWith(extension) }) } ?: all
+
+spotless {
+    kotlin {
+        target(formatTargets("src/**/*.kt", ".kt"))
+        // Intentionally empty placeholder.
+        targetExclude("**/Package.kt")
+        ktlint(ktlintVersion)
+    }
+    kotlinGradle {
+        target(formatTargets("*.gradle.kts", ".kts"))
+        ktlint(ktlintVersion)
+    }
+}
+
+// Local builds format the code automatically. CI only checks, so unformatted commits fail there.
+if (System.getenv("CI") == null) {
+    tasks.named("compileKotlin") { dependsOn("spotlessApply") }
+}
