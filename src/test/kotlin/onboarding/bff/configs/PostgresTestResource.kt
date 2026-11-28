@@ -18,7 +18,7 @@ class PostgresTestResource : QuarkusTestResourceLifecycleManager {
         return mapOf(
             "quarkus.datasource.username" to postgres.username,
             "quarkus.datasource.password" to postgres.password,
-            "quarkus.datasource.jdbc.url" to postgres.jdbcUrl
+            "quarkus.datasource.jdbc.url" to postgres.jdbcUrl,
         )
     }
 

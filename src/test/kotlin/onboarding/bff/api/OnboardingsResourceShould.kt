@@ -13,11 +13,11 @@ import jakarta.inject.Inject
 import onboarding.bff.api.resources.OnboardingsResource
 import onboarding.bff.configs.PostgresTestResource
 import onboarding.bff.configs.RestAssuredTestResource
-import org.assertj.core.api.Assertions.assertThat
 import onboarding.bff.flow.FlowRegistry
 import onboarding.bff.flow.countRows
-import onboarding.bff.flow.runSql
 import onboarding.bff.flow.insertActiveFlow
+import onboarding.bff.flow.runSql
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -60,8 +60,11 @@ class OnboardingsResourceShould {
         assertThat(started.extract().path<String>("nextStep.id")).isEqualTo("phone")
         assertThat(started.extract().path<String>("nextStep.type")).isEqualTo("USER_INPUT")
         assertThat(started.extract().path<List<String>>("nextStep.schema.required")).containsExactly("phone")
-        assertThat(dataSource.countRows("SELECT count(*) FROM onboarding_sessions WHERE flow_type = 'PERSONAL' AND status = 'IN_PROGRESS'"))
-            .isEqualTo(1)
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM onboarding_sessions WHERE flow_type = 'PERSONAL' AND status = 'IN_PROGRESS'",
+            ),
+        ).isEqualTo(1)
 
         val phoneSubmitted = submit(jwt, "phone", """{"phone": "+37255512345"}""", 200)
         assertThat(phoneSubmitted.extract().path<String>("nextStep.id")).isEqualTo("captcha")
@@ -77,10 +80,16 @@ class OnboardingsResourceShould {
         assertThat(completed.extract().path<String>("nextStep.payload.jwt")).isEqualTo("example-app-token")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboarding_sessions WHERE status = 'COMPLETED'"))
             .isEqualTo(1)
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 1 AND status = 'COMPLETED' AND input ->> 'phone' = '+37255512345'"))
-            .isEqualTo(1)
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'confirm-otp' AND status = 'COMPLETED' AND input ->> 'code' = '1234'"))
-            .isEqualTo(1)
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 1 AND status = 'COMPLETED' AND input ->> 'phone' = '+37255512345'",
+            ),
+        ).isEqualTo(1)
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'confirm-otp' AND status = 'COMPLETED' AND input ->> 'code' = '1234'",
+            ),
+        ).isEqualTo(1)
     }
 
     @ParameterizedTest
@@ -120,11 +129,19 @@ class OnboardingsResourceShould {
 
         // Then
         assertThat(resubmitted.extract().path<String>("nextStep.id")).isEqualTo("captcha")
-        assertThat(post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200).extract().path<String>("nextStep.id")).isEqualTo("captcha")
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 1 AND input ->> 'phone' = '+37255512345'"))
-            .isEqualTo(1)
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 2 AND input ->> 'phone' = '+37255599999'"))
-            .isEqualTo(1)
+        assertThat(
+            post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200).extract().path<String>("nextStep.id"),
+        ).isEqualTo("captcha")
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 1 AND input ->> 'phone' = '+37255512345'",
+            ),
+        ).isEqualTo(1)
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 2 AND input ->> 'phone' = '+37255599999'",
+            ),
+        ).isEqualTo(1)
     }
 
     @Test
@@ -185,7 +202,9 @@ class OnboardingsResourceShould {
         val response = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
 
         assertThat(response.extract().path<String>("nextStep.type")).isEqualTo("REJECT_ONBOARDING")
-        assertThat(response.extract().path<String>("nextStep.payload.message")).isEqualTo("We could not open an account for you.")
+        assertThat(
+            response.extract().path<String>("nextStep.payload.message"),
+        ).isEqualTo("We could not open an account for you.")
     }
 
     @Test
@@ -201,7 +220,9 @@ class OnboardingsResourceShould {
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
         dataSource.runSql("DELETE FROM onboarding_sessions")
 
-        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 401).errorCode().let { assertThat(it).isEqualTo("INVALID_SESSION") }
+        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 401).errorCode().let {
+            assertThat(it).isEqualTo("INVALID_SESSION")
+        }
     }
 
     @Test
@@ -209,7 +230,9 @@ class OnboardingsResourceShould {
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
         dataSource.runSql("UPDATE onboarding_sessions SET expires_at = now() - interval '1 minute'")
 
-        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 401).errorCode().let { assertThat(it).isEqualTo("INVALID_SESSION") }
+        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 401).errorCode().let {
+            assertThat(it).isEqualTo("INVALID_SESSION")
+        }
     }
 
     @Test

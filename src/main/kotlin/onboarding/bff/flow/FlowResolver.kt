@@ -37,7 +37,14 @@ class FlowResolver {
         return stepIdFollowing(flow, lastCompletedStep)
     }
 
-    private fun entryStepId(flow: FlowDefinition): String = flow.steps.first { step -> flow.transitions.none { it.to == step.id } }.id
+    private fun entryStepId(flow: FlowDefinition): String =
+        flow.steps
+            .first { step ->
+                flow.transitions.none {
+                    it.to ==
+                        step.id
+                }
+            }.id
 
     private fun stepIdFollowing(
         flow: FlowDefinition,

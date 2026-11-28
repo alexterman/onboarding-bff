@@ -26,7 +26,12 @@ class SessionTokens(
     fun issueSessionJwt(
         onboardingId: UUID,
         expiresAt: Instant,
-    ): String = JWT.create().withClaim(ONBOARDING_ID, onboardingId.toString()).withExpiresAt(expiresAt).sign(algorithm)
+    ): String =
+        JWT
+            .create()
+            .withClaim(ONBOARDING_ID, onboardingId.toString())
+            .withExpiresAt(expiresAt)
+            .sign(algorithm)
 
     fun onboardingIdFrom(sessionJwt: String): UUID? =
         try {

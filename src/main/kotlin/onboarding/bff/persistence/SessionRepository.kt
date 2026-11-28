@@ -12,7 +12,11 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 
-data class OnboardingSession(val onboardingId: UUID, val flowType: String, val expiresAt: Instant)
+data class OnboardingSession(
+    val onboardingId: UUID,
+    val flowType: String,
+    val expiresAt: Instant,
+)
 
 @ApplicationScoped
 class SessionRepository(
@@ -36,8 +40,18 @@ class SessionRepository(
         dsl
             .select(ONBOARDING_SESSIONS.FLOW_TYPE, ONBOARDING_SESSIONS.EXPIRES_AT)
             .from(ONBOARDING_SESSIONS)
-            .where(ONBOARDING_SESSIONS.ID.eq(onboardingId).and(ONBOARDING_SESSIONS.EXPIRES_AT.gt(DSL.currentOffsetDateTime())))
-            .fetchOne { OnboardingSession(onboardingId, it[ONBOARDING_SESSIONS.FLOW_TYPE]!!, it[ONBOARDING_SESSIONS.EXPIRES_AT]!!.toInstant()) }
+            .where(
+                ONBOARDING_SESSIONS.ID
+                    .eq(
+                        onboardingId,
+                    ).and(ONBOARDING_SESSIONS.EXPIRES_AT.gt(DSL.currentOffsetDateTime())),
+            ).fetchOne {
+                OnboardingSession(
+                    onboardingId,
+                    it[ONBOARDING_SESSIONS.FLOW_TYPE]!!,
+                    it[ONBOARDING_SESSIONS.EXPIRES_AT]!!.toInstant(),
+                )
+            }
 
     @Transactional
     fun recordCompletedSubmission(
@@ -58,12 +72,13 @@ class SessionRepository(
                 STEP_SUBMISSIONS.STATUS,
             ).select(
                 dsl
-                    .select(DSL.inline(onboardingId),
+                    .select(
+                        DSL.inline(onboardingId),
                         DSL.inline(stepId),
                         nextSubmissionVersion,
                         DSL.inline(JSONB.valueOf(input.toString())),
-                        DSL.inline("COMPLETED"))
-                    .from(STEP_SUBMISSIONS)
+                        DSL.inline("COMPLETED"),
+                    ).from(STEP_SUBMISSIONS)
                     .where(STEP_SUBMISSIONS.ONBOARDING_ID.eq(onboardingId).and(STEP_SUBMISSIONS.STEP_ID.eq(stepId))),
             ).execute()
         if (completesOnboarding) markSessionCompleted(onboardingId)

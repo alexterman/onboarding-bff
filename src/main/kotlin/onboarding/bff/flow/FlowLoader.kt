@@ -3,9 +3,13 @@ package onboarding.bff.flow
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.treeToValue
 
-class InvalidFlowException(message: String) : RuntimeException(message)
+class InvalidFlowException(
+    message: String,
+) : RuntimeException(message)
 
-class FlowLoader(private val flowValidator: FlowValidator = FlowValidator()) {
+class FlowLoader(
+    private val flowValidator: FlowValidator = FlowValidator(),
+) {
     private val mapper = jacksonObjectMapper()
 
     fun loadFlows(flowDocuments: Map<String, String>): Map<String, FlowDefinition> {
@@ -26,8 +30,9 @@ class FlowLoader(private val flowValidator: FlowValidator = FlowValidator()) {
                 flowsByType[flow.type] = flow
             }
         }
-        if (allProblems.isNotEmpty()) throw InvalidFlowException(
-            "Invalid flow configuration:\n" + allProblems.joinToString("\n") { " - $it" })
+        if (allProblems.isNotEmpty()) {
+            throw InvalidFlowException("Invalid flow configuration:\n" + allProblems.joinToString("\n") { " - $it" })
+        }
         return flowsByType
     }
 }

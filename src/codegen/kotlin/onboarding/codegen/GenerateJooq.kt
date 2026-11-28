@@ -26,8 +26,14 @@ fun main(args: Array<String>) {
         }
         GenerationTool.generate(
             Configuration()
-                .withJdbc(Jdbc().withDriver("org.postgresql.Driver").withUrl(postgres.jdbcUrl).withUser(postgres.username).withPassword(postgres.password))
-                .withGenerator(
+                .withJdbc(
+                    Jdbc()
+                        .withDriver(
+                            "org.postgresql.Driver",
+                        ).withUrl(postgres.jdbcUrl)
+                        .withUser(postgres.username)
+                        .withPassword(postgres.password),
+                ).withGenerator(
                     Generator()
                         .withName("org.jooq.codegen.KotlinGenerator")
                         .withDatabase(
@@ -35,9 +41,10 @@ fun main(args: Array<String>) {
                                 .withName("org.jooq.meta.postgres.PostgresDatabase")
                                 .withInputSchema("public")
                                 .withExcludes("databasechangelog|databasechangeloglock"),
-                        )
-                        .withGenerate(Generate().withDaos(false).withPojos(false))
-                        .withTarget(Target().withPackageName("onboarding.bff.persistence.jooq").withDirectory(targetDirectory)),
+                        ).withGenerate(Generate().withDaos(false).withPojos(false))
+                        .withTarget(
+                            Target().withPackageName("onboarding.bff.persistence.jooq").withDirectory(targetDirectory),
+                        ),
                 ),
         )
     }

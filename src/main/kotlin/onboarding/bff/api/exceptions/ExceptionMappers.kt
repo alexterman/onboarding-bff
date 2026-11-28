@@ -81,7 +81,8 @@ class ExceptionMappers {
         return errorResponse(Response.Status.NOT_IMPLEMENTED, "NOT_IMPLEMENTED", "This step cannot be submitted yet.")
     }
 
-    private fun invalidRequest(): Response = errorResponse(Response.Status.BAD_REQUEST, INVALID_REQUEST, "The request is invalid.")
+    private fun invalidRequest(): Response =
+        errorResponse(Response.Status.BAD_REQUEST, INVALID_REQUEST, "The request is invalid.")
 
     private fun errorResponse(
         status: Response.Status,

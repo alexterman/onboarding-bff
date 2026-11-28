@@ -14,7 +14,9 @@ class FlowValidator {
             .getSchema(FlowValidator::class.java.getResource("/flow.schema.json")!!.readText())
 
     fun validate(flowDocument: JsonNode): List<String> =
-        validateAgainstFlowSchema(flowDocument).ifEmpty { validateGraph(mapper.treeToValue<FlowDefinition>(flowDocument)) }
+        validateAgainstFlowSchema(
+            flowDocument,
+        ).ifEmpty { validateGraph(mapper.treeToValue<FlowDefinition>(flowDocument)) }
 
     private fun validateAgainstFlowSchema(flowDocument: JsonNode): List<String> =
         flowSchema.validate(flowDocument).map { "${it.instanceLocation}: ${it.message}" }
@@ -32,7 +34,11 @@ class FlowValidator {
             validateOtherStepsHaveOutgoingTransition(flow)
 
     private fun validateStepIdsAreUnique(flow: FlowDefinition): List<String> =
-        flow.steps.groupBy { it.id }.filterValues { it.size > 1 }.keys.map { "duplicate step id '$it'" }
+        flow.steps
+            .groupBy { it.id }
+            .filterValues { it.size > 1 }
+            .keys
+            .map { "duplicate step id '$it'" }
 
     private fun validateTransitionsConnectExistingSteps(flow: FlowDefinition): List<String> {
         val stepIds = flow.steps.map { it.id }.toSet()
@@ -96,12 +102,25 @@ class FlowValidator {
             if (reachedStepIds.add(stepId)) nextStepIds[stepId].orEmpty().forEach(::reach)
         }
         reach(entryStepIds(flow).single())
-        return (flow.steps.map { it.id } - reachedStepIds).sorted().map { "step '$it' is not reachable from the entry step" }
+        return (
+            flow.steps.map {
+                it.id
+            } - reachedStepIds
+        ).sorted().map { "step '$it' is not reachable from the entry step" }
     }
 
-    private fun terminalStepIds(flow: FlowDefinition): Set<String> = flow.steps.filter { it.type in TERMINAL_STEP_TYPES }.map { it.id }.toSet()
+    private fun terminalStepIds(flow: FlowDefinition): Set<String> =
+        flow.steps
+            .filter {
+                it.type in TERMINAL_STEP_TYPES
+            }.map { it.id }
+            .toSet()
 
-    private fun entryStepIds(flow: FlowDefinition): Set<String> = flow.steps.map { it.id }.toSet() - flow.transitions.map { it.to }.toSet()
+    private fun entryStepIds(flow: FlowDefinition): Set<String> =
+        flow.steps.map { it.id }.toSet() - flow.transitions.map { it.to }.toSet()
 
-    private fun nextStepIds(flow: FlowDefinition): Map<String, List<String>> = flow.transitions.groupBy({ it.from }, { it.to })
+    private fun nextStepIds(flow: FlowDefinition): Map<String, List<String>> =
+        flow.transitions.groupBy({
+            it.from
+        }, { it.to })
 }

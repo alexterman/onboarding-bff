@@ -18,4 +18,11 @@ fun AgroalDataSource.runSql(sql: String) {
 }
 
 fun AgroalDataSource.countRows(sql: String): Int =
-    connection.use { it.createStatement().use { s -> s.executeQuery(sql).use { rows -> rows.next(); rows.getInt(1) } } }
+    connection.use {
+        it.createStatement().use { s ->
+            s.executeQuery(sql).use { rows ->
+                rows.next()
+                rows.getInt(1)
+            }
+        }
+    }
