@@ -1,7 +1,7 @@
-package onboarding.bff.steps
+package onboarding.bff.core.steps
 
 import com.fasterxml.jackson.databind.node.ObjectNode
-import onboarding.bff.flow.StepDefinition
+import onboarding.bff.core.flow.StepDefinition
 
 interface StepHandler {
     val stepType: String

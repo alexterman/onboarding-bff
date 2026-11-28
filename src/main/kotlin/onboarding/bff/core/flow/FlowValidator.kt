@@ -1,4 +1,4 @@
-package onboarding.bff.flow
+package onboarding.bff.core.flow
 
 internal object FlowValidator {
     fun validate(flow: Flow): List<String> =

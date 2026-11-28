@@ -1,4 +1,4 @@
-package onboarding.bff.exceptions
+package onboarding.bff.core.exceptions
 
 class InvalidFlowException(
     val problems: List<String>,

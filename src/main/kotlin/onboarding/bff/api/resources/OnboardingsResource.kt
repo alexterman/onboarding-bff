@@ -17,9 +17,9 @@ import onboarding.bff.api.generated.model.RejectOnboardingStep
 import onboarding.bff.api.generated.model.Session
 import onboarding.bff.api.generated.model.StartOnboardingRequest
 import onboarding.bff.api.generated.model.SubmitStepRequest
-import onboarding.bff.flow.OnboardingNextStep
-import onboarding.bff.flow.OnboardingService
-import onboarding.bff.flow.StepDefinition
+import onboarding.bff.core.flow.StepDefinition
+import onboarding.bff.core.onboarding.OnboardingNextStep
+import onboarding.bff.core.onboarding.OnboardingService
 
 private val logger = KotlinLogging.logger {}
 private val mapper = jacksonObjectMapper()

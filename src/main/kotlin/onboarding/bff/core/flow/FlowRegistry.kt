@@ -1,10 +1,11 @@
-package onboarding.bff.flow
+package onboarding.bff.core.flow
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.quarkus.cache.CacheKey
 import io.quarkus.cache.CacheResult
 import jakarta.enterprise.context.ApplicationScoped
-import onboarding.bff.exceptions.UnknownFlowTypeException
+import onboarding.bff.core.exceptions.UnknownFlowTypeException
+import onboarding.bff.persistence.FlowRepository
 
 private val logger = KotlinLogging.logger {}
 

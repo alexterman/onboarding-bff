@@ -1,11 +1,11 @@
-package onboarding.bff.steps
+package onboarding.bff.core.steps
 
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.networknt.schema.SchemaRegistry
 import com.networknt.schema.SpecificationVersion
 import jakarta.enterprise.context.ApplicationScoped
-import onboarding.bff.exceptions.InvalidInputException
-import onboarding.bff.flow.StepDefinition
+import onboarding.bff.core.exceptions.InvalidInputException
+import onboarding.bff.core.flow.StepDefinition
 
 @ApplicationScoped
 class UserInputHandler : StepHandler {

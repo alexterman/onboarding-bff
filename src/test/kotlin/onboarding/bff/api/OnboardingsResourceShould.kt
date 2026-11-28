@@ -13,10 +13,11 @@ import jakarta.inject.Inject
 import onboarding.bff.api.resources.OnboardingsResource
 import onboarding.bff.configs.PostgresTestResource
 import onboarding.bff.configs.RestAssuredTestResource
-import onboarding.bff.flow.FlowRegistry
-import onboarding.bff.flow.countRows
-import onboarding.bff.flow.insertActiveFlow
-import onboarding.bff.flow.runSql
+import onboarding.bff.core.flow.COMPLETE_ONBOARDING
+import onboarding.bff.core.flow.FlowRegistry
+import onboarding.bff.core.flow.countRows
+import onboarding.bff.core.flow.insertActiveFlow
+import onboarding.bff.core.flow.runSql
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach

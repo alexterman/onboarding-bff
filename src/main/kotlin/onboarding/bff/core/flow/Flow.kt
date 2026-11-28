@@ -1,7 +1,7 @@
-package onboarding.bff.flow
+package onboarding.bff.core.flow
 
 import com.fasterxml.jackson.databind.node.ObjectNode
-import onboarding.bff.exceptions.InvalidFlowException
+import onboarding.bff.core.exceptions.InvalidFlowException
 
 data class Flow(
     val id: String,

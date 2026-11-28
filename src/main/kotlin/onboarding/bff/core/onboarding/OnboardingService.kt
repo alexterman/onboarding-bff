@@ -1,17 +1,22 @@
-package onboarding.bff.flow
+package onboarding.bff.core.onboarding
 
 import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.inject.Any
 import jakarta.enterprise.inject.Instance
-import onboarding.bff.exceptions.InvalidSessionException
-import onboarding.bff.exceptions.StepNotAllowedException
-import onboarding.bff.exceptions.StepTypeNotSupportedException
+import onboarding.bff.core.exceptions.InvalidSessionException
+import onboarding.bff.core.exceptions.StepNotAllowedException
+import onboarding.bff.core.exceptions.StepTypeNotSupportedException
+import onboarding.bff.core.flow.COMPLETE_ONBOARDING
+import onboarding.bff.core.flow.Flow
+import onboarding.bff.core.flow.FlowRegistry
+import onboarding.bff.core.flow.FlowResolver
+import onboarding.bff.core.flow.StepDefinition
+import onboarding.bff.core.steps.StepHandler
 import onboarding.bff.persistence.OnboardingSession
 import onboarding.bff.persistence.SessionRepository
 import onboarding.bff.security.SessionConfig
 import onboarding.bff.security.SessionTokens
-import onboarding.bff.steps.StepHandler
 import org.jboss.logging.MDC
 import java.time.Instant
 import java.util.UUID

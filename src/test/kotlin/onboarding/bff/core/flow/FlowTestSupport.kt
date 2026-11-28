@@ -1,4 +1,4 @@
-package onboarding.bff.flow
+package onboarding.bff.core.flow
 
 import io.agroal.api.AgroalDataSource
 

@@ -1,4 +1,4 @@
-package onboarding.bff.flow
+package onboarding.bff.core.flow
 
 import io.agroal.api.AgroalDataSource
 import io.quarkus.cache.Cache
@@ -7,7 +7,7 @@ import io.quarkus.test.common.QuarkusTestResource
 import io.quarkus.test.junit.QuarkusTest
 import jakarta.inject.Inject
 import onboarding.bff.configs.PostgresTestResource
-import onboarding.bff.exceptions.UnknownFlowTypeException
+import onboarding.bff.core.exceptions.UnknownFlowTypeException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy

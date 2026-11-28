@@ -1,14 +1,10 @@
-package onboarding.bff.flow
+package onboarding.bff.persistence
 
 import jakarta.enterprise.context.ApplicationScoped
+import onboarding.bff.core.flow.FlowDocument
 import onboarding.bff.persistence.jooq.tables.references.FLOW_DEFINITIONS
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
-
-data class FlowDocument(
-    val name: String,
-    val json: String,
-)
 
 @ApplicationScoped
 class FlowRepository(

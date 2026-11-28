@@ -1,4 +1,4 @@
-package onboarding.bff.flow
+package onboarding.bff.core.flow
 
 import jakarta.enterprise.context.ApplicationScoped
 

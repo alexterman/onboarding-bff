@@ -1,4 +1,4 @@
-package onboarding.bff.flow
+package onboarding.bff.core.flow
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.exc.ValueInstantiationException
@@ -6,7 +6,7 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.treeToValue
 import com.networknt.schema.SchemaRegistry
 import com.networknt.schema.SpecificationVersion
-import onboarding.bff.exceptions.InvalidFlowException
+import onboarding.bff.core.exceptions.InvalidFlowException
 
 class FlowParser {
     private val mapper = jacksonObjectMapper()

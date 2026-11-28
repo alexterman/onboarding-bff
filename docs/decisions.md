@@ -161,3 +161,7 @@ The active flow of a type is read from the database, validated and cached on its
 ### Decision — blocking code on virtual threads (2026-11-28)
 
 Endpoints are plain blocking Kotlin running on virtual threads (`@RunOnVirtualThread`); coroutines are not used. Design target per instance: 100 requests per second with 200 waiting at once. A step may later run several external calls in parallel on separate virtual threads, with a plain executor (structured concurrency is still a preview in Java 25). Rules: no database connection or transaction is held during an external call; every external call has a timeout, with a default that a flow step can override. Fallback if virtual threads cause problems: worker threads (`@Blocking`).
+
+### Decision — package layout (2026-11-28)
+
+Under `onboarding.bff`: logic lives in `core` (`onboarding`, `flow`, `steps`, `exceptions`); technical parts sit outside it (`api`, `persistence`, `security`, later `integrations`). No ports and adapters for now: `core` uses the repositories directly. Replaces the 2026-11-17 package list.
