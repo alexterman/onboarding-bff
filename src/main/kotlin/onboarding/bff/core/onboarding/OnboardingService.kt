@@ -36,11 +36,11 @@ class OnboardingService(
     private val stepHandlers: Instance<StepHandler>,
 ) {
     fun startOnboarding(flowType: String): OnboardingNextStep {
-        val flow = flowRegistry.getFlow(flowType)
+        val flow = flowRegistry.getNewestFlow(flowType)
         val firstStep = flowResolver.resolveNextStep(flow, emptyList())
 
         val expiresAt = Instant.now().plus(sessionConfig.lifetime())
-        val onboardingId = onboardingRepository.create(flowType, expiresAt)
+        val onboardingId = onboardingRepository.create(flowType, flow.version, expiresAt)
         addToLogContext(onboardingId)
 
         val sessionJwt = sessionJwtCodec.issue(onboardingId, expiresAt)
@@ -51,7 +51,7 @@ class OnboardingService(
         val onboardingId = onboardingIdFromSession(sessionJwt)
         val onboarding = findOnboarding(onboardingId)
 
-        val flow = flowRegistry.getFlow(onboarding.flowType)
+        val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
         val nextStep = flowResolver.resolveNextStep(flow, loadEffectiveHistory(onboardingId))
 
         return toOnboardingNextStep(onboarding, nextStep)
@@ -66,7 +66,7 @@ class OnboardingService(
         val onboarding = findOnboarding(onboardingId)
 
         val effectiveHistory = loadEffectiveHistory(onboardingId)
-        val flow = flowRegistry.getFlow(onboarding.flowType)
+        val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
         checkStepCanBeSubmitted(flow, effectiveHistory, submittedStepId)
 
         handleStep(flow, submittedStepId, userInput)

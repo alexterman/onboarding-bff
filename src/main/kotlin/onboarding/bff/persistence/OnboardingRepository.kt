@@ -15,6 +15,7 @@ import java.util.UUID
 data class Onboarding(
     val onboardingId: UUID,
     val flowType: String,
+    val flowVersion: Int,
     val expiresAt: Instant,
 )
 
@@ -24,6 +25,7 @@ class OnboardingRepository(
 ) {
     fun create(
         flowType: String,
+        flowVersion: Int,
         expiresAt: Instant,
     ): UUID {
         val onboardingId = UUID.randomUUID()
@@ -31,6 +33,7 @@ class OnboardingRepository(
             .insertInto(ONBOARDINGS)
             .set(ONBOARDINGS.ID, onboardingId)
             .set(ONBOARDINGS.FLOW_TYPE, flowType)
+            .set(ONBOARDINGS.FLOW_VERSION, flowVersion)
             .set(ONBOARDINGS.EXPIRES_AT, expiresAt.atOffset(ZoneOffset.UTC))
             .execute()
         return onboardingId
@@ -38,13 +41,14 @@ class OnboardingRepository(
 
     fun findById(onboardingId: UUID): Onboarding? =
         dsl
-            .select(ONBOARDINGS.FLOW_TYPE, ONBOARDINGS.EXPIRES_AT)
+            .select(ONBOARDINGS.FLOW_TYPE, ONBOARDINGS.FLOW_VERSION, ONBOARDINGS.EXPIRES_AT)
             .from(ONBOARDINGS)
             .where(ONBOARDINGS.ID.eq(onboardingId))
             .fetchOne {
                 Onboarding(
                     onboardingId,
                     it[ONBOARDINGS.FLOW_TYPE]!!,
+                    it[ONBOARDINGS.FLOW_VERSION]!!,
                     it[ONBOARDINGS.EXPIRES_AT]!!.toInstant(),
                 )
             }

@@ -122,4 +122,4 @@ See `../specs/002-flow-engine-mvp/examples/flow.json` and its README. Step execu
 
 ## Current implementation (2026-11-28)
 
-One Quarkus service. Blocking code on virtual threads. Logic in `core`, technical parts in `api`, `persistence` and `security`. `FlowRegistry` finds the active flow of a type, `FlowParser` checks its shape and creates a `Flow`, which checks its own graph; the result is cached. `FlowResolver` derives the effective history and the next step. See the [decision log](decisions.md).
+One Quarkus service. Blocking code on virtual threads. Logic in `core`, technical parts in `api`, `persistence` and `security`. `FlowRegistry` finds the newest valid flow of a type, or the version an onboarding started with, `FlowParser` checks its shape and creates a `Flow`, which checks its own graph; the result is cached. `FlowResolver` derives the effective history and the next step. See the [decision log](decisions.md).

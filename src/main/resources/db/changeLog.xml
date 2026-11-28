@@ -9,4 +9,5 @@
     <include file="/db/003_create_onboarding_sessions.xml"/>
     <include file="/db/004_rename_step_submissions_outcome_to_status.xml"/>
     <include file="/db/005_rename_onboarding_sessions_to_onboardings.xml"/>
+    <include file="/db/006_pin_onboardings_to_flow_version.xml"/>
 </databaseChangeLog>

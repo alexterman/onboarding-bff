@@ -181,3 +181,7 @@ A `Flow` object cannot exist with an invalid graph: it checks its rules on creat
 ### Decision — formatting (2026-11-28)
 
 Kotlin is formatted with Spotless and ktlint, 120 characters per line. Local builds and a pre-commit hook apply it; CI only checks.
+
+### Decision — flow versions (2026-11-28)
+
+An onboarding stores the flow `type` and `version` and keeps using them. The database allows one flow row per type and version; there is no `active` flag. A new onboarding uses the highest version that is valid when loaded, an invalid one being skipped with an error log. That choice is cached for 10 minutes (configurable). Problems that only appear after loading are fixed with downtime. A change to a flow is a new version. Existing onboardings were removed by the migration. Revises "flows loaded on demand" (2026-11-27).

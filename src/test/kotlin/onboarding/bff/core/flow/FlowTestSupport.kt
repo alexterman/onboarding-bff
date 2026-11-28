@@ -4,7 +4,7 @@ import io.agroal.api.AgroalDataSource
 
 fun flowJson(name: String): String = object {}.javaClass.getResource("/flows/$name")!!.readText()
 
-fun AgroalDataSource.insertActiveFlow(name: String) {
+fun AgroalDataSource.insertFlow(name: String) {
     connection.use { connection ->
         connection.prepareStatement("INSERT INTO flow_definitions (document) VALUES (?::jsonb)").use {
             it.setString(1, flowJson(name))

@@ -13,10 +13,9 @@ import jakarta.inject.Inject
 import onboarding.bff.api.resources.OnboardingsResource
 import onboarding.bff.configs.PostgresTestResource
 import onboarding.bff.configs.RestAssuredTestResource
-import onboarding.bff.core.flow.COMPLETE_ONBOARDING
 import onboarding.bff.core.flow.FlowRegistry
 import onboarding.bff.core.flow.countRows
-import onboarding.bff.core.flow.insertActiveFlow
+import onboarding.bff.core.flow.insertFlow
 import onboarding.bff.core.flow.runSql
 import onboarding.bff.security.SessionJwtCodec
 import org.assertj.core.api.Assertions.assertThat
@@ -45,9 +44,12 @@ class OnboardingsResourceShould {
     @CacheName("flows")
     private lateinit var flowCache: Cache
 
+    @CacheName("newest-flows")
+    private lateinit var newestFlowCache: Cache
+
     @BeforeEach
     fun seedFlow() {
-        dataSource.insertActiveFlow("customer-onboarding.json")
+        dataSource.insertFlow("customer-onboarding.json")
     }
 
     @AfterEach
@@ -55,6 +57,7 @@ class OnboardingsResourceShould {
         dataSource.runSql("DELETE FROM onboardings")
         dataSource.runSql("DELETE FROM flow_definitions")
         flowCache.invalidateAll().await().indefinitely()
+        newestFlowCache.invalidateAll().await().indefinitely()
     }
 
     @Test
@@ -188,6 +191,30 @@ class OnboardingsResourceShould {
     }
 
     @Test
+    fun `keep an onboarding on its flow version after a newer one is added`() {
+        // Given
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+        dataSource.insertFlow("customer-onboarding-v2.json")
+        flowCache.invalidateAll().await().indefinitely()
+        newestFlowCache.invalidateAll().await().indefinitely()
+
+        // When
+        val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
+        val submitted = submit(jwt, "phone", """{"phone": "+37255512345"}""", 200)
+        val startedAfterwards = post("", """{"type": "PERSONAL"}""", 200)
+
+        // Then
+        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("phone")
+        assertThat(submitted.extract().path<String>("nextStep.id")).isEqualTo("captcha")
+        assertThat(startedAfterwards.extract().path<String>("nextStep.id")).isEqualTo("email")
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM onboardings WHERE flow_type = 'PERSONAL' AND flow_version = 1",
+            ),
+        ).isEqualTo(1)
+    }
+
+    @Test
     fun `reject starting an onboarding of an unknown flow type`() {
         val response = post("", """{"type": "UNKNOWN"}""", 400)
 
@@ -217,7 +244,7 @@ class OnboardingsResourceShould {
 
     @Test
     fun `answer next step with the rejection step and its payload`() {
-        dataSource.insertActiveFlow("rejected-onboarding.json")
+        dataSource.insertFlow("rejected-onboarding.json")
         val jwt = post("", """{"type": "REJECTED"}""", 200).extract().path<String>("session.jwt")
         completeSteps("phone")
 

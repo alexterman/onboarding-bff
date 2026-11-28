@@ -1,0 +1,20 @@
+{
+  "id": "customer-onboarding",
+  "type": "PERSONAL",
+  "version": 2,
+  "steps": [
+    {
+      "id": "email",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "properties": { "email": { "type": "string" } },
+        "required": ["email"]
+      }
+    },
+    { "id": "done", "type": "COMPLETE_ONBOARDING" }
+  ],
+  "transitions": [
+    { "from": "email", "to": "done" }
+  ]
+}

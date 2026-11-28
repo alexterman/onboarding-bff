@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="006_pin_onboardings_to_flow_version" author="alex.terman">
+        <delete tableName="onboardings"/>
+        <addColumn tableName="onboardings">
+            <column name="flow_version" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql>CREATE UNIQUE INDEX flow_definitions_one_per_type_and_version ON flow_definitions ((document ->> 'type'), (document ->> 'version'))</sql>
+        <sql>DROP INDEX flow_definitions_one_active_per_type</sql>
+        <dropColumn tableName="flow_definitions" columnName="active"/>
+        <rollback>
+            <addColumn tableName="flow_definitions">
+                <column name="active" type="BOOLEAN" defaultValueBoolean="false">
+                    <constraints nullable="false"/>
+                </column>
+            </addColumn>
+            <sql>CREATE UNIQUE INDEX flow_definitions_one_active_per_type ON flow_definitions ((document ->> 'type')) WHERE active</sql>
+            <sql>DROP INDEX flow_definitions_one_per_type_and_version</sql>
+            <dropColumn tableName="onboardings" columnName="flow_version"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

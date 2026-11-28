@@ -4,7 +4,7 @@ A configurable, industry-agnostic onboarding engine. A client app (mobile or web
 
 **Status:** the flow engine is in progress. An onboarding can be started and resumed, `USER_INPUT` steps can be submitted and resubmitted, and reaching `COMPLETE_ONBOARDING` marks the onboarding `COMPLETED`. Submitting other step types, such as `CHALLENGE`, answers `501 Not Implemented`. External integrations are not implemented yet.
 
-Flows are rows in the `flow_definitions` table, one active per type. A flow is loaded on the first request for its type, validated as it is created, then cached; restart the service to apply changes to a loaded flow. An invalid flow makes requests for its type fail with HTTP 500.
+Flows are rows in the `flow_definitions` table, one per type and `version`. A new onboarding uses the highest version of its type; that choice is cached for 10 minutes (`FLOW_CACHE_LIFETIME`). An onboarding stores the type and version it started with and stays on them. To change a flow, insert a row with a higher version; never edit a stored one. A flow is validated when loaded: an invalid newest version is skipped, with an error log, in favor of the previous one. If no version is valid, starting that type fails with HTTP 500.
 
 ## Endpoints
 
@@ -24,7 +24,7 @@ Requests carry `session` (a JWT), `stepId`, `userInput` and `additionalAttribute
 | Error | Status | Meaning |
 |---|---|---|
 | `INVALID_REQUEST` | 400 | Malformed body or missing fields |
-| `UNKNOWN_FLOW_TYPE` | 400 | No active flow of that type |
+| `UNKNOWN_FLOW_TYPE` | 400 | No flow of that type |
 | `INVALID_INPUT` | 400 | `userInput` does not match the step schema |
 | `INVALID_SESSION` | 401 | The session JWT is invalid or expired |
 | `ONBOARDING_NOT_FOUND` | 404 | The onboarding no longer exists |
@@ -34,7 +34,6 @@ Requests carry `session` (a JWT), `stepId`, `userInput` and `additionalAttribute
 ### Known gaps
 
 - An ended onboarding still accepts earlier steps, submitting its final step answers 501, and rejected onboardings are not marked (M011).
-- An onboarding is not pinned to the flow version it started with (M012).
 - The public CAPTCHA configuration is not returned to the app yet (M006).
 
 ## Code layout

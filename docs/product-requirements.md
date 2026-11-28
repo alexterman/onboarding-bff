@@ -259,4 +259,4 @@ The authoritative example is `examples/flow.json` with documented assumptions in
 ## Future enhancement candidates (not in v1 scope)
 
 - **Flow visualization:** Render the configured flow as a diagram showing business steps, explicit CAPTCHA/OTP challenges, integrations, and CEL conditional transitions; optionally overlay live session progress. Visualization is a potential future feature, **not a v1 requirement**.
-- **Live flow editing/publishing:** Consider editing and publishing flows without redeployment in a later release. **V1 loads a flow when its type is first requested and caches it; changing a loaded flow requires a restart.**
+- **Live flow editing/publishing:** Consider editing and publishing flows without redeployment in a later release. **V1 loads flows on demand; a new version is used by new onboardings within the cache lifetime, without a restart.**

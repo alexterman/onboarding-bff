@@ -1,0 +1,11 @@
+{
+  "id": "invalid",
+  "type": "PERSONAL",
+  "version": 2,
+  "steps": [
+    { "id": "phone", "type": "USER_INPUT", "schema": { "type": "object" } }
+  ],
+  "transitions": [
+    { "from": "phone", "to": "nowhere" }
+  ]
+}

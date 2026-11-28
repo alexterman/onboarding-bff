@@ -22,8 +22,8 @@ class FlowRegistryShould {
     @Inject
     private lateinit var registry: FlowRegistry
 
-    @CacheName("flows")
-    private lateinit var flowCache: Cache
+    @CacheName("newest-flows")
+    private lateinit var newestFlowCache: Cache
 
     @Inject
     private lateinit var dataSource: AgroalDataSource
@@ -31,40 +31,48 @@ class FlowRegistryShould {
     @AfterEach
     fun cleanUp() {
         dataSource.runSql("DELETE FROM flow_definitions")
-        flowCache.invalidateAll().await().indefinitely()
+        newestFlowCache.invalidateAll().await().indefinitely()
     }
 
     @Test
     fun `load the active flows from the database`() {
         // Given
-        dataSource.insertActiveFlow("customer-onboarding.json")
-        dataSource.insertActiveFlow("business-onboarding.json")
+        dataSource.insertFlow("customer-onboarding.json")
+        dataSource.insertFlow("business-onboarding.json")
 
         // When / Then
-        assertThat(registry.getFlow("PERSONAL").steps.map { it.id })
+        assertThat(registry.getNewestFlow("PERSONAL").steps.map { it.id })
             .containsExactly("phone", "captcha", "initiate-otp", "confirm-otp", "onboarding-completed")
-        assertThat(registry.getFlow("BUSINESS").steps.map { it.id }).containsExactly("company", "done")
+        assertThat(registry.getNewestFlow("BUSINESS").steps.map { it.id }).containsExactly("company", "done")
     }
 
     @Test
     fun `find a flow inserted after an earlier lookup found nothing`() {
-        assertThatThrownBy { registry.getFlow("PERSONAL") }.isInstanceOf(UnknownFlowTypeException::class.java)
+        assertThatThrownBy { registry.getNewestFlow("PERSONAL") }.isInstanceOf(UnknownFlowTypeException::class.java)
 
-        dataSource.insertActiveFlow("customer-onboarding.json")
+        dataSource.insertFlow("customer-onboarding.json")
 
-        assertThat(registry.getFlow("PERSONAL").type).isEqualTo("PERSONAL")
+        assertThat(registry.getNewestFlow("PERSONAL").type).isEqualTo("PERSONAL")
     }
 
     @Test
     fun `load a flow with an internal step and conditional transitions`() {
-        dataSource.insertActiveFlow("internal-step-with-conditions.json")
+        dataSource.insertFlow("internal-step-with-conditions.json")
 
-        assertThatCode { registry.getFlow("PERSONAL") }.doesNotThrowAnyException()
+        assertThatCode { registry.getNewestFlow("PERSONAL") }.doesNotThrowAnyException()
+    }
+
+    @Test
+    fun `use the previous version when the newest one is invalid`() {
+        dataSource.insertFlow("customer-onboarding.json")
+        dataSource.insertFlow("invalid/broken-newer-version.json")
+
+        assertThat(registry.getNewestFlow("PERSONAL").version).isEqualTo(1)
     }
 
     @Test
     fun `refuse an unknown flow type`() {
-        assertThatThrownBy { registry.getFlow("PERSONAL") }.isInstanceOf(UnknownFlowTypeException::class.java)
+        assertThatThrownBy { registry.getNewestFlow("PERSONAL") }.isInstanceOf(UnknownFlowTypeException::class.java)
     }
 
     @ParameterizedTest
@@ -86,9 +94,9 @@ class FlowRegistryShould {
         invalidFlow: String,
         expectedProblem: String,
     ) {
-        dataSource.insertActiveFlow("invalid/$invalidFlow")
+        dataSource.insertFlow("invalid/$invalidFlow")
 
-        assertThatThrownBy { registry.getFlow("PERSONAL") }
+        assertThatThrownBy { registry.getNewestFlow("PERSONAL") }
             .hasMessageContaining("flow_definitions#")
             .hasMessageContaining(expectedProblem.replace(";", ","))
     }

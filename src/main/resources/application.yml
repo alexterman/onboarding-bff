@@ -1,4 +1,8 @@
 quarkus:
+  cache:
+    caffeine:
+      "newest-flows":
+        expire-after-write: ${FLOW_CACHE_LIFETIME:PT10M}
   application:
     name: onboarding-bff
   shutdown:

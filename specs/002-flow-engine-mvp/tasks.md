@@ -2,14 +2,14 @@
 
 **Status:** In progress.
 
-- [x] **M001** Validate and load flow JSON (on first request per type, then cached), including unique IDs, step types, schemas, forward-only transitions, a single derived entry step and terminal steps (`COMPLETE_ONBOARDING`, `REJECT_ONBOARDING`) with no outgoing transitions.
+- [x] **M001** Validate and load flow JSON (on demand, then cached), including unique IDs, step types, schemas, forward-only transitions, a single derived entry step and terminal steps (`COMPLETE_ONBOARDING`, `REJECT_ONBOARDING`) with no outgoing transitions.
 - [x] **M002** Store an onboarding and resolve the next step from the validated JWT and the history of completed steps. Start and next-step are real; a resubmitted step invalidates the steps completed after it.
 - [x] **M003-1** Submit a `USER_INPUT` step: the `stepId` must be the next step; store a `COMPLETED` submission and return the next step.
 - [x] **M003-2** Validate `userInput` against the step's JSON Schema; invalid input returns 400 `INVALID_INPUT` and stores nothing.
 - [x] **M003-3** Reject a `stepId` that is not the next step with 409 `STEP_NOT_ALLOWED`. Delivered with M003-1.
 - [x] **M003-4** Allow resubmitting an earlier completed step with the next `submission_version`.
 - [x] **M003-5** Answer 501 for `CHALLENGE` and `INTERNAL` steps until their handlers exist (M005, M006). Delivered with M003-1: a step type without a handler answers 501.
-- [ ] **M012** Pin an onboarding to the flow it started with: store `flow_definition_id` on the onboarding (Liquibase migration, removing existing onboardings that have none), load the flow by that ID on later calls even when it is no longer active, and treat stored flow rows as immutable. Test: activate a new version halfway through an onboarding.
+- [x] **M012** Pin an onboarding to the flow version it started with: store `flow_version` beside `flow_type` (Liquibase migration: removes existing onboardings, allows one flow row per type and version, drops `active`). New onboardings use the highest valid version, cached for a configurable 10 minutes. Test: add a newer version halfway through an onboarding.
 - [ ] **M004** Record attempts that reach a step handler and do not complete (wrong OTP, CAPTCHA failure, integration error, pending) with a `status`. Input rejected by schema validation is not recorded.
 - [ ] **M005** Implement `USER_INPUT` and `CHALLENGE` step handlers; optional integration execution when invoked.
 - [ ] **M006** Integrate Turnstile CAPTCHA verification and return public provider configuration from the **CAPTCHA flow step** to mobile; resolve the server-side secret by reference, not from hardcoded provider-specific application YAML.
