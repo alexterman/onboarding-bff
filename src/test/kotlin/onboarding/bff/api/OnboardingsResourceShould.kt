@@ -256,6 +256,44 @@ class OnboardingsResourceShould {
         ).isEqualTo("We could not open an account for you.")
     }
 
+    @ParameterizedTest
+    @CsvSource(
+        "PERSONAL | phone captcha initiate-otp | confirm-otp | {\"code\": \"1234\"} | onboarding-completed | COMPLETED",
+        "REJECTED | - | phone | {} | onboarding-rejected | REJECTED",
+        delimiter = '|',
+    )
+    fun `end the onboarding at a terminal step and refuse further submissions`(
+        flowType: String,
+        completedBefore: String,
+        lastStepId: String,
+        lastUserInput: String,
+        terminalStepId: String,
+        expectedStatus: String,
+    ) {
+        // Given
+        dataSource.insertFlow("rejected-onboarding.json")
+        val jwt = post("", """{"type": "${flowType.trim()}"}""", 200).extract().path<String>("session.jwt")
+        val completedStepIds = completedBefore.trim().split(" ").filter { it != "-" }
+        completeSteps(*completedStepIds.toTypedArray())
+        submit(jwt, lastStepId.trim(), lastUserInput.trim(), 200)
+
+        // When
+        val earlierStep = submit(jwt, "phone", """{"phone": "+37255599999"}""", 409)
+        val terminalStep = submit(jwt, terminalStepId.trim(), "{}", 409)
+
+        // Then
+        assertThat(earlierStep.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
+        assertThat(terminalStep.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
+        assertThat(
+            post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200).extract().path<String>("nextStep.id"),
+        ).isEqualTo(terminalStepId.trim())
+        assertThat(
+            dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = '${expectedStatus.trim()}'"),
+        ).isEqualTo(1)
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions"))
+            .isEqualTo(completedStepIds.size + 1)
+    }
+
     @Test
     fun `reject next step with a jwt that is not valid`() {
         val response = post("/next-step", """{"session": {"jwt": "eyJ"}}""", 401)

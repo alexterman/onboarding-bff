@@ -12,11 +12,18 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 
+enum class OnboardingStatus {
+    IN_PROGRESS,
+    COMPLETED,
+    REJECTED,
+}
+
 data class Onboarding(
     val onboardingId: UUID,
     val flowType: String,
     val flowVersion: Int,
     val expiresAt: Instant,
+    val status: OnboardingStatus,
 )
 
 @ApplicationScoped
@@ -41,7 +48,7 @@ class OnboardingRepository(
 
     fun findById(onboardingId: UUID): Onboarding? =
         dsl
-            .select(ONBOARDINGS.FLOW_TYPE, ONBOARDINGS.FLOW_VERSION, ONBOARDINGS.EXPIRES_AT)
+            .select(ONBOARDINGS.FLOW_TYPE, ONBOARDINGS.FLOW_VERSION, ONBOARDINGS.EXPIRES_AT, ONBOARDINGS.STATUS)
             .from(ONBOARDINGS)
             .where(ONBOARDINGS.ID.eq(onboardingId))
             .fetchOne {
@@ -50,6 +57,7 @@ class OnboardingRepository(
                     it[ONBOARDINGS.FLOW_TYPE]!!,
                     it[ONBOARDINGS.FLOW_VERSION]!!,
                     it[ONBOARDINGS.EXPIRES_AT]!!.toInstant(),
+                    OnboardingStatus.valueOf(it[ONBOARDINGS.STATUS]!!),
                 )
             }
 
@@ -58,7 +66,7 @@ class OnboardingRepository(
         onboardingId: UUID,
         stepId: String,
         input: ObjectNode,
-        completesOnboarding: Boolean,
+        onboardingStatus: OnboardingStatus,
     ) {
         val nextSubmissionVersion =
             DSL.coalesce(DSL.max(STEP_SUBMISSIONS.SUBMISSION_VERSION), 0).plus(1)
@@ -81,13 +89,16 @@ class OnboardingRepository(
                     ).from(STEP_SUBMISSIONS)
                     .where(STEP_SUBMISSIONS.ONBOARDING_ID.eq(onboardingId).and(STEP_SUBMISSIONS.STEP_ID.eq(stepId))),
             ).execute()
-        if (completesOnboarding) markCompleted(onboardingId)
+        updateStatus(onboardingId, onboardingStatus)
     }
 
-    private fun markCompleted(onboardingId: UUID) {
+    private fun updateStatus(
+        onboardingId: UUID,
+        status: OnboardingStatus,
+    ) {
         dsl
             .update(ONBOARDINGS)
-            .set(ONBOARDINGS.STATUS, "COMPLETED")
+            .set(ONBOARDINGS.STATUS, status.name)
             .where(ONBOARDINGS.ID.eq(onboardingId))
             .execute()
     }

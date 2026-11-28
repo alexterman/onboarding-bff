@@ -11,6 +11,7 @@ import onboarding.bff.api.generated.model.ErrorResponse
 import onboarding.bff.api.generated.model.ErrorResponseError
 import onboarding.bff.core.exceptions.InvalidInputException
 import onboarding.bff.core.exceptions.InvalidSessionException
+import onboarding.bff.core.exceptions.OnboardingEndedException
 import onboarding.bff.core.exceptions.OnboardingNotFoundException
 import onboarding.bff.core.exceptions.StepNotAllowedException
 import onboarding.bff.core.exceptions.StepTypeNotSupportedException
@@ -73,7 +74,13 @@ class ExceptionMappers {
     @ServerExceptionMapper
     fun mapStepNotAllowed(exception: StepNotAllowedException): Response {
         logger.debug { exception.message }
-        return errorResponse(Response.Status.CONFLICT, "STEP_NOT_ALLOWED", "The step cannot be submitted now.")
+        return stepNotAllowed()
+    }
+
+    @ServerExceptionMapper
+    fun mapOnboardingEnded(exception: OnboardingEndedException): Response {
+        logger.debug { exception.message }
+        return stepNotAllowed()
     }
 
     @ServerExceptionMapper
@@ -90,6 +97,9 @@ class ExceptionMappers {
 
     private fun invalidRequest(): Response =
         errorResponse(Response.Status.BAD_REQUEST, INVALID_REQUEST, "The request is invalid.")
+
+    private fun stepNotAllowed(): Response =
+        errorResponse(Response.Status.CONFLICT, "STEP_NOT_ALLOWED", "The step cannot be submitted now.")
 
     private fun errorResponse(
         status: Response.Status,

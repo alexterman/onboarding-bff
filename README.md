@@ -2,7 +2,7 @@
 
 A configurable, industry-agnostic onboarding engine. A client app (mobile or web) talks to one generic API; the server decides which step comes next, based on a flow defined in JSON. Steps can call external REST services (CAPTCHA, OTP, risk checks) that are configured per step in the flow, not in the application config.
 
-**Status:** the flow engine is in progress. An onboarding can be started and resumed, `USER_INPUT` steps can be submitted and resubmitted, and reaching `COMPLETE_ONBOARDING` marks the onboarding `COMPLETED`. Submitting other step types, such as `CHALLENGE`, answers `501 Not Implemented`. External integrations are not implemented yet.
+**Status:** the flow engine is in progress. An onboarding can be started and resumed, `USER_INPUT` steps can be submitted and resubmitted, and reaching a terminal step marks the onboarding `COMPLETED` or `REJECTED`, after which no step can be submitted. Submitting other step types, such as `CHALLENGE`, answers `501 Not Implemented`. External integrations are not implemented yet.
 
 Flows are rows in the `flow_definitions` table, one per type and `version`. A new onboarding uses the highest version of its type; that choice is cached for 10 minutes (`FLOW_CACHE_LIFETIME`). An onboarding stores the type and version it started with and stays on them. To change a flow, insert a row with a higher version; never edit a stored one. A flow is validated when loaded: an invalid newest version is skipped, with an error log, in favor of the previous one. If no version is valid, starting that type fails with HTTP 500.
 
@@ -28,12 +28,11 @@ Requests carry `session` (a JWT), `stepId`, `userInput` and `additionalAttribute
 | `INVALID_INPUT` | 400 | `userInput` does not match the step schema |
 | `INVALID_SESSION` | 401 | The session JWT is invalid or expired |
 | `ONBOARDING_NOT_FOUND` | 404 | The onboarding no longer exists |
-| `STEP_NOT_ALLOWED` | 409 | The step is neither next nor an earlier one that still counts |
+| `STEP_NOT_ALLOWED` | 409 | The step is neither next nor an earlier one that still counts, or the onboarding has ended |
 | `NOT_IMPLEMENTED` | 501 | The step type cannot be submitted yet |
 
 ### Known gaps
 
-- An ended onboarding still accepts earlier steps, submitting its final step answers 501, and rejected onboardings are not marked (M011).
 - The public CAPTCHA configuration is not returned to the app yet (M006).
 
 ## Code layout

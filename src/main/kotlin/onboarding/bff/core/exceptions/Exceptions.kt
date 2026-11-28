@@ -16,6 +16,8 @@ class StepNotAllowedException(
     stepId: String,
 ) : RuntimeException("Step '$stepId' is not the next step")
 
+class OnboardingEndedException : RuntimeException("Onboarding has already ended")
+
 class InvalidInputException(
     stepId: String,
 ) : RuntimeException("Input for step '$stepId' does not match its schema")

@@ -17,7 +17,7 @@
 - [ ] **M008** Enforce CAPTCHA-before-SMS flow progression plus destination/global rate limits and cost controls.
 - [ ] **M009** Implement configurable retry/attempt behavior for OTP validation and consistent error envelopes.
 - [ ] **M010** Implement bounded sliding session JWT refresh, expiry and secure data cleanup.
-- [ ] **M011** Record reaching a terminal step on the onboarding (`COMPLETED` / `REJECTED`) and refuse further submissions, plus end-to-end REST Assured/Testcontainers tests. Terminal steps are already returned as HTTP 200 with their generic `payload`. Done so far: marking `COMPLETED`. Remaining: marking `REJECTED`, and refusing submissions after the end (the final step currently answers 501).
+- [x] **M011** Record reaching a terminal step on the onboarding (`COMPLETED` / `REJECTED`) and refuse further submissions with 409 `STEP_NOT_ALLOWED`, plus end-to-end REST Assured/Testcontainers tests. Terminal steps are returned as HTTP 200 with their generic `payload`.
 
 ## Subsequent slice (not committed to this first MVP)
 

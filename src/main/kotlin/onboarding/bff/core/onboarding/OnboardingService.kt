@@ -3,6 +3,7 @@ package onboarding.bff.core.onboarding
 import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.inject.Instance
+import onboarding.bff.core.exceptions.OnboardingEndedException
 import onboarding.bff.core.exceptions.OnboardingNotFoundException
 import onboarding.bff.core.exceptions.StepNotAllowedException
 import onboarding.bff.core.exceptions.StepTypeNotSupportedException
@@ -10,10 +11,12 @@ import onboarding.bff.core.flow.COMPLETE_ONBOARDING
 import onboarding.bff.core.flow.Flow
 import onboarding.bff.core.flow.FlowRegistry
 import onboarding.bff.core.flow.FlowResolver
+import onboarding.bff.core.flow.REJECT_ONBOARDING
 import onboarding.bff.core.flow.StepDefinition
 import onboarding.bff.core.steps.StepHandler
 import onboarding.bff.persistence.Onboarding
 import onboarding.bff.persistence.OnboardingRepository
+import onboarding.bff.persistence.OnboardingStatus
 import onboarding.bff.security.SessionConfig
 import onboarding.bff.security.SessionJwtCodec
 import org.jboss.logging.MDC
@@ -64,6 +67,7 @@ class OnboardingService(
     ): OnboardingNextStep {
         val onboardingId = onboardingIdFromSession(sessionJwt)
         val onboarding = findOnboarding(onboardingId)
+        checkOnboardingIsInProgress(onboarding)
 
         val effectiveHistory = loadEffectiveHistory(onboardingId)
         val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
@@ -78,7 +82,7 @@ class OnboardingService(
             onboardingId,
             submittedStepId,
             userInput,
-            completesOnboarding = nextStep.type == COMPLETE_ONBOARDING,
+            toOnboardingStatus(nextStep),
         )
 
         return toOnboardingNextStep(onboarding, nextStep)
@@ -88,6 +92,10 @@ class OnboardingService(
         val onboardingId = sessionJwtCodec.onboardingIdFrom(sessionJwt)
         addToLogContext(onboardingId)
         return onboardingId
+    }
+
+    private fun checkOnboardingIsInProgress(onboarding: Onboarding) {
+        if (onboarding.status != OnboardingStatus.IN_PROGRESS) throw OnboardingEndedException()
     }
 
     private fun checkStepCanBeSubmitted(
@@ -111,6 +119,13 @@ class OnboardingService(
                 ?: throw StepTypeNotSupportedException(submittedStep.type)
         stepHandler.handle(submittedStep, userInput)
     }
+
+    private fun toOnboardingStatus(step: StepDefinition): OnboardingStatus =
+        when (step.type) {
+            COMPLETE_ONBOARDING -> OnboardingStatus.COMPLETED
+            REJECT_ONBOARDING -> OnboardingStatus.REJECTED
+            else -> OnboardingStatus.IN_PROGRESS
+        }
 
     private fun findOnboarding(onboardingId: UUID): Onboarding =
         onboardingRepository.findById(onboardingId) ?: throw OnboardingNotFoundException()
