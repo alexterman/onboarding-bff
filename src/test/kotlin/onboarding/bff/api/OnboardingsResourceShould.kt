@@ -152,6 +152,21 @@ class OnboardingsResourceShould {
     }
 
     @Test
+    fun `reject submitting a step cancelled by resubmitting an earlier one`() {
+        // Given
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+        completeSteps("phone", "captcha", "initiate-otp")
+        submit(jwt, "phone", """{"phone": "+37255599999"}""", 200)
+
+        // When
+        val response = submit(jwt, "initiate-otp", "{}", 409)
+
+        // Then
+        assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(4)
+    }
+
+    @Test
     fun `reject submitting a step that is not the next step`() {
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
 

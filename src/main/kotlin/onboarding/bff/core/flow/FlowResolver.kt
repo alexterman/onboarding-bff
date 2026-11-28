@@ -8,17 +8,26 @@ class FlowResolver {
         flow: Flow,
         completedStepHistory: List<String>,
     ): StepDefinition {
-        val nextStepId = nextStepId(flow, validCompletedSteps(completedStepHistory))
+        val nextStepId = nextStepId(flow, effectiveHistory(completedStepHistory))
         return flow.steps.first { it.id == nextStepId }
     }
 
-    internal fun validCompletedSteps(completedStepHistory: List<String>): List<String> {
-        val validSteps = mutableListOf<String>()
+    internal fun effectiveHistory(completedStepHistory: List<String>): List<String> {
+        // The database keeps every completed submission and never marks one as cancelled.
+        // Submitting a step again cancels the steps completed after it, so what still counts is replayed here.
+        //
+        // | Variable             | Contents                            | After going back to phone               |
+        // |----------------------|-------------------------------------|-----------------------------------------|
+        // | completedStepHistory | everything submitted, in order      | phone, captcha, initiate-otp, phone     |
+        // | effectiveHistory     | only what still counts              | phone                                   |
+        //
+        // Without resubmissions the two are identical.
+        val effectiveHistory = mutableListOf<String>()
         completedStepHistory.forEach { completedStep ->
-            validSteps.resetHistoryToTheCurrentStep(completedStep)
-            if (completedStep !in validSteps) validSteps += completedStep
+            effectiveHistory.resetHistoryToTheCurrentStep(completedStep)
+            if (completedStep !in effectiveHistory) effectiveHistory += completedStep
         }
-        return validSteps
+        return effectiveHistory
     }
 
     private fun MutableList<String>.resetHistoryToTheCurrentStep(currentStep: String) {
@@ -28,9 +37,9 @@ class FlowResolver {
 
     private fun nextStepId(
         flow: Flow,
-        validCompletedSteps: List<String>,
+        effectiveHistory: List<String>,
     ): String {
-        val lastCompletedStep = validCompletedSteps.lastOrNull() ?: return entryStepId(flow)
+        val lastCompletedStep = effectiveHistory.lastOrNull() ?: return entryStepId(flow)
         return flow.transitions.firstOrNull { it.from == lastCompletedStep && it.`when` == null }?.to
             ?: error("Flow '${flow.id}' has no unconditional transition from '$lastCompletedStep'")
     }

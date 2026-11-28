@@ -65,12 +65,9 @@ class OnboardingService(
         val onboarding = findOnboarding(sessionJwt)
         val completedStepHistory = sessionRepository.completedStepHistory(onboarding.onboardingId)
         val expectedStep = flowResolver.resolveNextStep(onboarding.flow, completedStepHistory)
-        val validCompletedSteps = flowResolver.validCompletedSteps(completedStepHistory)
-        if (submittedStepId != expectedStep.id &&
-            submittedStepId !in validCompletedSteps
-        ) {
-            throw StepNotAllowedException(submittedStepId)
-        }
+        val effectiveHistory = flowResolver.effectiveHistory(completedStepHistory)
+        val canSubmit = submittedStepId == expectedStep.id || submittedStepId in effectiveHistory
+        if (!canSubmit) throw StepNotAllowedException(submittedStepId)
 
         val submittedStep = onboarding.flow.steps.first { it.id == submittedStepId }
         val stepHandler =

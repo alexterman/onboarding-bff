@@ -19,9 +19,9 @@ class ResubmittedStepHistoryResolvingShould {
     @MethodSource("completedStepHistories")
     fun `keep only the steps completed before the last resubmitted step`(
         completedStepHistory: List<String>,
-        expectedValidSteps: List<String>,
+        expectedEffectiveHistory: List<String>,
     ) {
-        assertThat(flowResolver.validCompletedSteps(completedStepHistory)).isEqualTo(expectedValidSteps)
+        assertThat(flowResolver.effectiveHistory(completedStepHistory)).isEqualTo(expectedEffectiveHistory)
     }
 
     @Test
