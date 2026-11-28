@@ -142,7 +142,6 @@ fun formatTargets(
 spotless {
     kotlin {
         target(formatTargets("src/**/*.kt", ".kt"))
-        targetExclude("**/Package.kt")
         ktlint(ktlintVersion)
     }
     kotlinGradle {

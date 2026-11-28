@@ -2,9 +2,9 @@ package onboarding.bff.core.onboarding
 
 import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.enterprise.context.ApplicationScoped
-import jakarta.enterprise.inject.Any
 import jakarta.enterprise.inject.Instance
 import onboarding.bff.core.exceptions.InvalidSessionException
+import onboarding.bff.core.exceptions.SessionNotFoundException
 import onboarding.bff.core.exceptions.StepNotAllowedException
 import onboarding.bff.core.exceptions.StepTypeNotSupportedException
 import onboarding.bff.core.flow.COMPLETE_ONBOARDING
@@ -16,7 +16,7 @@ import onboarding.bff.core.steps.StepHandler
 import onboarding.bff.persistence.OnboardingSession
 import onboarding.bff.persistence.SessionRepository
 import onboarding.bff.security.SessionConfig
-import onboarding.bff.security.SessionTokens
+import onboarding.bff.security.SessionJwtCodec
 import org.jboss.logging.MDC
 import java.time.Instant
 import java.util.UUID
@@ -27,7 +27,7 @@ data class OnboardingNextStep(
     val nextStep: StepDefinition,
 )
 
-private data class ActiveOnboarding(
+private data class Onboarding(
     val onboardingId: UUID,
     val session: OnboardingSession,
     val flow: Flow,
@@ -37,22 +37,22 @@ private data class ActiveOnboarding(
 class OnboardingService(
     private val flowRegistry: FlowRegistry,
     private val sessionRepository: SessionRepository,
-    private val sessionTokens: SessionTokens,
+    private val sessionJwtCodec: SessionJwtCodec,
     private val sessionConfig: SessionConfig,
     private val flowResolver: FlowResolver,
-    @Any private val stepHandlers: Instance<StepHandler>,
+    private val stepHandlers: Instance<StepHandler>,
 ) {
     fun startOnboarding(flowType: String): OnboardingNextStep {
         val flow = flowRegistry.getByType(flowType)
         val sessionExpiresAt = Instant.now().plus(sessionConfig.lifetime())
         val onboardingId = sessionRepository.startSession(flowType, sessionExpiresAt)
         addToLogContext(onboardingId)
-        val sessionJwt = sessionTokens.issueSessionJwt(onboardingId, sessionExpiresAt)
+        val sessionJwt = sessionJwtCodec.issue(onboardingId, sessionExpiresAt)
         return OnboardingNextStep(onboardingId, sessionJwt, flowResolver.resolveNextStep(flow, emptyList()))
     }
 
     fun resumeOnboarding(sessionJwt: String): OnboardingNextStep {
-        val onboarding = findActiveOnboarding(sessionJwt)
+        val onboarding = findOnboarding(sessionJwt)
         val completedStepHistory = sessionRepository.completedStepHistory(onboarding.onboardingId)
         return toOnboardingNextStep(onboarding, flowResolver.resolveNextStep(onboarding.flow, completedStepHistory))
     }
@@ -62,7 +62,7 @@ class OnboardingService(
         submittedStepId: String,
         userInput: ObjectNode,
     ): OnboardingNextStep {
-        val onboarding = findActiveOnboarding(sessionJwt)
+        val onboarding = findOnboarding(sessionJwt)
         val completedStepHistory = sessionRepository.completedStepHistory(onboarding.onboardingId)
         val expectedStep = flowResolver.resolveNextStep(onboarding.flow, completedStepHistory)
         val validCompletedSteps = flowResolver.validCompletedSteps(completedStepHistory)
@@ -88,21 +88,21 @@ class OnboardingService(
         return toOnboardingNextStep(onboarding, nextStep)
     }
 
-    private fun findActiveOnboarding(sessionJwt: String): ActiveOnboarding {
-        val onboardingId = sessionTokens.onboardingIdFrom(sessionJwt) ?: throw InvalidSessionException()
+    private fun findOnboarding(sessionJwt: String): Onboarding {
+        val onboardingId = sessionJwtCodec.onboardingIdFrom(sessionJwt) ?: throw InvalidSessionException()
         addToLogContext(onboardingId)
-        val session = sessionRepository.findUnexpiredSession(onboardingId) ?: throw InvalidSessionException()
+        val session = sessionRepository.findSession(onboardingId) ?: throw SessionNotFoundException()
         val flow = flowRegistry.getByType(session.flowType)
-        return ActiveOnboarding(onboardingId, session, flow)
+        return Onboarding(onboardingId, session, flow)
     }
 
     private fun toOnboardingNextStep(
-        onboarding: ActiveOnboarding,
+        onboarding: Onboarding,
         nextStep: StepDefinition,
     ): OnboardingNextStep =
         OnboardingNextStep(
             onboarding.onboardingId,
-            sessionTokens.issueSessionJwt(
+            sessionJwtCodec.issue(
                 onboarding.onboardingId,
                 onboarding.session.expiresAt,
             ),

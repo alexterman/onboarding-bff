@@ -18,12 +18,15 @@ import onboarding.bff.core.flow.FlowRegistry
 import onboarding.bff.core.flow.countRows
 import onboarding.bff.core.flow.insertActiveFlow
 import onboarding.bff.core.flow.runSql
+import onboarding.bff.security.SessionJwtCodec
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import java.time.Instant
+import java.util.UUID
 
 @QuarkusTest
 @QuarkusTestResource(RestAssuredTestResource::class)
@@ -35,6 +38,9 @@ class OnboardingsResourceShould {
 
     @Inject
     private lateinit var registry: FlowRegistry
+
+    @Inject
+    private lateinit var sessionJwtCodec: SessionJwtCodec
 
     @CacheName("flows")
     private lateinit var flowCache: Cache
@@ -221,19 +227,18 @@ class OnboardingsResourceShould {
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
         dataSource.runSql("DELETE FROM onboarding_sessions")
 
-        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 401).errorCode().let {
-            assertThat(it).isEqualTo("INVALID_SESSION")
+        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 404).errorCode().let {
+            assertThat(it).isEqualTo("SESSION_NOT_FOUND")
         }
     }
 
     @Test
-    fun `reject next step when the session has expired`() {
-        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
-        dataSource.runSql("UPDATE onboarding_sessions SET expires_at = now() - interval '1 minute'")
+    fun `reject next step with an expired jwt`() {
+        val jwt = sessionJwtCodec.issue(UUID.randomUUID(), Instant.now().minusSeconds(60))
 
-        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 401).errorCode().let {
-            assertThat(it).isEqualTo("INVALID_SESSION")
-        }
+        val response = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 401)
+
+        assertThat(response.errorCode()).isEqualTo("INVALID_SESSION")
     }
 
     @Test

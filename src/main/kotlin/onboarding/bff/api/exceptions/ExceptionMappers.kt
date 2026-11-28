@@ -11,6 +11,7 @@ import onboarding.bff.api.generated.model.ErrorResponse
 import onboarding.bff.api.generated.model.ErrorResponseError
 import onboarding.bff.core.exceptions.InvalidInputException
 import onboarding.bff.core.exceptions.InvalidSessionException
+import onboarding.bff.core.exceptions.SessionNotFoundException
 import onboarding.bff.core.exceptions.StepNotAllowedException
 import onboarding.bff.core.exceptions.StepTypeNotSupportedException
 import onboarding.bff.core.exceptions.UnknownFlowTypeException
@@ -61,6 +62,12 @@ class ExceptionMappers {
     fun mapInvalidSession(exception: InvalidSessionException): Response {
         logger.debug { exception.message }
         return errorResponse(Response.Status.UNAUTHORIZED, "INVALID_SESSION", "The session is not valid.")
+    }
+
+    @ServerExceptionMapper
+    fun mapSessionNotFound(exception: SessionNotFoundException): Response {
+        logger.debug { exception.message }
+        return errorResponse(Response.Status.NOT_FOUND, "SESSION_NOT_FOUND", "The session was not found.")
     }
 
     @ServerExceptionMapper

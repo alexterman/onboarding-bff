@@ -17,13 +17,13 @@ interface SessionConfig {
 }
 
 @ApplicationScoped
-class SessionTokens(
+class SessionJwtCodec(
     config: SessionConfig,
 ) {
     private val algorithm = Algorithm.HMAC256(config.jwtSecret())
     private val verifier = JWT.require(algorithm).build()
 
-    fun issueSessionJwt(
+    fun issue(
         onboardingId: UUID,
         expiresAt: Instant,
     ): String =

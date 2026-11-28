@@ -36,16 +36,12 @@ class SessionRepository(
         return onboardingId
     }
 
-    fun findUnexpiredSession(onboardingId: UUID): OnboardingSession? =
+    fun findSession(onboardingId: UUID): OnboardingSession? =
         dsl
             .select(ONBOARDING_SESSIONS.FLOW_TYPE, ONBOARDING_SESSIONS.EXPIRES_AT)
             .from(ONBOARDING_SESSIONS)
-            .where(
-                ONBOARDING_SESSIONS.ID
-                    .eq(
-                        onboardingId,
-                    ).and(ONBOARDING_SESSIONS.EXPIRES_AT.gt(DSL.currentOffsetDateTime())),
-            ).fetchOne {
+            .where(ONBOARDING_SESSIONS.ID.eq(onboardingId))
+            .fetchOne {
                 OnboardingSession(
                     onboardingId,
                     it[ONBOARDING_SESSIONS.FLOW_TYPE]!!,

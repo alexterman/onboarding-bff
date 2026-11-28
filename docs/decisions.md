@@ -165,3 +165,7 @@ Endpoints are plain blocking Kotlin running on virtual threads (`@RunOnVirtualTh
 ### Decision — package layout (2026-11-28)
 
 Under `onboarding.bff`: logic lives in `core` (`onboarding`, `flow`, `steps`, `exceptions`); technical parts sit outside it (`api`, `persistence`, `security`, later `integrations`). No ports and adapters for now: `core` uses the repositories directly. Replaces the 2026-11-17 package list.
+
+### Decision — session expiry and missing sessions (2026-11-28)
+
+Expiry is enforced by the session JWT only: an invalid or expired JWT answers 401 `INVALID_SESSION`. The database lookup no longer filters on `expires_at`, which stays for cleanup; a missing session row answers 404 `SESSION_NOT_FOUND`. Ending a session early means deleting its row.

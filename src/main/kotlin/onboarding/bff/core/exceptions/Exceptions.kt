@@ -10,6 +10,8 @@ class UnknownFlowTypeException(
 
 class InvalidSessionException : RuntimeException("Session is missing, invalid or expired")
 
+class SessionNotFoundException : RuntimeException("Session not found")
+
 class StepNotAllowedException(
     stepId: String,
 ) : RuntimeException("Step '$stepId' is not the next step")
