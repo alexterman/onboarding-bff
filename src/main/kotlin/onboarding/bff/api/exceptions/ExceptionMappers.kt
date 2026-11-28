@@ -11,7 +11,7 @@ import onboarding.bff.api.generated.model.ErrorResponse
 import onboarding.bff.api.generated.model.ErrorResponseError
 import onboarding.bff.core.exceptions.InvalidInputException
 import onboarding.bff.core.exceptions.InvalidSessionException
-import onboarding.bff.core.exceptions.SessionNotFoundException
+import onboarding.bff.core.exceptions.OnboardingNotFoundException
 import onboarding.bff.core.exceptions.StepNotAllowedException
 import onboarding.bff.core.exceptions.StepTypeNotSupportedException
 import onboarding.bff.core.exceptions.UnknownFlowTypeException
@@ -65,9 +65,9 @@ class ExceptionMappers {
     }
 
     @ServerExceptionMapper
-    fun mapSessionNotFound(exception: SessionNotFoundException): Response {
+    fun mapOnboardingNotFound(exception: OnboardingNotFoundException): Response {
         logger.debug { exception.message }
-        return errorResponse(Response.Status.NOT_FOUND, "SESSION_NOT_FOUND", "The session was not found.")
+        return errorResponse(Response.Status.NOT_FOUND, "ONBOARDING_NOT_FOUND", "The onboarding was not found.")
     }
 
     @ServerExceptionMapper

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="005_rename_onboarding_sessions_to_onboardings" author="alex.terman">
+        <renameTable oldTableName="onboarding_sessions" newTableName="onboardings"/>
+        <sql>ALTER TABLE onboardings RENAME CONSTRAINT onboarding_sessions_pkey TO onboardings_pkey</sql>
+        <sql>ALTER TABLE step_submissions RENAME CONSTRAINT fk_step_submissions_session TO fk_step_submissions_onboarding</sql>
+        <rollback>
+            <sql>ALTER TABLE step_submissions RENAME CONSTRAINT fk_step_submissions_onboarding TO fk_step_submissions_session</sql>
+            <sql>ALTER TABLE onboardings RENAME CONSTRAINT onboardings_pkey TO onboarding_sessions_pkey</sql>
+            <renameTable oldTableName="onboardings" newTableName="onboarding_sessions"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

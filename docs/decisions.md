@@ -169,3 +169,7 @@ Under `onboarding.bff`: logic lives in `core` (`onboarding`, `flow`, `steps`, `e
 ### Decision — session expiry and missing sessions (2026-11-28)
 
 Expiry is enforced by the session JWT only: an invalid or expired JWT answers 401 `INVALID_SESSION`. The database lookup no longer filters on `expires_at`, which stays for cleanup; a missing session row answers 404 `SESSION_NOT_FOUND`. Ending a session early means deleting its row.
+
+### Decision — onboarding and session vocabulary (2026-11-28)
+
+**Onboarding** means the journey and its database row (table `onboardings`, `OnboardingRepository`). **Session** means only the JWT giving the app access to it (`session.jwt`, 401 `INVALID_SESSION`). A missing onboarding answers 404 `ONBOARDING_NOT_FOUND`, replacing `SESSION_NOT_FOUND`.

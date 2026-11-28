@@ -6,7 +6,7 @@
 |---|---|
 | `FlowDefinition` | `flowId`, `version`, `schemaVersion`, immutable document, activation policy |
 | `StepDefinition` | `stepId` (business-defined screen or system activity), `type` (`USER_INPUT`, `CHALLENGE`, `INTERNAL`, or terminal `COMPLETE_ONBOARDING` / `REJECT_ONBOARDING`), `inputSchema` (one or many fields), `outputSchema`, optional `action` (none / REST / async, including on-submit action), explicit mappings, generic `payload` (terminal steps), forward-only transitions, predicates |
-| `OnboardingSession` | `onboardingId` (authoritative JWT claim and DB lookup key), `flowType`, `status` (`IN_PROGRESS`, `COMPLETED`, `REJECTED`), `createdAt`, `expiresAt`. The current step is not stored: it is derived from the history of completed steps. |
+| `Onboarding` (table `onboardings`) | `onboardingId` (authoritative JWT claim and DB lookup key), `flowType`, `status` (`IN_PROGRESS`, `COMPLETED`, `REJECTED`), `createdAt`, `expiresAt`. The current step is not stored: it is derived from the history of completed steps. |
 | `StepExecution` (table `step_submissions`) | `onboardingId`, `stepId`, `submission_version` (integer attempt counter), timestamp, `input`, `status` (`COMPLETED`, or not completed such as `PENDING`). Only `COMPLETED` rows move the flow forward. Input that fails schema validation is rejected before the database and is not recorded. |
 | `PendingAction` | `onboardingId`, step/action reference, deadline, dispatch status, external result status |
 | `TransitionRecord` | from/to steps, reason, version, timestamp, sequence number |

@@ -3,18 +3,16 @@ package onboarding.bff.core.onboarding
 import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.inject.Instance
-import onboarding.bff.core.exceptions.InvalidSessionException
-import onboarding.bff.core.exceptions.SessionNotFoundException
+import onboarding.bff.core.exceptions.OnboardingNotFoundException
 import onboarding.bff.core.exceptions.StepNotAllowedException
 import onboarding.bff.core.exceptions.StepTypeNotSupportedException
 import onboarding.bff.core.flow.COMPLETE_ONBOARDING
-import onboarding.bff.core.flow.Flow
 import onboarding.bff.core.flow.FlowRegistry
 import onboarding.bff.core.flow.FlowResolver
 import onboarding.bff.core.flow.StepDefinition
 import onboarding.bff.core.steps.StepHandler
-import onboarding.bff.persistence.OnboardingSession
-import onboarding.bff.persistence.SessionRepository
+import onboarding.bff.persistence.Onboarding
+import onboarding.bff.persistence.OnboardingRepository
 import onboarding.bff.security.SessionConfig
 import onboarding.bff.security.SessionJwtCodec
 import org.jboss.logging.MDC
@@ -27,16 +25,10 @@ data class OnboardingNextStep(
     val nextStep: StepDefinition,
 )
 
-private data class Onboarding(
-    val onboardingId: UUID,
-    val session: OnboardingSession,
-    val flow: Flow,
-)
-
 @ApplicationScoped
 class OnboardingService(
     private val flowRegistry: FlowRegistry,
-    private val sessionRepository: SessionRepository,
+    private val onboardingRepository: OnboardingRepository,
     private val sessionJwtCodec: SessionJwtCodec,
     private val sessionConfig: SessionConfig,
     private val flowResolver: FlowResolver,
@@ -44,17 +36,20 @@ class OnboardingService(
 ) {
     fun startOnboarding(flowType: String): OnboardingNextStep {
         val flow = flowRegistry.getByType(flowType)
-        val sessionExpiresAt = Instant.now().plus(sessionConfig.lifetime())
-        val onboardingId = sessionRepository.startSession(flowType, sessionExpiresAt)
+        val expiresAt = Instant.now().plus(sessionConfig.lifetime())
+        val onboardingId = onboardingRepository.create(flowType, expiresAt)
         addToLogContext(onboardingId)
-        val sessionJwt = sessionJwtCodec.issue(onboardingId, sessionExpiresAt)
+        val sessionJwt = sessionJwtCodec.issue(onboardingId, expiresAt)
         return OnboardingNextStep(onboardingId, sessionJwt, flowResolver.resolveNextStep(flow, emptyList()))
     }
 
     fun resumeOnboarding(sessionJwt: String): OnboardingNextStep {
-        val onboarding = findOnboarding(sessionJwt)
-        val completedStepHistory = sessionRepository.completedStepHistory(onboarding.onboardingId)
-        return toOnboardingNextStep(onboarding, flowResolver.resolveNextStep(onboarding.flow, completedStepHistory))
+        val onboardingId = sessionJwtCodec.onboardingIdFrom(sessionJwt)
+        addToLogContext(onboardingId)
+        val onboarding = findOnboarding(onboardingId)
+        val flow = flowRegistry.getByType(onboarding.flowType)
+        val completedStepHistory = onboardingRepository.completedStepHistory(onboardingId)
+        return toOnboardingNextStep(onboarding, flowResolver.resolveNextStep(flow, completedStepHistory))
     }
 
     fun submitStep(
@@ -62,22 +57,25 @@ class OnboardingService(
         submittedStepId: String,
         userInput: ObjectNode,
     ): OnboardingNextStep {
-        val onboarding = findOnboarding(sessionJwt)
-        val completedStepHistory = sessionRepository.completedStepHistory(onboarding.onboardingId)
-        val expectedStep = flowResolver.resolveNextStep(onboarding.flow, completedStepHistory)
+        val onboardingId = sessionJwtCodec.onboardingIdFrom(sessionJwt)
+        addToLogContext(onboardingId)
+        val onboarding = findOnboarding(onboardingId)
+        val flow = flowRegistry.getByType(onboarding.flowType)
+        val completedStepHistory = onboardingRepository.completedStepHistory(onboardingId)
+        val expectedStep = flowResolver.resolveNextStep(flow, completedStepHistory)
         val effectiveHistory = flowResolver.effectiveHistory(completedStepHistory)
         val canSubmit = submittedStepId == expectedStep.id || submittedStepId in effectiveHistory
         if (!canSubmit) throw StepNotAllowedException(submittedStepId)
 
-        val submittedStep = onboarding.flow.steps.first { it.id == submittedStepId }
+        val submittedStep = flow.steps.first { it.id == submittedStepId }
         val stepHandler =
             stepHandlers.firstOrNull { it.stepType == submittedStep.type }
                 ?: throw StepTypeNotSupportedException(submittedStep.type)
         stepHandler.handle(submittedStep, userInput)
 
-        val nextStep = flowResolver.resolveNextStep(onboarding.flow, completedStepHistory + submittedStepId)
-        sessionRepository.recordCompletedSubmission(
-            onboarding.onboardingId,
+        val nextStep = flowResolver.resolveNextStep(flow, completedStepHistory + submittedStepId)
+        onboardingRepository.saveCompletedStep(
+            onboardingId,
             submittedStepId,
             userInput,
             completesOnboarding = nextStep.type == COMPLETE_ONBOARDING,
@@ -85,13 +83,8 @@ class OnboardingService(
         return toOnboardingNextStep(onboarding, nextStep)
     }
 
-    private fun findOnboarding(sessionJwt: String): Onboarding {
-        val onboardingId = sessionJwtCodec.onboardingIdFrom(sessionJwt) ?: throw InvalidSessionException()
-        addToLogContext(onboardingId)
-        val session = sessionRepository.findSession(onboardingId) ?: throw SessionNotFoundException()
-        val flow = flowRegistry.getByType(session.flowType)
-        return Onboarding(onboardingId, session, flow)
-    }
+    private fun findOnboarding(onboardingId: UUID): Onboarding =
+        onboardingRepository.findById(onboardingId) ?: throw OnboardingNotFoundException()
 
     private fun toOnboardingNextStep(
         onboarding: Onboarding,
@@ -101,7 +94,7 @@ class OnboardingService(
             onboarding.onboardingId,
             sessionJwtCodec.issue(
                 onboarding.onboardingId,
-                onboarding.session.expiresAt,
+                onboarding.expiresAt,
             ),
             nextStep,
         )

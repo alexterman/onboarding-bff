@@ -5,6 +5,7 @@ import com.auth0.jwt.algorithms.Algorithm
 import com.auth0.jwt.exceptions.JWTVerificationException
 import io.smallrye.config.ConfigMapping
 import jakarta.enterprise.context.ApplicationScoped
+import onboarding.bff.core.exceptions.InvalidSessionException
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -33,13 +34,13 @@ class SessionJwtCodec(
             .withExpiresAt(expiresAt)
             .sign(algorithm)
 
-    fun onboardingIdFrom(sessionJwt: String): UUID? =
+    fun onboardingIdFrom(sessionJwt: String): UUID =
         try {
             UUID.fromString(verifier.verify(sessionJwt).getClaim(ONBOARDING_ID).asString())
         } catch (e: JWTVerificationException) {
-            null
+            throw InvalidSessionException()
         } catch (e: IllegalArgumentException) {
-            null
+            throw InvalidSessionException()
         }
 
     private companion object {

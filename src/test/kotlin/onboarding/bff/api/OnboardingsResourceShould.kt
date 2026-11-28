@@ -52,7 +52,7 @@ class OnboardingsResourceShould {
 
     @AfterEach
     fun cleanUp() {
-        dataSource.runSql("DELETE FROM onboarding_sessions")
+        dataSource.runSql("DELETE FROM onboardings")
         dataSource.runSql("DELETE FROM flow_definitions")
         flowCache.invalidateAll().await().indefinitely()
     }
@@ -69,7 +69,7 @@ class OnboardingsResourceShould {
         assertThat(started.extract().path<List<String>>("nextStep.schema.required")).containsExactly("phone")
         assertThat(
             dataSource.countRows(
-                "SELECT count(*) FROM onboarding_sessions WHERE flow_type = 'PERSONAL' AND status = 'IN_PROGRESS'",
+                "SELECT count(*) FROM onboardings WHERE flow_type = 'PERSONAL' AND status = 'IN_PROGRESS'",
             ),
         ).isEqualTo(1)
 
@@ -85,7 +85,7 @@ class OnboardingsResourceShould {
         assertThat(completed.extract().path<String>("nextStep.type")).isEqualTo("COMPLETE_ONBOARDING")
         assertThat(completed.extract().path<String>("nextStep.payload.call.url")).isEqualTo("/api/v1/home")
         assertThat(completed.extract().path<String>("nextStep.payload.jwt")).isEqualTo("example-app-token")
-        assertThat(dataSource.countRows("SELECT count(*) FROM onboarding_sessions WHERE status = 'COMPLETED'"))
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'COMPLETED'"))
             .isEqualTo(1)
         assertThat(
             dataSource.countRows(
@@ -193,7 +193,7 @@ class OnboardingsResourceShould {
 
         assertThat(response.errorCode()).isEqualTo("UNKNOWN_FLOW_TYPE")
         assertThat(response.asMap()).doesNotContainKey("nextStep")
-        assertThat(dataSource.countRows("SELECT count(*) FROM onboarding_sessions")).isZero()
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
     }
 
     @ParameterizedTest
@@ -238,12 +238,12 @@ class OnboardingsResourceShould {
     }
 
     @Test
-    fun `reject next step when the session no longer exists`() {
+    fun `reject next step when the onboarding no longer exists`() {
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
-        dataSource.runSql("DELETE FROM onboarding_sessions")
+        dataSource.runSql("DELETE FROM onboardings")
 
         post("/next-step", """{"session": {"jwt": "$jwt"}}""", 404).errorCode().let {
-            assertThat(it).isEqualTo("SESSION_NOT_FOUND")
+            assertThat(it).isEqualTo("ONBOARDING_NOT_FOUND")
         }
     }
 
@@ -275,7 +275,7 @@ class OnboardingsResourceShould {
         stepIds.forEachIndexed { index, stepId ->
             dataSource.runSql(
                 "INSERT INTO step_submissions (onboarding_id, step_id, submission_version, input, status) " +
-                    "SELECT id, '$stepId', ${index + 1}, '{}', 'COMPLETED' FROM onboarding_sessions",
+                    "SELECT id, '$stepId', ${index + 1}, '{}', 'COMPLETED' FROM onboardings",
             )
         }
     }

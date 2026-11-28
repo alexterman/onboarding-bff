@@ -3,7 +3,7 @@ package onboarding.bff.persistence
 import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.transaction.Transactional
-import onboarding.bff.persistence.jooq.tables.references.ONBOARDING_SESSIONS
+import onboarding.bff.persistence.jooq.tables.references.ONBOARDINGS
 import onboarding.bff.persistence.jooq.tables.references.STEP_SUBMISSIONS
 import org.jooq.DSLContext
 import org.jooq.JSONB
@@ -12,45 +12,45 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 
-data class OnboardingSession(
+data class Onboarding(
     val onboardingId: UUID,
     val flowType: String,
     val expiresAt: Instant,
 )
 
 @ApplicationScoped
-class SessionRepository(
+class OnboardingRepository(
     private val dsl: DSLContext,
 ) {
-    fun startSession(
+    fun create(
         flowType: String,
         expiresAt: Instant,
     ): UUID {
         val onboardingId = UUID.randomUUID()
         dsl
-            .insertInto(ONBOARDING_SESSIONS)
-            .set(ONBOARDING_SESSIONS.ID, onboardingId)
-            .set(ONBOARDING_SESSIONS.FLOW_TYPE, flowType)
-            .set(ONBOARDING_SESSIONS.EXPIRES_AT, expiresAt.atOffset(ZoneOffset.UTC))
+            .insertInto(ONBOARDINGS)
+            .set(ONBOARDINGS.ID, onboardingId)
+            .set(ONBOARDINGS.FLOW_TYPE, flowType)
+            .set(ONBOARDINGS.EXPIRES_AT, expiresAt.atOffset(ZoneOffset.UTC))
             .execute()
         return onboardingId
     }
 
-    fun findSession(onboardingId: UUID): OnboardingSession? =
+    fun findById(onboardingId: UUID): Onboarding? =
         dsl
-            .select(ONBOARDING_SESSIONS.FLOW_TYPE, ONBOARDING_SESSIONS.EXPIRES_AT)
-            .from(ONBOARDING_SESSIONS)
-            .where(ONBOARDING_SESSIONS.ID.eq(onboardingId))
+            .select(ONBOARDINGS.FLOW_TYPE, ONBOARDINGS.EXPIRES_AT)
+            .from(ONBOARDINGS)
+            .where(ONBOARDINGS.ID.eq(onboardingId))
             .fetchOne {
-                OnboardingSession(
+                Onboarding(
                     onboardingId,
-                    it[ONBOARDING_SESSIONS.FLOW_TYPE]!!,
-                    it[ONBOARDING_SESSIONS.EXPIRES_AT]!!.toInstant(),
+                    it[ONBOARDINGS.FLOW_TYPE]!!,
+                    it[ONBOARDINGS.EXPIRES_AT]!!.toInstant(),
                 )
             }
 
     @Transactional
-    fun recordCompletedSubmission(
+    fun saveCompletedStep(
         onboardingId: UUID,
         stepId: String,
         input: ObjectNode,
@@ -77,14 +77,14 @@ class SessionRepository(
                     ).from(STEP_SUBMISSIONS)
                     .where(STEP_SUBMISSIONS.ONBOARDING_ID.eq(onboardingId).and(STEP_SUBMISSIONS.STEP_ID.eq(stepId))),
             ).execute()
-        if (completesOnboarding) markSessionCompleted(onboardingId)
+        if (completesOnboarding) markCompleted(onboardingId)
     }
 
-    private fun markSessionCompleted(onboardingId: UUID) {
+    private fun markCompleted(onboardingId: UUID) {
         dsl
-            .update(ONBOARDING_SESSIONS)
-            .set(ONBOARDING_SESSIONS.STATUS, "COMPLETED")
-            .where(ONBOARDING_SESSIONS.ID.eq(onboardingId))
+            .update(ONBOARDINGS)
+            .set(ONBOARDINGS.STATUS, "COMPLETED")
+            .where(ONBOARDINGS.ID.eq(onboardingId))
             .execute()
     }
 

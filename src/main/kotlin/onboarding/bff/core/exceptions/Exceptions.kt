@@ -10,7 +10,7 @@ class UnknownFlowTypeException(
 
 class InvalidSessionException : RuntimeException("Session is missing, invalid or expired")
 
-class SessionNotFoundException : RuntimeException("Session not found")
+class OnboardingNotFoundException : RuntimeException("Onboarding not found")
 
 class StepNotAllowedException(
     stepId: String,
