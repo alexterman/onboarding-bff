@@ -27,7 +27,7 @@
 
 ## START and two-phase challenges (M014 to M018)
 
-Agreed 2026-11-29. The full design, sequence diagrams, example messages and open details are in the [challenge design](../../docs/challenge-design.md). Settle its open details before the task that needs them. Follow [the testing strategy](../../docs/testing-strategy.md).
+Agreed 2026-11-29. The full design, sequence diagrams, example messages, errors and limits are in the [challenge design](../../docs/challenge-design.md). Follow [the testing strategy](../../docs/testing-strategy.md).
 
 ## CAPTCHA challenge plan (M004, M005, M006)
 

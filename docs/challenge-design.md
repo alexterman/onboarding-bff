@@ -251,12 +251,13 @@ Confirm:
 - The session is always encrypted (JWE, AES-256-GCM) with its own secret.
 - A step stays `PENDING` until its challenge is done. `challenge_id` is stored on its `step_submissions` row. There is no separate challenge table, and failed attempts are not stored.
 
-| Provider answer at confirm | Engine | Step status |
+| Provider answer | Engine | Step status |
 |---|---|---|
 | `PASSED` | Completes the step | `COMPLETED` |
 | `FAILED` | Returns `CHALLENGE_FAILED`, the user retries | `PENDING` |
-| `EXHAUSTED` | Fails the step, the user submits it again | `FAILED` |
-| `NOT_FOUND` | Fails the step, the user submits it again | `FAILED` |
+| `REFUSED` (initiate only) | Returns `CHALLENGE_REFUSED` | `PENDING` |
+| `EXHAUSTED` | Returns `CHALLENGE_EXPIRED` and fails the step, the user submits it again | `FAILED` |
+| `NOT_FOUND` | Returns `CHALLENGE_EXPIRED` and fails the step, the user submits it again | `FAILED` |
 | `ERROR` | Returns `CHALLENGE_UNAVAILABLE` | `PENDING` |
 | `ERROR`, pass-through on | Completes the step | `PASSED_THROUGH` |
 
@@ -281,11 +282,24 @@ An `ERROR` at **initiate** with pass-through on also completes the step as `PASS
 - During `START`, initiate and confirm pass the start attributes and the request's own attributes separately. Only the start set is saved.
 - The app chose these values, so integrations must not treat them as verified.
 
-## Open details
+## Errors
 
-- Error codes for `EXHAUSTED`, `NOT_FOUND`, an unknown `challengeId`, a type that is not an option, and a refused destination.
-- How a provider reports a refusal at initiate.
-- A size limit for start `additionalAttributes` (4 KB suggested).
-- The lifetime of the session before `START` completes.
-- The exact placement of `next`, `challengeId`, `challengeTypes` and `data` in the response. The examples put them in `nextStep`.
-- The `REST` provider settings and calls.
+| Situation | Status | Code | What the app does |
+|---|---|---|---|
+| The provider answers `FAILED` | 400 | `CHALLENGE_FAILED` | Tries again |
+| The provider answers `EXHAUSTED` or `NOT_FOUND` | 400 | `CHALLENGE_EXPIRED` | Submits the step again, or starts again at `START` |
+| The provider answers `REFUSED` at initiate | 400 | `CHALLENGE_REFUSED` | Corrects the data or waits; the step stays pending |
+| The provider answers `ERROR` without pass-through | 503 | `CHALLENGE_UNAVAILABLE` | Tries again |
+| Unknown `challengeId` | 404 | `CHALLENGE_NOT_FOUND` | |
+| `challengeType` is not one of the step's options | 400 | `INVALID_REQUEST` | |
+| Start `additionalAttributes` over 4 KB | 400 | `INVALID_REQUEST` | |
+
+## Limits and response shape
+
+- Start `additionalAttributes` are at most 4 KB.
+- The session before `START` completes lives 10 minutes, configurable. Later requests do not extend it.
+- `next`, `challengeId`, `challengeTypes` and `data` are inside `nextStep`.
+
+## Not designed yet
+
+- The `REST` provider settings and calls (M007).
