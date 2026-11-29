@@ -48,3 +48,22 @@ The same pre-send CAPTCHA/bot verification gate applies to email OTP/verificatio
 - The backend validates the Turnstile/provider token as part of completing the CAPTCHA step, then records its successful completion. Provider-token expiry afterward does not invalidate completion.
 - If CAPTCHA must be performed more than once, specify distinct CAPTCHA steps for each occurrence. For SMS/email example flows, place the relevant CAPTCHA step before each verification-message send.
 - **Defense in depth is still mandatory:** rate limits, destination quotas, provider spending limits, and circuit breakers remain independent controls; a completed CAPTCHA does not bypass them.
+
+## Limits of the session before an onboarding is created (2026-11-29)
+
+**Status:** applies to the planned challenge design, which is not implemented yet. Until the first step is completed, nothing is written to the database and state travels in a signed and encrypted session. The server therefore cannot count or revoke anything in this phase.
+
+| Limit | Meaning |
+|---|---|
+| Session reuse | An older session can be sent again until it expires, for example to initiate again. It cannot create a second onboarding. |
+| Guessing | Wrong confirmations are not counted. |
+| New sessions | Nothing stops a client starting many sessions. |
+
+**Providers other than CAPTCHA** (such as SMS and email OTP) MUST be designed for these limits. The provider, or a shared control that keeps its own state, MUST enforce:
+
+- send limits per destination and a global budget, regardless of the session;
+- a maximum number of wrong codes per issued code or reference, short expiry and single use.
+
+The CAPTCHA-before-send rule and the mandatory controls above still apply.
+
+**CAPTCHA** tolerates these limits: initiation calls nothing external, and every confirmation needs a token that works once. Each confirmation still consumes provider quota, so junk or repeated confirmations can exhaust it. Rate limiting (M008) is required, and pass-through on technical errors should stay off for a first-step CAPTCHA.

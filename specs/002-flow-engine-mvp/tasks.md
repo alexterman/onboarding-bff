@@ -18,6 +18,7 @@
 - [ ] **M009** Implement configurable retry/attempt behavior for OTP validation and consistent error envelopes.
 - [ ] **M010** Implement bounded sliding session JWT refresh, expiry and secure data cleanup.
 - [x] **M011** Record reaching a terminal step on the onboarding (`COMPLETED` / `REJECTED`) and refuse further submissions with 409 `STEP_NOT_ALLOWED`, plus end-to-end REST Assured/Testcontainers tests. Terminal steps are returned as HTTP 200 with their generic `payload`.
+- [ ] **M013** Harden CAPTCHA (later): send the user's IP address and user agent with the assessment, reject tokens created before the challenge was initiated, and check the token's website host name.
 
 ## CAPTCHA challenge plan (M004, M005, M006)
 
