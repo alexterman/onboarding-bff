@@ -1,0 +1,22 @@
+{
+  "id": "invalid",
+  "type": "PERSONAL",
+  "version": 1,
+  "steps": [
+    {
+      "id": "captcha",
+      "type": "CHALLENGE",
+      "challengeType": "CAPTCHA",
+      "provider": "NOBODY",
+      "schema": {
+        "type": "object",
+        "properties": { "token": { "type": "string" } },
+        "required": ["token"]
+      }
+    },
+    { "id": "done", "type": "COMPLETE_ONBOARDING" }
+  ],
+  "transitions": [
+    { "from": "captcha", "to": "done" }
+  ]
+}

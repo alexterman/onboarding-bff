@@ -1,0 +1,14 @@
+{
+  "name": "projects/test-project/assessments/1",
+  "tokenProperties": {
+    "valid": false,
+    "action": "",
+    "invalidReason": "EXPIRED"
+  },
+  "riskAnalysis": {
+    "score": 0.0,
+    "reasons": [
+      "AUTOMATION"
+    ]
+  }
+}

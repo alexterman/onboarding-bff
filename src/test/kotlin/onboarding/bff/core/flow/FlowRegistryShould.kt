@@ -42,7 +42,7 @@ class FlowRegistryShould {
 
         // When / Then
         assertThat(registry.getNewestFlow("PERSONAL").steps.map { it.id })
-            .containsExactly("phone", "captcha", "initiate-otp", "confirm-otp", "onboarding-completed")
+            .containsExactly("phone", "captcha", "confirm-otp", "onboarding-completed")
         assertThat(registry.getNewestFlow("BUSINESS").steps.map { it.id }).containsExactly("company", "done")
     }
 
@@ -89,6 +89,8 @@ class FlowRegistryShould {
         "unknown-transition-target.json, transition to 'nowhere' is not a step",
         "backward-transition-cycle.json, cycle",
         "unreachable-step.json, step 'code' is not reachable from the entry step",
+        "challenge-without-provider.json, provider",
+        "unknown-provider.json, step 'captcha' uses unknown or unconfigured provider 'NOBODY'",
     )
     fun `refuse to load an invalid stored flow`(
         invalidFlow: String,

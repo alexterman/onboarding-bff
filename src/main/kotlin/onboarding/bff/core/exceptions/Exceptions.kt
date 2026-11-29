@@ -22,6 +22,14 @@ class InvalidInputException(
     stepId: String,
 ) : RuntimeException("Input for step '$stepId' does not match its schema")
 
+class ChallengeFailedException(
+    stepId: String,
+) : RuntimeException("Challenge of step '$stepId' failed")
+
+class ChallengeUnavailableException(
+    stepId: String,
+) : RuntimeException("Challenge of step '$stepId' could not be verified")
+
 class StepTypeNotSupportedException(
     stepType: String,
 ) : RuntimeException("Step type '$stepType' cannot be submitted yet")

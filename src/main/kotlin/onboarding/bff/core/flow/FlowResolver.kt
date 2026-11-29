@@ -18,7 +18,7 @@ class FlowResolver {
         //
         // | Variable             | Contents                            | After going back to phone               |
         // |----------------------|-------------------------------------|-----------------------------------------|
-        // | completedStepHistory | everything submitted, in order      | phone, captcha, initiate-otp, phone     |
+        // | completedStepHistory | everything submitted, in order      | phone, captcha, confirm-otp, phone      |
         // | effectiveHistory     | only what still counts              | phone                                   |
         //
         // Without resubmissions the two are identical.

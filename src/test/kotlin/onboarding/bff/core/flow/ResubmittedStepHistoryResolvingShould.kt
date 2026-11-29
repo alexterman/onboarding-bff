@@ -32,7 +32,7 @@ class ResubmittedStepHistoryResolvingShould {
 
     @Test
     fun `fail when the last completed step is a terminal step`() {
-        val history = listOf("phone", "captcha", "initiate-otp", "confirm-otp", "onboarding-completed")
+        val history = listOf("phone", "captcha", "confirm-otp", "onboarding-completed")
 
         assertThatThrownBy { flowResolver.resolveNextStep(flow, history) }
             .hasMessageContaining("has no unconditional transition from 'onboarding-completed'")
@@ -44,20 +44,20 @@ class ResubmittedStepHistoryResolvingShould {
             Stream.of(
                 arguments(emptyList<String>(), emptyList<String>()),
                 arguments(listOf("phone"), listOf("phone")),
-                arguments(listOf("phone", "captcha", "initiate-otp"), listOf("phone", "captcha", "initiate-otp")),
+                arguments(listOf("phone", "captcha", "confirm-otp"), listOf("phone", "captcha", "confirm-otp")),
                 arguments(listOf("phone", "phone"), listOf("phone")),
                 arguments(listOf("phone", "captcha", "captcha"), listOf("phone", "captcha")),
-                arguments(listOf("phone", "captcha", "initiate-otp", "captcha"), listOf("phone", "captcha")),
+                arguments(listOf("phone", "captcha", "confirm-otp", "captcha"), listOf("phone", "captcha")),
                 arguments(listOf("phone", "captcha", "phone"), listOf("phone")),
                 arguments(listOf("phone", "captcha", "phone", "captcha"), listOf("phone", "captcha")),
                 arguments(
                     listOf(
                         "phone",
                         "captcha",
-                        "initiate-otp",
+                        "confirm-otp",
                         "captcha",
                         "captcha",
-                        "initiate-otp",
+                        "confirm-otp",
                         "captcha",
                         "phone",
                     ),

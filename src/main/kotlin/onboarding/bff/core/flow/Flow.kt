@@ -27,6 +27,7 @@ data class StepDefinition(
     val payload: ObjectNode? = null,
     val maxAttempts: Int? = null,
     val timeoutSeconds: Int? = null,
+    val passThroughOnTechnicalError: Boolean = false,
 )
 
 data class Transition(
@@ -34,6 +35,8 @@ data class Transition(
     val to: String,
     val `when`: String? = null,
 )
+
+const val CHALLENGE = "CHALLENGE"
 
 const val COMPLETE_ONBOARDING = "COMPLETE_ONBOARDING"
 

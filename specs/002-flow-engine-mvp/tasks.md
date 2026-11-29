@@ -8,16 +8,63 @@
 - [x] **M003-2** Validate `userInput` against the step's JSON Schema; invalid input returns 400 `INVALID_INPUT` and stores nothing.
 - [x] **M003-3** Reject a `stepId` that is not the next step with 409 `STEP_NOT_ALLOWED`. Delivered with M003-1.
 - [x] **M003-4** Allow resubmitting an earlier completed step with the next `submission_version`.
-- [x] **M003-5** Answer 501 for `CHALLENGE` and `INTERNAL` steps until their handlers exist (M005, M006). Delivered with M003-1: a step type without a handler answers 501.
+- [x] **M003-5** Answer 501 for `CHALLENGE` and `INTERNAL` steps until their handlers exist (`CHALLENGE` handled since M005). Delivered with M003-1: a step type without a handler answers 501.
 - [x] **M012** Pin an onboarding to the flow version it started with: store `flow_version` beside `flow_type` (Liquibase migration: removes existing onboardings, allows one flow row per type and version, drops `active`). New onboardings use the highest valid version, cached for a configurable 10 minutes. Test: add a newer version halfway through an onboarding.
-- [ ] **M004** Record attempts that reach a step handler and do not complete (wrong OTP, CAPTCHA failure, integration error, pending) with a `status`. Input rejected by schema validation is not recorded.
-- [ ] **M005** Implement `USER_INPUT` and `CHALLENGE` step handlers; optional integration execution when invoked.
-- [ ] **M006** Integrate Turnstile CAPTCHA verification and return public provider configuration from the **CAPTCHA flow step** to mobile; resolve the server-side secret by reference, not from hardcoded provider-specific application YAML.
-- [ ] **M007** Add a **generic** sync REST executor using each step’s `integration.type`, `integration.mapping`, and `integration.connectivity` **from flow JSON** for OTP initiation and confirmation; include safe secret lookup and `X-Onboarding-ID`. Do not create OTP-specific or async-connector-specific application configuration.
+- [x] **M004** Save attempts that reach a provider in `step_submissions` with a `status` (see the CAPTCHA plan below). Input rejected by schema validation is not recorded.
+- [x] **M005** Add the `CHALLENGE` step handler and the challenge provider interface (see the CAPTCHA plan below).
+- [x] **M006** Verify CAPTCHA with Google reCAPTCHA and return its public settings to the app (see the CAPTCHA plan below).
+- [ ] **M007** Add the generic `REST` challenge provider and sync REST executor, driven by each step's `integration.type`, `integration.mapping` and `integration.connectivity` **from flow JSON**, including integrations on `USER_INPUT` steps; include safe secret lookup and `X-Onboarding-ID`. Its mapping and response rules still need design.
 - [ ] **M008** Enforce CAPTCHA-before-SMS flow progression plus destination/global rate limits and cost controls.
 - [ ] **M009** Implement configurable retry/attempt behavior for OTP validation and consistent error envelopes.
 - [ ] **M010** Implement bounded sliding session JWT refresh, expiry and secure data cleanup.
 - [x] **M011** Record reaching a terminal step on the onboarding (`COMPLETED` / `REJECTED`) and refuse further submissions with 409 `STEP_NOT_ALLOWED`, plus end-to-end REST Assured/Testcontainers tests. Terminal steps are returned as HTTP 200 with their generic `payload`.
+
+## CAPTCHA challenge plan (M004, M005, M006)
+
+Agreed 2026-11-29. Replaces the earlier Turnstile choice (ADR-012) and, for in-house providers, the rule that provider settings live only in flow JSON.
+
+### Flow
+
+- Every `CHALLENGE` step requires `challengeType` and `provider`.
+- Optional `passThroughOnTechnicalError`, default `false`.
+- An unknown provider makes the flow invalid.
+- Remove the `initiate-otp` challenge from the example and test flows; OTP is not defined yet.
+
+### Providers
+
+- Each provider is a class behind a shared interface, selected by the step's `provider` name. Nothing loads code from configuration.
+- A provider returns `PASSED`, `FAILED` or `ERROR`, with details.
+
+### Google reCAPTCHA (`RECAPTCHA_GOOGLE`)
+
+- Official Google SDK with a service account file. The account needs the reCAPTCHA Enterprise Agent role.
+- Settings in `application.yml`, with values from the environment where needed: project ID, site key, credentials file path, action, minimum score (0.5). A `.env` entry does not reach the SDK by itself, so pass the credentials file path to it in code.
+- A settings block that is present but incomplete fails the startup.
+- Without a settings block the service starts, and flows using this provider are invalid.
+- The app receives `challengeType`, `provider`, site key and action. The token is submitted as the step's `userInput`.
+
+### Results
+
+| Outcome | Response | Saved status | User moves on |
+|---|---|---|---|
+| Passed | Next step | `COMPLETED` | Yes |
+| Invalid token, wrong action or low score | 400 `CHALLENGE_FAILED` | `FAILED` | No |
+| Technical error, blocking | 503 `CHALLENGE_UNAVAILABLE` | `ERROR` | No |
+| Technical error, pass-through | Next step | `PASSED_THROUGH` | Yes |
+
+- Technical errors: timeout, network failure, Google server error, used-up quota, rejected credentials. All are logged as errors.
+- `PASSED_THROUGH` counts as completed when resolving the next step.
+- Provider details (such as score and reasons) go in a new `result` column. Challenge tokens are not stored: `input` is `{}`.
+
+### Testing and documents
+
+- API tests replace Google with an in-process fake.
+- No local test page; a web page with the real integration comes later.
+- Update the README, OpenAPI contract and decision log.
+
+### Not included
+
+Retry limits (M009), the generic `REST` provider (M007), Android and iOS keys.
 
 ## Subsequent slice (not committed to this first MVP)
 

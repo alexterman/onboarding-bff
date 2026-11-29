@@ -14,7 +14,7 @@
 | ADR-008 | Temporal | Not inherently required; premature idle workflow creation is a concern under attack | Open technology choice |
 | ADR-009 | Reliability | Reliable REST connector start/poll, durable state and error handling needed; outbox remains merely an example | Design pending |
 | ADR-010 | Security | Gateway, admission, rate limits, bot measures, OTP quotas | Proposed layered design |
-| ADR-012 | CAPTCHA provider | Cloudflare Turnstile as initial default, behind pluggable provider interface; server validation before each OTP send | Agreed 2026-11-15 |
+| ADR-012 | CAPTCHA provider | Google reCAPTCHA Enterprise as the initial provider (replaces Cloudflare Turnstile), behind a pluggable provider interface; in-house providers are compiled in and read their settings from application config; server validation before each OTP send | Revised 2026-11-29 |
 | ADR-011 | Lifecycle completion | Engine orchestrates end-to-end onboarding, including configured provisioning | Agreed 2026-11-15 |
 
 | ADR-013 | Business step granularity | Step = business-designed screen/activity; one or many fields | Agreed 2026-11-15 |

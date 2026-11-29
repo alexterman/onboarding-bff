@@ -77,6 +77,8 @@ paths:
           $ref: '#/components/responses/Error'
         '501':
           $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
 components:
   responses:
     NextStepResponse:
@@ -163,6 +165,16 @@ components:
           allOf:
             - $ref: '#/components/schemas/JsonObject'
           description: Complete JSON Schema for the step input (not a field list or a reference). Dialect is still open.
+        challengeType:
+          type: string
+          description: Only for CHALLENGE steps, for example CAPTCHA.
+        provider:
+          type: string
+          description: Only for CHALLENGE steps; tells the app which widget or SDK to use.
+        config:
+          allOf:
+            - $ref: '#/components/schemas/JsonObject'
+          description: Only for CHALLENGE steps; public provider settings, for example siteKey and action.
     WaitStep:
       type: object
       required: [type]

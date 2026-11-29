@@ -1,0 +1,11 @@
+{
+  "name": "projects/test-project/assessments/1",
+  "tokenProperties": {
+    "valid": true,
+    "action": "LOGIN"
+  },
+  "riskAnalysis": {
+    "score": 0.9,
+    "reasons": []
+  }
+}

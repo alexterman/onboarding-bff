@@ -17,6 +17,7 @@ import onboarding.bff.api.generated.model.RejectOnboardingStep
 import onboarding.bff.api.generated.model.Session
 import onboarding.bff.api.generated.model.StartOnboardingRequest
 import onboarding.bff.api.generated.model.SubmitStepRequest
+import onboarding.bff.core.flow.CHALLENGE
 import onboarding.bff.core.flow.StepDefinition
 import onboarding.bff.core.onboarding.OnboardingNextStep
 import onboarding.bff.core.onboarding.OnboardingService
@@ -73,9 +74,12 @@ class OnboardingsResource(
             when (nextStep.type) {
                 "USER_INPUT", "CHALLENGE" -> {
                     InputStep(
-                        nextStep.id,
-                        InputStep.Type.valueOf(nextStep.type),
-                        nextStep.schemaAsMap(),
+                        id = nextStep.id,
+                        type = InputStep.Type.valueOf(nextStep.type),
+                        schema = nextStep.schemaAsMap(),
+                        challengeType = nextStep.challengeType.takeIf { nextStep.type == CHALLENGE },
+                        provider = nextStep.provider.takeIf { nextStep.type == CHALLENGE },
+                        config = nextStep.configAsMap().takeIf { nextStep.type == CHALLENGE },
                     )
                 }
 
@@ -104,6 +108,8 @@ class OnboardingsResource(
 
     private fun StepDefinition.schemaAsMap(): Map<String, Any> =
         mapper.convertValue(schema ?: JsonNodeFactory.instance.objectNode())
+
+    private fun StepDefinition.configAsMap(): Map<String, Any>? = config?.let { mapper.convertValue(it) }
 
     private fun StepDefinition.payloadAsMap(): Map<String, Any> =
         mapper.convertValue(payload ?: JsonNodeFactory.instance.objectNode())

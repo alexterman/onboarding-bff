@@ -2,7 +2,7 @@
 
 A configurable, industry-agnostic onboarding engine. A client app (mobile or web) talks to one generic API; the server decides which step comes next, based on a flow defined in JSON. Steps can call external REST services (CAPTCHA, OTP, risk checks) that are configured per step in the flow, not in the application config.
 
-**Status:** the flow engine is in progress. An onboarding can be started and resumed, `USER_INPUT` steps can be submitted and resubmitted, and reaching a terminal step marks the onboarding `COMPLETED` or `REJECTED`, after which no step can be submitted. Submitting other step types, such as `CHALLENGE`, answers `501 Not Implemented`. External integrations are not implemented yet.
+**Status:** the flow engine is in progress. An onboarding can be started and resumed, `USER_INPUT` and CAPTCHA `CHALLENGE` steps can be submitted and resubmitted, and reaching a terminal step marks the onboarding `COMPLETED` or `REJECTED`, after which no step can be submitted. Submitting other step types answers `501 Not Implemented`. The only external integration is Google reCAPTCHA; the generic REST integration is not implemented yet.
 
 Flows are rows in the `flow_definitions` table, one per type and `version`. A new onboarding uses the highest version of its type; that choice is cached for 10 minutes (`FLOW_CACHE_LIFETIME`). An onboarding stores the type and version it started with and stays on them. To change a flow, insert a row with a higher version; never edit a stored one. A flow is validated when loaded: an invalid newest version is skipped, with an error log, in favor of the previous one. If no version is valid, starting that type fails with HTTP 500.
 
@@ -14,7 +14,7 @@ Base URL: `http://localhost:8099`
 |---|---|---|
 | `POST /api/v1/onboardings` | Start an onboarding for a flow `type` | Working |
 | `POST /api/v1/onboardings/next-step` | Get the current next step; also used to poll while a step is `WAIT` | Working; `WAIT` is not produced yet |
-| `POST /api/v1/onboardings/steps` | Submit the user input (`userInput`) for the current or an earlier completed step | `USER_INPUT` only; other types return `501` |
+| `POST /api/v1/onboardings/steps` | Submit the user input (`userInput`) for the current or an earlier completed step | `USER_INPUT` and `CHALLENGE`; other types return `501` |
 | `GET /swagger` | The OpenAPI contract | Working |
 | `GET /q/health` (`/live`, `/ready`, `/started`) | Health checks; readiness includes the database | Working |
 | `GET /q/metrics` | Prometheus metrics | Working |
@@ -28,12 +28,14 @@ Requests carry `session` (a JWT), `stepId`, `userInput` and `additionalAttribute
 | `INVALID_INPUT` | 400 | `userInput` does not match the step schema |
 | `INVALID_SESSION` | 401 | The session JWT is invalid or expired |
 | `ONBOARDING_NOT_FOUND` | 404 | The onboarding no longer exists |
+| `CHALLENGE_FAILED` | 400 | The challenge was not passed; get a new token and retry |
+| `CHALLENGE_UNAVAILABLE` | 503 | The challenge could not be verified |
 | `STEP_NOT_ALLOWED` | 409 | The step is neither next nor an earlier one that still counts, or the onboarding has ended |
 | `NOT_IMPLEMENTED` | 501 | The step type cannot be submitted yet |
 
 ### Known gaps
 
-- The public CAPTCHA configuration is not returned to the app yet (M006).
+- Challenge retries are not limited yet (M009).
 
 ## Code layout
 
@@ -45,6 +47,8 @@ Under `src/main/kotlin/onboarding/bff`:
 | `core/onboarding` | `OnboardingService` |
 | `core/flow` | `Flow`, parser, validator, resolver, registry |
 | `core/steps` | Step handlers |
+| `core/challenges` | Challenge provider interface |
+| `integrations/recaptcha` | Google reCAPTCHA provider |
 | `core/exceptions` | Business exceptions |
 | `persistence` | `FlowRepository`, `OnboardingRepository` |
 | `security` | Session JWT |
@@ -74,6 +78,16 @@ export DOCKER_HOST=unix://$(podman machine inspect --format '{{.ConnectionInfo.P
 ## Try it locally
 
 See [`local-test/`](local-test/README.md) for an end-to-end test with a demo flow and a Postman collection.
+
+## Challenges
+
+A `CHALLENGE` step names a `challengeType` and a `provider`. The app receives both, plus the provider's public settings in `config`, and submits the provider's answer as `userInput` (for reCAPTCHA, `{"token": "..."}`). With `"passThroughOnTechnicalError": true` the user moves on when the provider cannot be reached or rejects the service; the default is to block.
+
+| Provider | Settings |
+|---|---|
+| `RECAPTCHA_GOOGLE` | `RECAPTCHA_PROJECT_ID`, `RECAPTCHA_SITE_KEY` and `GOOGLE_APPLICATION_CREDENTIALS` (service account file with the reCAPTCHA Enterprise Agent role). Action and minimum score are in `application.yml`. |
+
+Set all three or none. An incomplete set stops the startup. With none, flows using the provider are invalid.
 
 ## Formatting
 

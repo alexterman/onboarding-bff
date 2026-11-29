@@ -18,6 +18,22 @@ enum class OnboardingStatus {
     REJECTED,
 }
 
+enum class SubmissionStatus(
+    val completesStep: Boolean,
+) {
+    COMPLETED(true),
+    PASSED_THROUGH(true),
+    FAILED(false),
+    ERROR(false),
+}
+
+data class StepSubmission(
+    val stepId: String,
+    val status: SubmissionStatus,
+    val input: ObjectNode,
+    val result: ObjectNode? = null,
+)
+
 data class Onboarding(
     val onboardingId: UUID,
     val flowType: String,
@@ -64,9 +80,16 @@ class OnboardingRepository(
     @Transactional
     fun saveCompletedStep(
         onboardingId: UUID,
-        stepId: String,
-        input: ObjectNode,
+        submission: StepSubmission,
         onboardingStatus: OnboardingStatus,
+    ) {
+        saveSubmission(onboardingId, submission)
+        updateStatus(onboardingId, onboardingStatus)
+    }
+
+    fun saveSubmission(
+        onboardingId: UUID,
+        submission: StepSubmission,
     ) {
         val nextSubmissionVersion =
             DSL.coalesce(DSL.max(STEP_SUBMISSIONS.SUBMISSION_VERSION), 0).plus(1)
@@ -78,18 +101,23 @@ class OnboardingRepository(
                 STEP_SUBMISSIONS.SUBMISSION_VERSION,
                 STEP_SUBMISSIONS.INPUT,
                 STEP_SUBMISSIONS.STATUS,
+                STEP_SUBMISSIONS.RESULT,
             ).select(
                 dsl
                     .select(
                         DSL.inline(onboardingId),
-                        DSL.inline(stepId),
+                        DSL.inline(submission.stepId),
                         nextSubmissionVersion,
-                        DSL.inline(JSONB.valueOf(input.toString())),
-                        DSL.inline("COMPLETED"),
+                        DSL.inline(toJsonb(submission.input)),
+                        DSL.inline(submission.status.name),
+                        DSL.inline(submission.result?.let { toJsonb(it) }, STEP_SUBMISSIONS.RESULT),
                     ).from(STEP_SUBMISSIONS)
-                    .where(STEP_SUBMISSIONS.ONBOARDING_ID.eq(onboardingId).and(STEP_SUBMISSIONS.STEP_ID.eq(stepId))),
+                    .where(
+                        STEP_SUBMISSIONS.ONBOARDING_ID
+                            .eq(onboardingId)
+                            .and(STEP_SUBMISSIONS.STEP_ID.eq(submission.stepId)),
+                    ),
             ).execute()
-        updateStatus(onboardingId, onboardingStatus)
     }
 
     private fun updateStatus(
@@ -107,7 +135,15 @@ class OnboardingRepository(
         dsl
             .select(STEP_SUBMISSIONS.STEP_ID)
             .from(STEP_SUBMISSIONS)
-            .where(STEP_SUBMISSIONS.ONBOARDING_ID.eq(onboardingId).and(STEP_SUBMISSIONS.STATUS.eq("COMPLETED")))
-            .orderBy(STEP_SUBMISSIONS.ID)
+            .where(
+                STEP_SUBMISSIONS.ONBOARDING_ID
+                    .eq(onboardingId)
+                    .and(STEP_SUBMISSIONS.STATUS.`in`(completingStatuses())),
+            ).orderBy(STEP_SUBMISSIONS.ID)
             .fetch { it[STEP_SUBMISSIONS.STEP_ID]!! }
+
+    private fun completingStatuses(): List<String> =
+        SubmissionStatus.entries.filter { it.completesStep }.map { it.name }
+
+    private fun toJsonb(json: ObjectNode): JSONB = JSONB.valueOf(json.toString())
 }

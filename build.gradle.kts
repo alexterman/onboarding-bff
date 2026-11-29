@@ -33,11 +33,13 @@ dependencies {
     implementation("io.quarkiverse.jooq:quarkus-jooq:2.2.0")
     implementation("io.quarkus:quarkus-smallrye-health")
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
+    implementation("com.google.cloud:google-cloud-recaptchaenterprise:3.100.0")
 
     testImplementation("io.quarkus:quarkus-junit5")
     testImplementation("io.rest-assured:rest-assured")
     testImplementation("org.assertj:assertj-core:3.27.7")
     testImplementation("org.testcontainers:testcontainers-postgresql:2.0.2")
+    testImplementation("com.google.api.grpc:grpc-google-cloud-recaptchaenterprise-v1:3.100.0")
 }
 
 group = "io.altera"

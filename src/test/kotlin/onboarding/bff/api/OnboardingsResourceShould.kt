@@ -79,7 +79,7 @@ class OnboardingsResourceShould {
         val phoneSubmitted = submit(jwt, "phone", """{"phone": "+37255512345"}""", 200)
         assertThat(phoneSubmitted.extract().path<String>("nextStep.id")).isEqualTo("captcha")
 
-        completeSteps("captcha", "initiate-otp")
+        completeSteps("captcha")
 
         val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
         assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("confirm-otp")
@@ -106,9 +106,9 @@ class OnboardingsResourceShould {
     @CsvSource(
         "phone | - | {}",
         "phone | - | {\"phone\": 123}",
-        "confirm-otp | phone captcha initiate-otp | {}",
-        "confirm-otp | phone captcha initiate-otp | {\"code\": \"12\"}",
-        "confirm-otp | phone captcha initiate-otp | {\"code\": \"12345\"}",
+        "confirm-otp | phone captcha | {}",
+        "confirm-otp | phone captcha | {\"code\": \"12\"}",
+        "confirm-otp | phone captcha | {\"code\": \"12345\"}",
         delimiter = '|',
     )
     fun `reject submitting input that does not match the step schema`(
@@ -158,11 +158,11 @@ class OnboardingsResourceShould {
     fun `reject submitting a step cancelled by resubmitting an earlier one`() {
         // Given
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
-        completeSteps("phone", "captcha", "initiate-otp")
+        completeSteps("phone", "captcha", "confirm-otp")
         submit(jwt, "phone", """{"phone": "+37255599999"}""", 200)
 
         // When
-        val response = submit(jwt, "initiate-otp", "{}", 409)
+        val response = submit(jwt, "confirm-otp", """{"code": "1234"}""", 409)
 
         // Then
         assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
@@ -177,17 +177,6 @@ class OnboardingsResourceShould {
 
         assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
         assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isZero()
-    }
-
-    @Test
-    fun `answer not implemented when submitting a challenge step`() {
-        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
-        completeSteps("phone")
-
-        val response = submit(jwt, "captcha", """{"token": "any"}""", 501)
-
-        assertThat(response.errorCode()).isEqualTo("NOT_IMPLEMENTED")
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(1)
     }
 
     @Test
@@ -225,9 +214,9 @@ class OnboardingsResourceShould {
 
     @ParameterizedTest
     @CsvSource(
-        "phone captcha | initiate-otp",
-        "phone captcha initiate-otp captcha | initiate-otp",
-        "phone captcha initiate-otp captcha captcha initiate-otp captcha phone | captcha",
+        "phone captcha | confirm-otp",
+        "phone captcha confirm-otp captcha | confirm-otp",
+        "phone captcha confirm-otp captcha captcha confirm-otp captcha phone | captcha",
         delimiter = '|',
     )
     fun `answer next step following the last valid completed step`(
@@ -258,7 +247,7 @@ class OnboardingsResourceShould {
 
     @ParameterizedTest
     @CsvSource(
-        "PERSONAL | phone captcha initiate-otp | confirm-otp | {\"code\": \"1234\"} | onboarding-completed | COMPLETED",
+        "PERSONAL | phone captcha | confirm-otp | {\"code\": \"1234\"} | onboarding-completed | COMPLETED",
         "REJECTED | - | phone | {} | onboarding-rejected | REJECTED",
         delimiter = '|',
     )

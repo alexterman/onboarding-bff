@@ -22,10 +22,7 @@
       "id": "captcha",
       "type": "CHALLENGE",
       "challengeType": "CAPTCHA",
-      "provider": "TURNSTILE",
-      "config": {
-        "siteKey": "${turnstile.siteKey}"
-      },
+      "provider": "RECAPTCHA_GOOGLE",
       "schema": {
         "type": "object",
         "properties": {
@@ -36,32 +33,6 @@
         "required": [
           "token"
         ]
-      }
-    },
-    {
-      "id": "initiate-otp",
-      "type": "CHALLENGE",
-      "challengeType": "OTP_INITIATE",
-      "schema": {
-        "type": "object",
-        "properties": {}
-      },
-      "integration": {
-        "type": "sync-rest",
-        "mapping": {
-          "phone": "$.stored.phone"
-        },
-        "connectivity": {
-          "url": "${otp.url}",
-          "path": "/send",
-          "method": "POST",
-          "headers": {
-            "X-Onboarding-ID": "${onboardingId}"
-          },
-          "payload": {
-            "phone": "${phone}"
-          }
-        }
       }
     },
     {
@@ -120,10 +91,6 @@
     },
     {
       "from": "captcha",
-      "to": "initiate-otp"
-    },
-    {
-      "from": "initiate-otp",
       "to": "confirm-otp"
     },
     {

@@ -21,15 +21,24 @@
         "type": { "enum": ["USER_INPUT", "CHALLENGE", "INTERNAL", "COMPLETE_ONBOARDING", "REJECT_ONBOARDING"] },
         "schema": { "type": "object", "$ref": "https://json-schema.org/draft/2020-12/schema" },
         "integration": { "$ref": "#/$defs/integration" },
-        "challengeType": { "type": "string" },
-        "provider": { "type": "string" },
+        "challengeType": { "type": "string", "minLength": 1 },
+        "provider": { "type": "string", "minLength": 1 },
         "config": { "type": "object" },
         "payload": { "type": "object" },
         "maxAttempts": { "type": "integer", "minimum": 1 },
-        "timeoutSeconds": { "type": "integer", "minimum": 1 }
+        "timeoutSeconds": { "type": "integer", "minimum": 1 },
+        "passThroughOnTechnicalError": { "type": "boolean" }
       },
-      "if": { "properties": { "type": { "enum": ["USER_INPUT", "CHALLENGE"] } } },
-      "then": { "required": ["schema"] }
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "enum": ["USER_INPUT", "CHALLENGE"] } } },
+          "then": { "required": ["schema"] }
+        },
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "CHALLENGE" } } },
+          "then": { "required": ["challengeType", "provider"] }
+        }
+      ]
     },
     "integration": {
       "type": "object",

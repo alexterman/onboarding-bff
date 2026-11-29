@@ -3,10 +3,14 @@ package onboarding.bff.core.onboarding
 import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.inject.Instance
+import onboarding.bff.core.challenges.ChallengeProviders
+import onboarding.bff.core.exceptions.ChallengeFailedException
+import onboarding.bff.core.exceptions.ChallengeUnavailableException
 import onboarding.bff.core.exceptions.OnboardingEndedException
 import onboarding.bff.core.exceptions.OnboardingNotFoundException
 import onboarding.bff.core.exceptions.StepNotAllowedException
 import onboarding.bff.core.exceptions.StepTypeNotSupportedException
+import onboarding.bff.core.flow.CHALLENGE
 import onboarding.bff.core.flow.COMPLETE_ONBOARDING
 import onboarding.bff.core.flow.Flow
 import onboarding.bff.core.flow.FlowRegistry
@@ -17,6 +21,8 @@ import onboarding.bff.core.steps.StepHandler
 import onboarding.bff.persistence.Onboarding
 import onboarding.bff.persistence.OnboardingRepository
 import onboarding.bff.persistence.OnboardingStatus
+import onboarding.bff.persistence.StepSubmission
+import onboarding.bff.persistence.SubmissionStatus
 import onboarding.bff.security.SessionConfig
 import onboarding.bff.security.SessionJwtCodec
 import org.jboss.logging.MDC
@@ -37,6 +43,7 @@ class OnboardingService(
     private val sessionConfig: SessionConfig,
     private val flowResolver: FlowResolver,
     private val stepHandlers: Instance<StepHandler>,
+    private val challengeProviders: ChallengeProviders,
 ) {
     fun startOnboarding(flowType: String): OnboardingNextStep {
         val flow = flowRegistry.getNewestFlow(flowType)
@@ -47,7 +54,7 @@ class OnboardingService(
         addToLogContext(onboardingId)
 
         val sessionJwt = sessionJwtCodec.issue(onboardingId, expiresAt)
-        return OnboardingNextStep(onboardingId, sessionJwt, firstStep)
+        return OnboardingNextStep(onboardingId, sessionJwt, withPublicSettings(firstStep))
     }
 
     fun resumeOnboarding(sessionJwt: String): OnboardingNextStep {
@@ -73,17 +80,13 @@ class OnboardingService(
         val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
         checkStepCanBeSubmitted(flow, effectiveHistory, submittedStepId)
 
-        handleStep(flow, submittedStepId, userInput)
+        val submission = handleStep(flow, submittedStepId, userInput)
+        saveAndRefuseUncompletedStep(onboardingId, submission)
 
         val updatedHistory = flowResolver.effectiveHistory(effectiveHistory + submittedStepId)
         val nextStep = flowResolver.resolveNextStep(flow, updatedHistory)
 
-        onboardingRepository.saveCompletedStep(
-            onboardingId,
-            submittedStepId,
-            userInput,
-            toOnboardingStatus(nextStep),
-        )
+        onboardingRepository.saveCompletedStep(onboardingId, submission, toOnboardingStatus(nextStep))
 
         return toOnboardingNextStep(onboarding, nextStep)
     }
@@ -112,12 +115,23 @@ class OnboardingService(
         flow: Flow,
         submittedStepId: String,
         userInput: ObjectNode,
-    ) {
+    ): StepSubmission {
         val submittedStep = flow.steps.first { it.id == submittedStepId }
         val stepHandler =
             stepHandlers.firstOrNull { it.stepType == submittedStep.type }
                 ?: throw StepTypeNotSupportedException(submittedStep.type)
-        stepHandler.handle(submittedStep, userInput)
+        return stepHandler.handle(submittedStep, userInput)
+    }
+
+    private fun saveAndRefuseUncompletedStep(
+        onboardingId: UUID,
+        submission: StepSubmission,
+    ) {
+        if (submission.status.completesStep) return
+
+        onboardingRepository.saveSubmission(onboardingId, submission)
+        if (submission.status == SubmissionStatus.FAILED) throw ChallengeFailedException(submission.stepId)
+        throw ChallengeUnavailableException(submission.stepId)
     }
 
     private fun toOnboardingStatus(step: StepDefinition): OnboardingStatus =
@@ -143,8 +157,15 @@ class OnboardingService(
                 onboarding.onboardingId,
                 onboarding.expiresAt,
             ),
-            nextStep,
+            withPublicSettings(nextStep),
         )
+
+    private fun withPublicSettings(step: StepDefinition): StepDefinition {
+        if (step.type != CHALLENGE) return step
+
+        val provider = challengeProviders.get(checkNotNull(step.provider))
+        return step.copy(config = provider.publicSettings())
+    }
 
     private fun addToLogContext(onboardingId: UUID) {
         MDC.put("onboardingId", onboardingId.toString())

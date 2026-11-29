@@ -39,6 +39,14 @@ quarkus:
       url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:onboarding}?currentSchema=${DB_SCHEMA:public}
 
 onboarding:
+  challenge:
+    recaptcha-google:
+      project-id: ${RECAPTCHA_PROJECT_ID:}
+      site-key: ${RECAPTCHA_SITE_KEY:}
+      credentials-file: ${GOOGLE_APPLICATION_CREDENTIALS:}
+      action: ONBOARDING
+      minimum-score: 0.5
+      timeout: PT5S
   session:
     # Secret: no default; at least 32 characters, supplied via the environment.
     jwt-secret: ${SESSION_JWT_SECRET}
