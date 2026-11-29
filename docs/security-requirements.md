@@ -51,19 +51,29 @@ The same pre-send CAPTCHA/bot verification gate applies to email OTP/verificatio
 
 ## Limits of the session before an onboarding is created (2026-11-29)
 
-**Status:** applies to the planned challenge design, which is not implemented yet. Until the first step is completed, nothing is written to the database and state travels in a signed and encrypted session. The server therefore cannot count or revoke anything in this phase.
+**Status:** applies to the planned [challenge design](challenge-design.md), which is not implemented yet. Until `START` completes, nothing is written to the database and state travels in an encrypted session. The engine therefore cannot count or revoke anything in this phase.
 
 | Limit | Meaning |
 |---|---|
-| Session reuse | An older session can be sent again until it expires, for example to initiate again. It cannot create a second onboarding. |
-| Guessing | Wrong confirmations are not counted. |
-| New sessions | Nothing stops a client starting many sessions. |
+| Session reuse | An older session can be sent again until it expires, for example to initiate again. Once the onboarding exists, initiate is refused and confirm needs the same proof. |
+| Guessing | The engine counts no attempts. |
+| New sessions | Nothing in the engine stops a client starting many sessions. |
 
 **Providers other than CAPTCHA** (such as SMS and email OTP) MUST be designed for these limits. The provider, or a shared control that keeps its own state, MUST enforce:
 
 - send limits per destination and a global budget, regardless of the session;
-- a maximum number of wrong codes per issued code or reference, short expiry and single use.
+- a maximum number of wrong codes per challenge and per destination, short expiry and single use.
 
-The CAPTCHA-before-send rule and the mandatory controls above still apply.
+The mandatory controls above still apply.
 
-**CAPTCHA** tolerates these limits: initiation calls nothing external, and every confirmation needs a token that works once. Each confirmation still consumes provider quota, so junk or repeated confirmations can exhaust it. Rate limiting (M008) is required, and pass-through on technical errors should stay off for a first-step CAPTCHA.
+**CAPTCHA** tolerates these limits: initiation calls nothing external, and every confirmation needs a token that works once. Each confirmation still consumes provider quota, so junk or repeated confirmations can exhaust it. Rate limiting (M008) is required, and pass-through on technical errors should stay off for a `START` CAPTCHA.
+
+## Challenge destination check (2026-11-29)
+
+**Status:** applies to the planned [challenge design](challenge-design.md), which is not implemented yet.
+
+A client can submit one destination and ask to initiate a challenge for another, which would let it send paid messages to any number or address. The engine does not check this. Each challenge provider or external integration MUST, **before sending anything**, use the destination from the saved step input or refuse a different one. Checking only at confirmation is too late. See the [challenge provider contract](challenge-provider-contract.md).
+
+## Challenges inside steps (2026-11-29)
+
+**Status:** planned, replaces "CAPTCHA as an explicit flow step" above once implemented. A challenge is part of a `START` or input step. A flow protects costly work by placing a CAPTCHA challenge on `START`, or on a step that comes before it.

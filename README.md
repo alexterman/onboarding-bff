@@ -101,6 +101,8 @@ Local builds format the code automatically. In CI, `./gradlew build` only checks
 
 ## Documentation
 
+Planned next: the [`START` step and two-phase challenges](docs/challenge-design.md). It is not implemented yet.
+
 - [`docs/`](docs/): product requirements, architecture, security requirements, decisions and open questions.
 - [`specs/001-scaffold/`](specs/001-scaffold/): the scaffold feature (tasks and acceptance results).
 - [`specs/002-flow-engine-mvp/`](specs/002-flow-engine-mvp/): the flow engine feature.

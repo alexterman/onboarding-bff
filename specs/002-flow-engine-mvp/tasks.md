@@ -13,14 +13,25 @@
 - [x] **M004** Save attempts that reach a provider in `step_submissions` with a `status` (see the CAPTCHA plan below). Input rejected by schema validation is not recorded.
 - [x] **M005** Add the `CHALLENGE` step handler and the challenge provider interface (see the CAPTCHA plan below).
 - [x] **M006** Verify CAPTCHA with Google reCAPTCHA and return its public settings to the app (see the CAPTCHA plan below).
-- [ ] **M007** Add the generic `REST` challenge provider and sync REST executor, driven by each step's `integration.type`, `integration.mapping` and `integration.connectivity` **from flow JSON**, including integrations on `USER_INPUT` steps; include safe secret lookup and `X-Onboarding-ID`. Its mapping and response rules still need design.
+- [ ] **M007** Add the generic `REST` challenge provider and sync REST executor, following the [provider contract](../../docs/challenge-provider-contract.md), including integrations on steps; include safe secret lookup and `X-Onboarding-ID`. Its mapping and response rules still need design.
 - [ ] **M008** Enforce CAPTCHA-before-SMS flow progression plus destination/global rate limits and cost controls.
-- [ ] **M009** Implement configurable retry/attempt behavior for OTP validation and consistent error envelopes.
+- [ ] **M009** Consistent error envelopes for challenge outcomes. Retry and attempt limits belong to the challenge providers (see the [provider contract](../../docs/challenge-provider-contract.md)).
 - [ ] **M010** Implement bounded sliding session JWT refresh, expiry and secure data cleanup.
 - [x] **M011** Record reaching a terminal step on the onboarding (`COMPLETED` / `REJECTED`) and refuse further submissions with 409 `STEP_NOT_ALLOWED`, plus end-to-end REST Assured/Testcontainers tests. Terminal steps are returned as HTTP 200 with their generic `payload`.
 - [ ] **M013** Harden CAPTCHA (later): send the user's IP address and user agent with the assessment, reject tokens created before the challenge was initiated, and check the token's website host name.
+- [ ] **M014** Flow format: require exactly one first `START` step; add the `challenge` block (`options` with `type` and `provider`, `passThroughOnTechnicalError`) to `START` and input steps; remove the `CHALLENGE` step type; update the flow schema, validation, examples and fixtures.
+- [ ] **M015** Encrypted session (JWE, AES-256-GCM) with its own secret, for every request.
+- [ ] **M016** Two-phase challenges on input steps: `PENDING` steps with `challenge_id` on `step_submissions`, initiate and confirm endpoints, the new provider interface and outcomes, and the reCAPTCHA provider moved to it. Stop saving failed attempts.
+- [ ] **M017** `START` step: nothing saved until it completes, state in the session, refusal of resubmit and late initiate, repeated confirm with the same proof only, concurrent confirms.
+- [ ] **M018** Pass `additionalAttributes` to providers and integrations; keep the start set in the session and save it with the `START` step.
+
+## START and two-phase challenges (M014 to M018)
+
+Agreed 2026-11-29. The full design, sequence diagrams, example messages and open details are in the [challenge design](../../docs/challenge-design.md). Settle its open details before the task that needs them. Follow [the testing strategy](../../docs/testing-strategy.md).
 
 ## CAPTCHA challenge plan (M004, M005, M006)
+
+Delivered. Parts of it will be replaced by M014 to M018.
 
 Agreed 2026-11-29. Replaces the earlier Turnstile choice (ADR-012) and, for in-house providers, the rule that provider settings live only in flow JSON.
 

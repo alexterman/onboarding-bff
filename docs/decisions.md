@@ -189,3 +189,14 @@ An onboarding stores the flow `type` and `version` and keeps using them. The dat
 ### Decision — local configuration (2026-11-28)
 
 The default HTTP port is `8099`. `.env` holds only settings without a default (`DB_PASSWORD`, `SESSION_JWT_SECRET`); every other setting has its default in `application.yml` and can still be overridden by an environment variable. Revises the port in "Port and configuration style" (2026-11-17).
+
+### Decision — START step and two-phase challenges (2026-11-29)
+
+Agreed, not implemented yet. Details in the [challenge design](challenge-design.md).
+
+| ID | Decision | Status |
+|---|---|---|
+| ADR-051 | Every flow has one `START` step, which comes first. Nothing is saved until it completes; its state travels in an encrypted session. | Agreed |
+| ADR-052 | Challenges exist only inside a step, with a list of options and separate initiate and confirm calls. The `CHALLENGE` step type is removed, which replaces the separate OTP initiation and confirmation steps. | Agreed |
+| ADR-053 | The engine creates the `challengeId` and owns the session and database. Providers keep their own state, and own attempts, expiry and the destination check. | Agreed |
+| ADR-054 | A step stays `PENDING` until its challenge is done. Failed attempts are not stored by the engine. | Agreed |
