@@ -1,6 +1,9 @@
 package onboarding.bff.core.flow
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.enterprise.context.ApplicationScoped
+
+private val logger = KotlinLogging.logger {}
 
 @ApplicationScoped
 class FlowResolver {
@@ -8,7 +11,12 @@ class FlowResolver {
         flow: Flow,
         effectiveHistory: List<String>,
     ): StepDefinition {
+        logger.debug {
+            "resolveNextStep [flowType: ${flow.type}, version: ${flow.version}, effectiveHistory: $effectiveHistory]"
+        }
         val nextStepId = nextStepId(flow, effectiveHistory)
+
+        logger.debug { "resolveNextStep returns [stepId: $nextStepId]" }
         return flow.steps.first { it.id == nextStepId }
     }
 
@@ -22,11 +30,13 @@ class FlowResolver {
         // | effectiveHistory     | only what still counts              | phone                                   |
         //
         // Without resubmissions the two are identical.
+        logger.debug { "effectiveHistory [completedStepHistory: $completedStepHistory]" }
         val effectiveHistory = mutableListOf<String>()
         completedStepHistory.forEach { completedStep ->
             effectiveHistory.resetHistoryToTheCurrentStep(completedStep)
             if (completedStep !in effectiveHistory) effectiveHistory += completedStep
         }
+        logger.debug { "effectiveHistory returns $effectiveHistory" }
         return effectiveHistory
     }
 

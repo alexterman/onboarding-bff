@@ -1,6 +1,7 @@
 package onboarding.bff.persistence
 
 import com.fasterxml.jackson.databind.node.ObjectNode
+import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.transaction.Transactional
 import onboarding.bff.persistence.jooq.tables.references.ONBOARDINGS
@@ -11,6 +12,8 @@ import org.jooq.impl.DSL
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
+
+private val logger = KotlinLogging.logger {}
 
 enum class OnboardingStatus {
     IN_PROGRESS,
@@ -46,12 +49,18 @@ data class Onboarding(
 class OnboardingRepository(
     private val dsl: DSLContext,
 ) {
+    @Transactional
     fun create(
+        onboardingId: UUID,
         flowType: String,
         flowVersion: Int,
         expiresAt: Instant,
-    ): UUID {
-        val onboardingId = UUID.randomUUID()
+        startSubmission: StepSubmission,
+        onboardingStatus: OnboardingStatus,
+    ) {
+        logger.debug {
+            "create [onboardingId: $onboardingId, flowType: $flowType, version: $flowVersion, expiresAt: $expiresAt]"
+        }
         dsl
             .insertInto(ONBOARDINGS)
             .set(ONBOARDINGS.ID, onboardingId)
@@ -59,23 +68,30 @@ class OnboardingRepository(
             .set(ONBOARDINGS.FLOW_VERSION, flowVersion)
             .set(ONBOARDINGS.EXPIRES_AT, expiresAt.atOffset(ZoneOffset.UTC))
             .execute()
-        return onboardingId
+        saveCompletedStep(onboardingId, startSubmission, onboardingStatus)
+        logger.debug { "create done" }
     }
 
-    fun findById(onboardingId: UUID): Onboarding? =
-        dsl
-            .select(ONBOARDINGS.FLOW_TYPE, ONBOARDINGS.FLOW_VERSION, ONBOARDINGS.EXPIRES_AT, ONBOARDINGS.STATUS)
-            .from(ONBOARDINGS)
-            .where(ONBOARDINGS.ID.eq(onboardingId))
-            .fetchOne {
-                Onboarding(
-                    onboardingId,
-                    it[ONBOARDINGS.FLOW_TYPE]!!,
-                    it[ONBOARDINGS.FLOW_VERSION]!!,
-                    it[ONBOARDINGS.EXPIRES_AT]!!.toInstant(),
-                    OnboardingStatus.valueOf(it[ONBOARDINGS.STATUS]!!),
-                )
-            }
+    fun findById(onboardingId: UUID): Onboarding? {
+        logger.debug { "findById [onboardingId: $onboardingId]" }
+        val onboarding =
+            dsl
+                .select(ONBOARDINGS.FLOW_TYPE, ONBOARDINGS.FLOW_VERSION, ONBOARDINGS.EXPIRES_AT, ONBOARDINGS.STATUS)
+                .from(ONBOARDINGS)
+                .where(ONBOARDINGS.ID.eq(onboardingId))
+                .fetchOne {
+                    Onboarding(
+                        onboardingId,
+                        it[ONBOARDINGS.FLOW_TYPE]!!,
+                        it[ONBOARDINGS.FLOW_VERSION]!!,
+                        it[ONBOARDINGS.EXPIRES_AT]!!.toInstant(),
+                        OnboardingStatus.valueOf(it[ONBOARDINGS.STATUS]!!),
+                    )
+                }
+        logger.debug { "findById returns $onboarding" }
+
+        return onboarding
+    }
 
     @Transactional
     fun saveCompletedStep(
@@ -83,11 +99,16 @@ class OnboardingRepository(
         submission: StepSubmission,
         onboardingStatus: OnboardingStatus,
     ) {
+        logger.debug {
+            "saveCompletedStep [onboardingId: $onboardingId, stepId: ${submission.stepId}, " +
+                "status: ${submission.status}, onboardingStatus: $onboardingStatus]"
+        }
         saveSubmission(onboardingId, submission)
         updateStatus(onboardingId, onboardingStatus)
+        logger.debug { "saveCompletedStep done" }
     }
 
-    fun saveSubmission(
+    private fun saveSubmission(
         onboardingId: UUID,
         submission: StepSubmission,
     ) {
@@ -131,16 +152,22 @@ class OnboardingRepository(
             .execute()
     }
 
-    fun completedStepHistory(onboardingId: UUID): List<String> =
-        dsl
-            .select(STEP_SUBMISSIONS.STEP_ID)
-            .from(STEP_SUBMISSIONS)
-            .where(
-                STEP_SUBMISSIONS.ONBOARDING_ID
-                    .eq(onboardingId)
-                    .and(STEP_SUBMISSIONS.STATUS.`in`(completingStatuses())),
-            ).orderBy(STEP_SUBMISSIONS.ID)
-            .fetch { it[STEP_SUBMISSIONS.STEP_ID]!! }
+    fun completedStepHistory(onboardingId: UUID): List<String> {
+        logger.debug { "completedStepHistory [onboardingId: $onboardingId]" }
+        val stepIds =
+            dsl
+                .select(STEP_SUBMISSIONS.STEP_ID)
+                .from(STEP_SUBMISSIONS)
+                .where(
+                    STEP_SUBMISSIONS.ONBOARDING_ID
+                        .eq(onboardingId)
+                        .and(STEP_SUBMISSIONS.STATUS.`in`(completingStatuses())),
+                ).orderBy(STEP_SUBMISSIONS.ID)
+                .fetch { it[STEP_SUBMISSIONS.STEP_ID]!! }
+        logger.debug { "completedStepHistory returns $stepIds" }
+
+        return stepIds
+    }
 
     private fun completingStatuses(): List<String> =
         SubmissionStatus.entries.filter { it.completesStep }.map { it.name }

@@ -10,6 +10,9 @@ data class Flow(
     val steps: List<StepDefinition>,
     val transitions: List<Transition>,
 ) {
+    val startStep: StepDefinition
+        get() = steps.first { it.type == START }
+
     init {
         val problems = FlowValidator.validate(this)
         if (problems.isNotEmpty()) throw InvalidFlowException(problems)
@@ -21,13 +24,20 @@ data class StepDefinition(
     val type: String,
     val schema: ObjectNode? = null,
     val integration: ObjectNode? = null,
-    val challengeType: String? = null,
-    val provider: String? = null,
-    val config: ObjectNode? = null,
+    val challenge: Challenge? = null,
     val payload: ObjectNode? = null,
     val maxAttempts: Int? = null,
     val timeoutSeconds: Int? = null,
+)
+
+data class Challenge(
+    val options: List<ChallengeOption>,
     val passThroughOnTechnicalError: Boolean = false,
+)
+
+data class ChallengeOption(
+    val type: String,
+    val provider: String,
 )
 
 data class Transition(
@@ -36,7 +46,7 @@ data class Transition(
     val `when`: String? = null,
 )
 
-const val CHALLENGE = "CHALLENGE"
+const val START = "START"
 
 const val COMPLETE_ONBOARDING = "COMPLETE_ONBOARDING"
 

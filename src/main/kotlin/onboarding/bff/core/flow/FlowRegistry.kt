@@ -20,10 +20,13 @@ class FlowRegistry(
     fun getNewestFlow(
         @CacheKey flowType: String,
     ): Flow {
+        logger.debug { "getNewestFlow [flowType: $flowType]" }
         val newestFirst = flowRepository.findByTypeNewestFirst(flowType)
         if (newestFirst.isEmpty()) throw UnknownFlowTypeException(flowType)
 
-        return parseNewestValid(newestFirst)
+        val flow = parseNewestValid(newestFirst)
+        logger.debug { "getNewestFlow returns [version: ${flow.version}, steps: ${flow.steps.map { it.id }}]" }
+        return flow
     }
 
     @CacheResult(cacheName = "flows")
@@ -31,11 +34,14 @@ class FlowRegistry(
         @CacheKey flowType: String,
         @CacheKey version: Int,
     ): Flow {
+        logger.debug { "getFlow [flowType: $flowType, version: $version]" }
         val flowDocument =
             flowRepository.findByTypeAndVersion(flowType, version)
                 ?: error("Flow '$flowType' version $version does not exist")
 
-        return parse(flowDocument)
+        val flow = parse(flowDocument)
+        logger.debug { "getFlow returns [version: ${flow.version}, steps: ${flow.steps.map { it.id }}]" }
+        return flow
     }
 
     private fun parseNewestValid(newestFirst: List<FlowDocument>): Flow {
@@ -65,9 +71,15 @@ class FlowRegistry(
         flowDocument: FlowDocument,
     ) {
         val problems =
-            flow.steps
-                .filter { it.type == CHALLENGE && !challengeProviders.isAvailable(checkNotNull(it.provider)) }
-                .map { "${flowDocument.name}: step '${it.id}' uses unknown or unconfigured provider '${it.provider}'" }
+            flow.steps.flatMap { step ->
+                step.challenge
+                    ?.options
+                    .orEmpty()
+                    .filterNot { challengeProviders.isAvailable(it.provider) }
+                    .map {
+                        "${flowDocument.name}: step '${step.id}' uses unknown or unconfigured provider '${it.provider}'"
+                    }
+            }
         if (problems.isNotEmpty()) throw InvalidFlowException(problems)
     }
 }

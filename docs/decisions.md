@@ -104,6 +104,8 @@ Agreed: Support multiple onboarding flows concurrently across industries. Each f
 
 ### ADR-045 — Single resolver and explicit CAPTCHA steps (agreed 2026-11-16)
 
+> The step types here are superseded by ADR-052 (2026-11-29).
+
 The JSON flow and the database's step-completion history are the source of truth for all step progression. The resolver validates the path through the last completed step and determines the next configured step (or `WAIT`). CAPTCHA is a regular, explicitly declared step: successful provider verification completes that step. Two required CAPTCHA challenges mean two distinct steps. No secondary policy engine inserts or determines `nextStep`. Independent rate limits, quotas and spending controls remain necessary.
 
 **Not yet decided:** Flow-level `transitions` vs step-level `next` representation.
@@ -113,6 +115,8 @@ Steps have an explicit input schema, while the `integration` object is optional 
 
 
 ### 2026-11-16 — OTP initiation and confirmation classification (agreed)
+
+> The step types here are superseded by ADR-052 (2026-11-29).
 
 `initiate-otp` is a mobile-facing `CHALLENGE` step with an OTP-delivery REST integration; `confirm-otp` is a `USER_INPUT` step with a code schema and an OTP-verification REST integration. The next business step after successful phone confirmation is address collection; risk assessment follows address. They are separate steps with transitions at flow level. The previous example using an app-facing `INTERNAL` send-SMS step and `CHALLENGE` confirmation is superseded. Integration remains optional for any step.
 
@@ -131,6 +135,8 @@ Superseded by the 2026-11-19 decision: the ending is a terminal step. After a ri
 | ADR-050 | Testing approach: integration tests through the API first, JSON fixtures, per-test data setup and cleanup, unit tests only as approved exceptions. See [testing-strategy.md](testing-strategy.md) | Agreed 2026-11-19 |
 
 ### Decision — canonical sequential example and readiness (2026-11-16)
+
+> The CAPTCHA and OTP steps here are superseded by ADR-052 (2026-11-29).
 
 - Maintain `examples/flow.json` as the baseline example: phone → CAPTCHA → initiate OTP → confirm OTP → address → async REST risk → complete/reject.
 - `steps` describe execution; separate `transitions` define the next step and CEL branching.
@@ -192,7 +198,7 @@ The default HTTP port is `8099`. `.env` holds only settings without a default (`
 
 ### Decision — START step and two-phase challenges (2026-11-29)
 
-Agreed, not implemented yet. Details in the [challenge design](challenge-design.md).
+Agreed. The flow format is implemented; the rest is not yet. Details in the [challenge design](challenge-design.md).
 
 | ID | Decision | Status |
 |---|---|---|
@@ -200,3 +206,7 @@ Agreed, not implemented yet. Details in the [challenge design](challenge-design.
 | ADR-052 | Challenges exist only inside a step, with a list of options and separate initiate and confirm calls. The `CHALLENGE` step type is removed, which replaces the separate OTP initiation and confirmation steps. | Agreed |
 | ADR-053 | The engine creates the `challengeId` and owns the session and database. Providers keep their own state, and own attempts, expiry and the destination check. | Agreed |
 | ADR-054 | A step stays `PENDING` until its challenge is done. Failed attempts are not stored by the engine. | Agreed |
+
+### Decision — debug logging (2026-11-29)
+
+Every API call puts the `onboardingId` into the MDC as its first action, so the API layer generates it on start and reads it from the verified session otherwise. Key methods log input and result at `DEBUG`, inside the method doing the work. The REST layer logs requests and responses in full, including session JWTs and user input, which goes against the requirement of no PII in operational logs by default. Below it, user input is logged as field names only, and credentials are never logged. Exceptions are logged by their mapper only; one that hides its reason carries the original exception as cause.

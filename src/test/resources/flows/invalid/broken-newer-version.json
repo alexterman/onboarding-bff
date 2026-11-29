@@ -3,9 +3,11 @@
   "type": "PERSONAL",
   "version": 2,
   "steps": [
+    { "id": "begin", "type": "START" },
     { "id": "phone", "type": "USER_INPUT", "schema": { "type": "object" } }
   ],
   "transitions": [
+    { "from": "begin", "to": "phone" },
     { "from": "phone", "to": "nowhere" }
   ]
 }

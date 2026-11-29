@@ -3,6 +3,7 @@
   "type": "PERSONAL",
   "version": 2,
   "steps": [
+    { "id": "begin", "type": "START" },
     {
       "id": "email",
       "type": "USER_INPUT",
@@ -15,6 +16,7 @@
     { "id": "done", "type": "COMPLETE_ONBOARDING" }
   ],
   "transitions": [
+    { "from": "begin", "to": "email" },
     { "from": "email", "to": "done" }
   ]
 }

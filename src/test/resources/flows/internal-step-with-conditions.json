@@ -3,6 +3,7 @@
   "type": "PERSONAL",
   "version": 1,
   "steps": [
+    { "id": "begin", "type": "START" },
     {
       "id": "phone",
       "type": "USER_INPUT",
@@ -13,6 +14,7 @@
     { "id": "rejected", "type": "REJECT_ONBOARDING" }
   ],
   "transitions": [
+    { "from": "begin", "to": "phone" },
     { "from": "phone", "to": "risk" },
     { "from": "risk", "to": "approved", "when": "result.score >= 70" },
     { "from": "risk", "to": "rejected", "when": "result.score < 70" }

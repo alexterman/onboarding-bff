@@ -4,19 +4,37 @@
   "version": 1,
   "steps": [
     {
-      "id": "captcha",
-      "type": "CHALLENGE",
-      "challengeType": "CAPTCHA",
-      "provider": "NOBODY",
+      "id": "begin",
+      "type": "START"
+    },
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
       "schema": {
-        "type": "object",
-        "properties": { "token": { "type": "string" } },
-        "required": ["token"]
+        "type": "object"
+      },
+      "challenge": {
+        "options": [
+          {
+            "type": "OTP_SMS",
+            "provider": "NOBODY"
+          }
+        ]
       }
     },
-    { "id": "done", "type": "COMPLETE_ONBOARDING" }
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    }
   ],
   "transitions": [
-    { "from": "captcha", "to": "done" }
+    {
+      "from": "begin",
+      "to": "phone"
+    },
+    {
+      "from": "phone",
+      "to": "done"
+    }
   ]
 }

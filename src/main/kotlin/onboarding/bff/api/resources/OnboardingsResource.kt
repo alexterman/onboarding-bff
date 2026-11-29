@@ -17,10 +17,12 @@ import onboarding.bff.api.generated.model.RejectOnboardingStep
 import onboarding.bff.api.generated.model.Session
 import onboarding.bff.api.generated.model.StartOnboardingRequest
 import onboarding.bff.api.generated.model.SubmitStepRequest
-import onboarding.bff.core.flow.CHALLENGE
 import onboarding.bff.core.flow.StepDefinition
 import onboarding.bff.core.onboarding.OnboardingNextStep
 import onboarding.bff.core.onboarding.OnboardingService
+import onboarding.bff.security.SessionJwtCodec
+import org.jboss.logging.MDC
+import java.util.UUID
 
 private val logger = KotlinLogging.logger {}
 private val mapper = jacksonObjectMapper()
@@ -28,58 +30,69 @@ private val mapper = jacksonObjectMapper()
 @RunOnVirtualThread
 class OnboardingsResource(
     private val onboardingService: OnboardingService,
+    private val sessionJwtCodec: SessionJwtCodec,
 ) : OnboardingsApi {
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
     @Counted
     override fun startOnboarding(startOnboardingRequest: StartOnboardingRequest): Response {
-        logger.debug { "Request start onboarding [type: ${startOnboardingRequest.type}]" }
-        val onboardingNextStep = onboardingService.startOnboarding(startOnboardingRequest.type)
-        logger.debug {
-            "Completed start onboarding [onboardingId: ${onboardingNextStep.onboardingId}, type: ${startOnboardingRequest.type}, next: ${onboardingNextStep.nextStep.id} (${onboardingNextStep.nextStep.type})]"
-        }
-        return respondWith(onboardingNextStep)
+        val onboardingId = UUID.randomUUID()
+        addToLogContext(onboardingId)
+        logger.debug { "Request start onboarding [type: $startOnboardingRequest]" }
+        val onboardingNextStep = onboardingService.startOnboarding(onboardingId, startOnboardingRequest.type)
+        val onboardingResponse = toOnboardingResponse(onboardingNextStep)
+        logger.debug { "Response start onboarding $onboardingResponse" }
+
+        return Response.ok(onboardingResponse).build()
     }
 
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
     @Counted
     override fun getNextStep(nextStepRequest: NextStepRequest): Response {
-        logger.debug { "Request next step" }
-        val onboardingNextStep = onboardingService.resumeOnboarding(nextStepRequest.session.jwt)
-        logger.debug {
-            "Completed next step [onboardingId: ${onboardingNextStep.onboardingId}, next: ${onboardingNextStep.nextStep.id} (${onboardingNextStep.nextStep.type})]"
-        }
-        return respondWith(onboardingNextStep)
+        val onboardingId = onboardingIdFromSession(nextStepRequest.session.jwt)
+        logger.debug { "Request next step $nextStepRequest" }
+        val onboardingNextStep = onboardingService.resumeOnboarding(onboardingId)
+        val onboardingResponse = toOnboardingResponse(onboardingNextStep)
+        logger.debug { "Response next step $onboardingResponse" }
+
+        return Response.ok(onboardingResponse).build()
     }
 
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
     @Counted
     override fun submitStep(submitStepRequest: SubmitStepRequest): Response {
-        logger.debug { "Request submit step [stepId: ${submitStepRequest.stepId}]" }
+        val onboardingId = onboardingIdFromSession(submitStepRequest.session.jwt)
+        logger.debug { "Request submit step $submitStepRequest" }
         val onboardingNextStep =
             onboardingService.submitStep(
-                submitStepRequest.session.jwt,
+                onboardingId,
                 submitStepRequest.stepId,
                 mapper.valueToTree(submitStepRequest.userInput),
             )
-        logger.debug {
-            "Completed submit step [onboardingId: ${onboardingNextStep.onboardingId}, " +
-                "stepId: ${submitStepRequest.stepId}, next: ${onboardingNextStep.nextStep.id} (${onboardingNextStep.nextStep.type})]"
-        }
-        return respondWith(onboardingNextStep)
+        val onboardingResponse = toOnboardingResponse(onboardingNextStep)
+        logger.debug { "Response submit step $onboardingResponse" }
+
+        return Response.ok(onboardingResponse).build()
     }
 
-    private fun respondWith(onboardingNextStep: OnboardingNextStep): Response {
+    private fun onboardingIdFromSession(sessionJwt: String): UUID {
+        val onboardingId = sessionJwtCodec.onboardingIdFrom(sessionJwt)
+        addToLogContext(onboardingId)
+        return onboardingId
+    }
+
+    private fun addToLogContext(onboardingId: UUID) {
+        MDC.put("onboardingId", onboardingId.toString())
+    }
+
+    private fun toOnboardingResponse(onboardingNextStep: OnboardingNextStep): OnboardingResponse {
         val nextStep = onboardingNextStep.nextStep
         val response =
             when (nextStep.type) {
-                "USER_INPUT", "CHALLENGE" -> {
+                "USER_INPUT" -> {
                     InputStep(
                         id = nextStep.id,
                         type = InputStep.Type.valueOf(nextStep.type),
                         schema = nextStep.schemaAsMap(),
-                        challengeType = nextStep.challengeType.takeIf { nextStep.type == CHALLENGE },
-                        provider = nextStep.provider.takeIf { nextStep.type == CHALLENGE },
-                        config = nextStep.configAsMap().takeIf { nextStep.type == CHALLENGE },
                     )
                 }
 
@@ -103,13 +116,11 @@ class OnboardingsResource(
                     error("Step '${nextStep.id}' of type ${nextStep.type} must not be shown to the user")
                 }
             }
-        return Response.ok(OnboardingResponse(Session(onboardingNextStep.sessionJwt), response)).build()
+        return OnboardingResponse(Session(onboardingNextStep.sessionJwt), response)
     }
 
     private fun StepDefinition.schemaAsMap(): Map<String, Any> =
         mapper.convertValue(schema ?: JsonNodeFactory.instance.objectNode())
-
-    private fun StepDefinition.configAsMap(): Map<String, Any>? = config?.let { mapper.convertValue(it) }
 
     private fun StepDefinition.payloadAsMap(): Map<String, Any> =
         mapper.convertValue(payload ?: JsonNodeFactory.instance.objectNode())

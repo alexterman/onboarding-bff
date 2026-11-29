@@ -1,0 +1,39 @@
+{
+  "id": "invalid",
+  "type": "PERSONAL",
+  "version": 1,
+  "steps": [
+    {
+      "id": "begin",
+      "type": "START"
+    },
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      },
+      "challenge": {
+        "options": [
+          {
+            "type": "OTP_SMS"
+          }
+        ]
+      }
+    },
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "begin",
+      "to": "phone"
+    },
+    {
+      "from": "phone",
+      "to": "done"
+    }
+  ]
+}

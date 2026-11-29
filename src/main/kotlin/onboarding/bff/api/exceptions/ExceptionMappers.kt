@@ -9,8 +9,7 @@ import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.Response
 import onboarding.bff.api.generated.model.ErrorResponse
 import onboarding.bff.api.generated.model.ErrorResponseError
-import onboarding.bff.core.exceptions.ChallengeFailedException
-import onboarding.bff.core.exceptions.ChallengeUnavailableException
+import onboarding.bff.core.exceptions.ChallengeNotSupportedException
 import onboarding.bff.core.exceptions.InvalidInputException
 import onboarding.bff.core.exceptions.InvalidSessionException
 import onboarding.bff.core.exceptions.OnboardingEndedException
@@ -45,7 +44,10 @@ class ExceptionMappers {
         return invalidRequest()
     }
 
-    /** Quarkus REST wraps unparsable bodies in a 400 WebApplicationException; other statuses (404, 415, ...) pass through. */
+    /**
+     * Quarkus REST wraps unparsable bodies in a 400 WebApplicationException; other statuses (404, 415, ...) pass
+     * through.
+     */
     @ServerExceptionMapper
     fun mapWebApplicationException(exception: WebApplicationException): Response {
         if (exception.response.status != Response.Status.BAD_REQUEST.statusCode) {
@@ -63,7 +65,7 @@ class ExceptionMappers {
 
     @ServerExceptionMapper
     fun mapInvalidSession(exception: InvalidSessionException): Response {
-        logger.debug { exception.message }
+        logger.debug { "${exception.message}: ${exception.cause?.javaClass?.simpleName}" }
         return errorResponse(Response.Status.UNAUTHORIZED, "INVALID_SESSION", "The session is not valid.")
     }
 
@@ -92,29 +94,22 @@ class ExceptionMappers {
     }
 
     @ServerExceptionMapper
-    fun mapChallengeFailed(exception: ChallengeFailedException): Response {
+    fun mapChallengeNotSupported(exception: ChallengeNotSupportedException): Response {
         logger.debug { exception.message }
-        return errorResponse(Response.Status.BAD_REQUEST, "CHALLENGE_FAILED", "The verification failed.")
-    }
-
-    @ServerExceptionMapper
-    fun mapChallengeUnavailable(exception: ChallengeUnavailableException): Response {
-        logger.debug { exception.message }
-        return errorResponse(
-            Response.Status.SERVICE_UNAVAILABLE,
-            "CHALLENGE_UNAVAILABLE",
-            "The verification is not available right now.",
-        )
+        return notImplemented()
     }
 
     @ServerExceptionMapper
     fun mapStepTypeNotSupported(exception: StepTypeNotSupportedException): Response {
         logger.debug { exception.message }
-        return errorResponse(Response.Status.NOT_IMPLEMENTED, "NOT_IMPLEMENTED", "This step cannot be submitted yet.")
+        return notImplemented()
     }
 
     private fun invalidRequest(): Response =
         errorResponse(Response.Status.BAD_REQUEST, INVALID_REQUEST, "The request is invalid.")
+
+    private fun notImplemented(): Response =
+        errorResponse(Response.Status.NOT_IMPLEMENTED, "NOT_IMPLEMENTED", "This step cannot be submitted yet.")
 
     private fun stepNotAllowed(): Response =
         errorResponse(Response.Status.CONFLICT, "STEP_NOT_ALLOWED", "The step cannot be submitted now.")
@@ -123,10 +118,14 @@ class ExceptionMappers {
         status: Response.Status,
         code: String,
         message: String,
-    ): Response =
-        Response
+    ): Response {
+        val errorResponse = ErrorResponse(ErrorResponseError(code, message))
+        logger.debug { "Response ${status.statusCode} $errorResponse" }
+
+        return Response
             .status(status)
             .type(MediaType.APPLICATION_JSON)
-            .entity(ErrorResponse(ErrorResponseError(code, message)))
+            .entity(errorResponse)
             .build()
+    }
 }

@@ -4,6 +4,18 @@
   "version": 1,
   "steps": [
     {
+      "id": "begin",
+      "type": "START",
+      "challenge": {
+        "options": [
+          {
+            "type": "CAPTCHA",
+            "provider": "RECAPTCHA_GOOGLE"
+          }
+        ]
+      }
+    },
+    {
       "id": "phone",
       "type": "USER_INPUT",
       "schema": {
@@ -16,61 +28,15 @@
         "required": [
           "phone"
         ]
-      }
-    },
-    {
-      "id": "captcha",
-      "type": "CHALLENGE",
-      "challengeType": "CAPTCHA",
-      "provider": "RECAPTCHA_GOOGLE",
-      "schema": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string"
+      },
+      "challenge": {
+        "options": [
+          {
+            "type": "OTP_SMS",
+            "provider": "REST"
           }
-        },
-        "required": [
-          "token"
         ]
       }
-    },
-    {
-      "id": "confirm-otp",
-      "type": "USER_INPUT",
-      "schema": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "minLength": 4,
-            "maxLength": 4
-          }
-        },
-        "required": [
-          "code"
-        ]
-      },
-      "integration": {
-        "type": "sync-rest",
-        "mapping": {
-          "phone": "$.stored.phone",
-          "code": "$.userInput.code"
-        },
-        "connectivity": {
-          "url": "${otp.url}",
-          "path": "/verify",
-          "method": "POST",
-          "headers": {
-            "X-Onboarding-ID": "${onboardingId}"
-          },
-          "payload": {
-            "phone": "${phone}",
-            "code": "${code}"
-          }
-        }
-      },
-      "maxAttempts": 3
     },
     {
       "id": "address",
@@ -146,15 +112,11 @@
   ],
   "transitions": [
     {
+      "from": "begin",
+      "to": "phone"
+    },
+    {
       "from": "phone",
-      "to": "captcha"
-    },
-    {
-      "from": "captcha",
-      "to": "confirm-otp"
-    },
-    {
-      "from": "confirm-otp",
       "to": "address"
     },
     {

@@ -4,11 +4,15 @@ internal object FlowValidator {
     fun validate(flow: Flow): List<String> =
         validateConnections(flow)
             .ifEmpty { validateSingleEntryStep(flow) }
+            .ifEmpty { validateStartStepIsFirst(flow) }
             .ifEmpty { validateNoCycles(flow) + validateAllStepsAreReachable(flow) }
 
     private fun validateConnections(flow: Flow): List<String> =
         buildList {
             addAll(this@FlowValidator.validateStepIdsAreUnique(flow))
+            addAll(this@FlowValidator.validateSingleStartStep(flow))
+            addAll(this@FlowValidator.validateStartStepHasNoInputOrChallenge(flow))
+            addAll(this@FlowValidator.validateChallengeTypesAreUniquePerStep(flow))
             addAll(this@FlowValidator.validateTransitionsConnectExistingSteps(flow))
             addAll(this@FlowValidator.validateTerminalStepsHaveNoOutgoingTransition(flow))
             addAll(this@FlowValidator.validateOtherStepsHaveOutgoingTransition(flow))
@@ -20,6 +24,35 @@ internal object FlowValidator {
             .filterValues { it.size > 1 }
             .keys
             .map { "duplicate step id '$it'" }
+
+    private fun validateSingleStartStep(flow: Flow): List<String> {
+        val startStepCount = flow.steps.count { it.type == START }
+        if (startStepCount == 1) return emptyList()
+
+        return listOf("a flow needs exactly one START step, found $startStepCount")
+    }
+
+    private fun validateStartStepHasNoInputOrChallenge(flow: Flow): List<String> =
+        flow.steps
+            .filter { it.type == START && (it.schema != null || it.challenge != null) }
+            .map { "START step '${it.id}' cannot have input or a challenge yet" }
+
+    private fun validateChallengeTypesAreUniquePerStep(flow: Flow): List<String> =
+        flow.steps.flatMap { step ->
+            step.challenge
+                ?.options
+                .orEmpty()
+                .groupBy { it.type }
+                .filterValues { it.size > 1 }
+                .keys
+                .map { "step '${step.id}' has more than one challenge option of type '$it'" }
+        }
+
+    private fun validateStartStepIsFirst(flow: Flow): List<String> {
+        if (flow.startStep.id in entryStepIds(flow)) return emptyList()
+
+        return listOf("START step '${flow.startStep.id}' must be the first step")
+    }
 
     private fun validateTransitionsConnectExistingSteps(flow: Flow): List<String> {
         val stepIds = flow.steps.map { it.id }.toSet()

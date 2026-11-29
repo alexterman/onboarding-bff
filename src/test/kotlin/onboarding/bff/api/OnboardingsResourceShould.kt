@@ -12,6 +12,7 @@ import io.restassured.response.ValidatableResponse
 import jakarta.inject.Inject
 import onboarding.bff.api.resources.OnboardingsResource
 import onboarding.bff.configs.PostgresTestResource
+import onboarding.bff.configs.RecaptchaTestResource
 import onboarding.bff.configs.RestAssuredTestResource
 import onboarding.bff.core.flow.FlowRegistry
 import onboarding.bff.core.flow.countRows
@@ -30,6 +31,7 @@ import java.util.UUID
 @QuarkusTest
 @QuarkusTestResource(RestAssuredTestResource::class)
 @QuarkusTestResource(PostgresTestResource::class)
+@QuarkusTestResource(RecaptchaTestResource::class)
 @TestHTTPEndpoint(OnboardingsResource::class)
 class OnboardingsResourceShould {
     @Inject
@@ -77,14 +79,14 @@ class OnboardingsResourceShould {
         ).isEqualTo(1)
 
         val phoneSubmitted = submit(jwt, "phone", """{"phone": "+37255512345"}""", 200)
-        assertThat(phoneSubmitted.extract().path<String>("nextStep.id")).isEqualTo("captcha")
+        assertThat(phoneSubmitted.extract().path<String>("nextStep.id")).isEqualTo("address")
 
-        completeSteps("captcha")
+        completeSteps("address")
 
         val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
-        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("confirm-otp")
+        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("pin")
 
-        val completed = submit(jwt, "confirm-otp", """{"code": "1234"}""", 200)
+        val completed = submit(jwt, "pin", """{"code": "1234"}""", 200)
         assertThat(completed.extract().path<String>("nextStep.type")).isEqualTo("COMPLETE_ONBOARDING")
         assertThat(completed.extract().path<String>("nextStep.payload.call.url")).isEqualTo("/api/v1/home")
         assertThat(completed.extract().path<String>("nextStep.payload.jwt")).isEqualTo("example-app-token")
@@ -92,12 +94,14 @@ class OnboardingsResourceShould {
             .isEqualTo(1)
         assertThat(
             dataSource.countRows(
-                "SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 1 AND status = 'COMPLETED' AND input ->> 'phone' = '+37255512345'",
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 1 " +
+                    "AND status = 'COMPLETED' AND input ->> 'phone' = '+37255512345'",
             ),
         ).isEqualTo(1)
         assertThat(
             dataSource.countRows(
-                "SELECT count(*) FROM step_submissions WHERE step_id = 'confirm-otp' AND status = 'COMPLETED' AND input ->> 'code' = '1234'",
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'pin' AND status = 'COMPLETED' " +
+                    "AND input ->> 'code' = '1234'",
             ),
         ).isEqualTo(1)
     }
@@ -106,9 +110,9 @@ class OnboardingsResourceShould {
     @CsvSource(
         "phone | - | {}",
         "phone | - | {\"phone\": 123}",
-        "confirm-otp | phone captcha | {}",
-        "confirm-otp | phone captcha | {\"code\": \"12\"}",
-        "confirm-otp | phone captcha | {\"code\": \"12345\"}",
+        "pin | phone address | {}",
+        "pin | phone address | {\"code\": \"12\"}",
+        "pin | phone address | {\"code\": \"12345\"}",
         delimiter = '|',
     )
     fun `reject submitting input that does not match the step schema`(
@@ -124,7 +128,9 @@ class OnboardingsResourceShould {
 
         assertThat(response.errorCode()).isEqualTo("INVALID_INPUT")
         assertThat(response.asMap()).doesNotContainKey("nextStep")
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(completedStepIds.size)
+        assertThat(
+            dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id <> 'begin'"),
+        ).isEqualTo(completedStepIds.size)
     }
 
     @Test
@@ -132,24 +138,26 @@ class OnboardingsResourceShould {
         // Given
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
         submit(jwt, "phone", """{"phone": "+37255512345"}""", 200)
-        completeSteps("captcha")
+        completeSteps("address")
 
         // When
         val resubmitted = submit(jwt, "phone", """{"phone": "+37255599999"}""", 200)
 
         // Then
-        assertThat(resubmitted.extract().path<String>("nextStep.id")).isEqualTo("captcha")
+        assertThat(resubmitted.extract().path<String>("nextStep.id")).isEqualTo("address")
         assertThat(
             post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200).extract().path<String>("nextStep.id"),
-        ).isEqualTo("captcha")
+        ).isEqualTo("address")
         assertThat(
             dataSource.countRows(
-                "SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 1 AND input ->> 'phone' = '+37255512345'",
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 1 " +
+                    "AND input ->> 'phone' = '+37255512345'",
             ),
         ).isEqualTo(1)
         assertThat(
             dataSource.countRows(
-                "SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 2 AND input ->> 'phone' = '+37255599999'",
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND submission_version = 2 " +
+                    "AND input ->> 'phone' = '+37255599999'",
             ),
         ).isEqualTo(1)
     }
@@ -158,25 +166,25 @@ class OnboardingsResourceShould {
     fun `reject submitting a step cancelled by resubmitting an earlier one`() {
         // Given
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
-        completeSteps("phone", "captcha", "confirm-otp")
+        completeSteps("phone", "address", "pin")
         submit(jwt, "phone", """{"phone": "+37255599999"}""", 200)
 
         // When
-        val response = submit(jwt, "confirm-otp", """{"code": "1234"}""", 409)
+        val response = submit(jwt, "pin", """{"code": "1234"}""", 409)
 
         // Then
         assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(4)
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id <> 'begin'")).isEqualTo(4)
     }
 
     @Test
     fun `reject submitting a step that is not the next step`() {
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
 
-        val response = submit(jwt, "confirm-otp", """{"code": "1234"}""", 409)
+        val response = submit(jwt, "pin", """{"code": "1234"}""", 409)
 
         assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isZero()
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id <> 'begin'")).isZero()
     }
 
     @Test
@@ -194,7 +202,7 @@ class OnboardingsResourceShould {
 
         // Then
         assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("phone")
-        assertThat(submitted.extract().path<String>("nextStep.id")).isEqualTo("captcha")
+        assertThat(submitted.extract().path<String>("nextStep.id")).isEqualTo("address")
         assertThat(startedAfterwards.extract().path<String>("nextStep.id")).isEqualTo("email")
         assertThat(
             dataSource.countRows(
@@ -214,9 +222,9 @@ class OnboardingsResourceShould {
 
     @ParameterizedTest
     @CsvSource(
-        "phone captcha | confirm-otp",
-        "phone captcha confirm-otp captcha | confirm-otp",
-        "phone captcha confirm-otp captcha captcha confirm-otp captcha phone | captcha",
+        "phone address | pin",
+        "phone address pin address | pin",
+        "phone address pin address address pin address phone | address",
         delimiter = '|',
     )
     fun `answer next step following the last valid completed step`(
@@ -247,7 +255,7 @@ class OnboardingsResourceShould {
 
     @ParameterizedTest
     @CsvSource(
-        "PERSONAL | phone captcha | confirm-otp | {\"code\": \"1234\"} | onboarding-completed | COMPLETED",
+        "PERSONAL | phone address | pin | {\"code\": \"1234\"} | onboarding-completed | COMPLETED",
         "REJECTED | - | phone | {} | onboarding-rejected | REJECTED",
         delimiter = '|',
     )
@@ -279,8 +287,44 @@ class OnboardingsResourceShould {
         assertThat(
             dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = '${expectedStatus.trim()}'"),
         ).isEqualTo(1)
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions"))
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id <> 'begin'"))
             .isEqualTo(completedStepIds.size + 1)
+    }
+
+    @Test
+    fun `complete the START step while starting an onboarding`() {
+        dataSource.insertFlow("start-only.json")
+
+        val started = post("", """{"type": "START_ONLY"}""", 200)
+
+        assertThat(started.extract().path<String>("nextStep.id")).isEqualTo("done")
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'begin' AND status = 'COMPLETED'",
+            ),
+        ).isEqualTo(1)
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'COMPLETED'")).isEqualTo(1)
+    }
+
+    @Test
+    fun `reject resubmitting the START step`() {
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+
+        val response = submit(jwt, "begin", "{}", 409)
+
+        assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(1)
+    }
+
+    @Test
+    fun `not complete a step with a challenge while challenges cannot be run`() {
+        dataSource.insertFlow("challenge-on-input-step.json")
+        val jwt = post("", """{"type": "CHALLENGED"}""", 200).extract().path<String>("session.jwt")
+
+        val response = submit(jwt, "phone", "{}", 501)
+
+        assertThat(response.errorCode()).isEqualTo("NOT_IMPLEMENTED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id <> 'begin'")).isZero()
     }
 
     @Test

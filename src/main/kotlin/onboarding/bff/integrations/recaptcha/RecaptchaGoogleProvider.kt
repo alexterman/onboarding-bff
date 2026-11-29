@@ -43,14 +43,12 @@ class RecaptchaGoogleProvider(
         step: StepDefinition,
         userInput: ObjectNode,
     ): ChallengeResult {
+        logger.debug { "verify [stepId: ${step.id}, inputFields: ${userInput.fieldNames().asSequence().toList()}]" }
         val token = userInput.path("token").asText()
-        if (token.isEmpty()) return failed(details().put("invalidReason", "MISSING"))
+        val result = if (token.isEmpty()) failed(details().put("invalidReason", "MISSING")) else assess(step, token)
+        logger.debug { "verify returns $result" }
 
-        return try {
-            toResult(createAssessment(token))
-        } catch (e: ApiException) {
-            toResult(step, e)
-        }
+        return result
     }
 
     @PreDestroy
@@ -64,11 +62,21 @@ class RecaptchaGoogleProvider(
         clientSettings.setTransportChannelProvider(connection.transportChannelProvider())
         clientSettings
             .createAssessmentSettings()
-            .setRetryableCodes(emptySet<StatusCode.Code>())
+            .setRetryableCodes(emptySet())
             .setSimpleTimeoutNoRetriesDuration(config.timeout())
 
         return RecaptchaEnterpriseServiceClient.create(clientSettings.build())
     }
+
+    private fun assess(
+        step: StepDefinition,
+        token: String,
+    ): ChallengeResult =
+        try {
+            toResult(createAssessment(token))
+        } catch (e: ApiException) {
+            toResult(step, e)
+        }
 
     private fun createAssessment(token: String): Assessment {
         val settings = configuredSettings()

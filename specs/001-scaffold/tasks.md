@@ -1,6 +1,8 @@
 # Tasks — Feature 001: Scaffold
 
-**Status:** Ready for implementation review. **Scope:** Scaffold only; do not implement onboarding flow behavior in this milestone.
+> Historical record of the delivered scaffold (2026-11-17). For the current state see the [README](../../README.md) and [feature 002](../002-flow-engine-mvp/spec.md).
+
+**Status:** Delivered. **Scope:** Scaffold only; do not implement onboarding flow behavior in this milestone.
 
 **References:** `plan.md`, `spec.md`, and shared product requirements under `../../docs/`.
 

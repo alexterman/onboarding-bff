@@ -44,7 +44,7 @@ As an integrator, I configure a customer-owned REST connector that starts backgr
 ### US5 — Abuse protection (P1)
 As an operator, I can protect public pre-login endpoints against automated fake sessions, OTP/SMS bombing, brute force, and provider-cost amplification.
 
-- Before the *first* and every subsequent SMS/OTP delivery, the server enforces the configured anti-bot policy (default: require a verified CAPTCHA/bot token), independent of session or source IP novelty.
+- Before an SMS or OTP delivery, the server enforces the configured anti-bot policy (such as a passed CAPTCHA challenge), independent of session or source IP novelty.
 - Rate limits apply simultaneously to destination phone number, session, IP/network/device signals where available, and global/provider budgets. A fresh session or IP cannot reset destination or global limits.
 - Failed verification guesses are counted separately from OTP sends, and codes are short-lived and single-use.
 - Exceeded limits throttle or reject; avoid automatic long phone-number lockouts that attackers could deliberately trigger.
@@ -72,7 +72,7 @@ As an operator/integrator, I can observe step transitions and consume lifecycle/
 - **FR-021** A step has an input schema (possibly empty), output schema (possibly empty), and optional processing action. The same input type may be stored without further verification or checked immediately/later via synchronous or asynchronous integrations.
 - **FR-022** V1 supports a **forward-only flow graph** with conditional branching. No backward edges, loops, or switching into separate subflows in v1. A runtime `WAITING` status is **not** a separate business-defined step.
 - **FR-023** The engine orchestrates the **entire onboarding journey**, including eligibility decisions, customer choices, provisioning, and terminal completion/rejection; it is not limited to collecting customer data.
-- **FR-012** Apply mandatory server-side anti-abuse checks before costly external operations; CAPTCHA/bot verification MUST be configurable as required for every OTP request, including the first request from a new session/IP. The initial OTP policy MUST require it. Default provider is Cloudflare Turnstile, via a replaceable provider adapter; thresholds remain configurable. See `../../docs/security-requirements.md`.
+- **FR-012** Apply mandatory server-side anti-abuse checks before costly external operations; CAPTCHA/bot verification MUST be configurable on the flow so that no OTP is sent to an unverified client, including the first request from a new session/IP. The first provider is Google reCAPTCHA Enterprise, behind a replaceable provider interface; thresholds remain configurable. See `../../docs/security-requirements.md`.
 
 ### Requirements documented in earlier architecture discussion — reconfirm scope
 
@@ -87,7 +87,7 @@ As an operator/integrator, I can observe step transitions and consume lifecycle/
 ### Security requirements — OTP and resource abuse (P1)
 
 - **SEC-001** Treat every public client and pre-auth API request as untrusted; enforce session authorization and permissible step transitions on the server.
-- **SEC-002** Evaluate admission policy before creating expensive durable work or calling chargeable services (SMS, KYC, provisioning). For SMS OTP, default to server-verified CAPTCHA/bot challenge on *every send*, including the first request. Support conditional CAPTCHA policies later; never rely on IP/session reputation alone.
+- **SEC-002** Evaluate admission policy before creating expensive durable work or calling chargeable services (SMS, KYC, provisioning). For SMS and email OTP, require a server-verified CAPTCHA/bot challenge earlier in the flow; whether every resend needs a fresh one is open. Never rely on IP/session reputation alone.
 - **SEC-003** Use overlapping server-side throttles and quotas for destination phone (normalized), session, IP/network, device signals when available, and global/provider spend/concurrency. New session/IP MUST NOT bypass destination/global protection. Thresholds are configurable, not universal constants.
 - **SEC-004** Enforce resend cooldowns and progressive throttling; do not automatically impose long phone-number lockouts that an attacker can weaponize against legitimate customers.
 - **SEC-005** OTPs MUST be generated server-side, stored as non-plaintext verifier material, expire rapidly, and be single-use. Track send quotas and failed verification attempts independently.
@@ -99,46 +99,47 @@ As an operator/integrator, I can observe step transitions and consume lifecycle/
 
 - **SEC-011** Support configurable server-defined honeypot fields in public onboarding forms; reject or challenge unexpected nonempty values before advancing a step or triggering costly operations, with protections against autofill/accessibility false positives.
 - **SEC-012** Support configurable minimum elapsed time from server-side step availability to submission; too-fast submissions MUST be blocked or challenged before costly actions. Do not trust client-reported timing.
-- **SEC-013** Support different CAPTCHA experiences/providers (image selection, checkbox, passive/invisible) behind server-side validation; default initial OTP policy stays mandatory.
+- **SEC-013** Support different CAPTCHA experiences/providers (image selection, checkbox, passive/invisible) behind server-side validation.
 
 Security rationale, configuration knobs, and unresolved choices: `../../docs/security-requirements.md`.
 
 ## Business-defined step examples
 
 - Personal information screen: name, address, gender, and other fields; store for subsequent steps, without requiring an immediate external verification.
-- Phone or email collection screen: store submitted contact information; an optional configured completion action initiates OTP delivery after anti-abuse checks. A separate verification step presents a code field.
+- Phone or email collection screen: store submitted contact information; a challenge on the same step sends a code and verifies it before the step completes.
 - Document-upload screen: accept passport, driving license, or other files; validation may execute now (sync or async) or in a later step.
 - National identifier screen: BSN, SSN, etc.; verification may be sync or async based on the integration.
 - System step without a customer-facing screen: issue a risk assessment or provisioning action; it may continue immediately or enter `WAITING`.
 
-A business screen containing 15 fields is one step; a one-field BSN screen is also one step. For phone verification, the agreed model uses **two business steps**: collect phone number, then verify a user-entered SMS code. The mobile app communicates only with the onboarding API. The engine can invoke a configured REST OTP provider to initiate delivery after phone collection and validate the code when the verification form is submitted. No direct mobile-to-provider integration or client-provided verification JWT is required for this pattern.
+A business screen containing 15 fields is one step; a one-field BSN screen is also one step. For phone verification, the agreed model is **one business step with an OTP challenge**: the customer submits the number, the app initiates the challenge and confirms it with the received code. The mobile app communicates only with the onboarding API. No direct mobile-to-provider integration or client-provided verification JWT is required.
 
 ## Example journey (illustrative, not normative)
 
 Choose service -> phone OTP -> additional questions -> risk command -> wait for assessment -> select eligible product -> create CRM entity -> create account -> issue virtual card -> complete.
 
-### Phone verification acceptance criteria (current design)
+### Phone verification acceptance criteria (revised 2026-11-29)
 
-- Customer submits a phone number to the onboarding API. The engine stores it, advances to an **explicit CAPTCHA step** and validates that step with the configured provider. Only after the CAPTCHA step completes does it reach the OTP-send action, still subject to rate limits and SMS budgets, before the code-entry verification step.
-- The verification step exposes a code input schema to the mobile client. The mobile calls only the onboarding API, which invokes the configured REST verifier with explicitly mapped data (submitted code, stored phone number, authorized context).
-- On successful verification, store only allowlisted provider output, complete the step and advance according to the configured flow.
-- On an invalid code, the same verification step can be returned with an error and the remaining allowed attempts. Exceeding the configured maximum can fail or terminate onboarding according to policy; avoid exploitable blanket phone-number lockouts.
-- A generic HTTP 4xx is not automatically a terminal business rejection: provider-specific response mappings distinguish invalid input/attempt limits, denial and authentication/configuration faults.
-- Transient HTTP 5xx / network failures use bounded, configurable retries with safe backoff; exhaustion is a technical error and must not silently be treated as business denial. Retries must account for side-effect/idempotency safety.
-- Do not blindly forward request headers or arbitrary external response fields to the client. All outbound inputs, headers, credentials and exposed output attributes are allowlisted/mapped; never expose secrets.
+Details, errors and limits are in the [challenge design](challenge-design.md).
+
+- The customer submits a phone number. The engine validates it and keeps the step `PENDING` with a new `challengeId`.
+- The app initiates the challenge with one of the offered types. The provider sends only to the number in the saved input, subject to its send limits and SMS budgets.
+- The app confirms with the proof through the onboarding API. When it passes, the step completes and the flow advances.
+- A wrong proof answers 400 `CHALLENGE_FAILED` and the step stays pending. The provider owns attempt limits; when they run out the step fails with 400 `CHALLENGE_EXPIRED`. Avoid exploitable blanket phone-number lockouts.
+- A technical error answers 503 `CHALLENGE_UNAVAILABLE`, or passes the step through when the flow sets `passThroughOnTechnicalError`.
+- Do not blindly forward request headers or arbitrary external response fields to the client. Outbound inputs, headers, credentials and exposed output attributes are allowlisted or mapped; never expose secrets.
 
 ### Agreed step action model (2026-11-15)
 
 - A business step defines its input/output and optionally an external action; a pure storage step requires no external call.
 - REST actions invoke a configured, allowlisted endpoint synchronously; async actions invoke a configured customer-owned **REST connector**, persist its polling ID, and poll that REST connector until completion while the step is in durable `WAITING` state. Broker integration is outside the engine.
-- A step may initiate a configured action when its customer input is successfully submitted (e.g., send OTP after collecting phone), subject to security gates.
+- A step may initiate a configured action when its customer input is successfully submitted and any challenge on it has passed.
 - Steps evaluate forward-only transitions on completion, using appropriately scoped/mapped integration outputs; no arbitrary client-supplied integration URLs or unfiltered response propagation.
 - The flow must support a successful and an unsuccessful ending, each a terminal step. On completion the app receives `nextStep.type = COMPLETE_ONBOARDING`; on rejection `nextStep.type = REJECT_ONBOARDING`. Both are HTTP 200 with a generic flow-defined `payload` telling the app or user what to do next.
 
 ## Non-goals / not decided
 
 - A mandatory Temporal workflow per signup is **not** a decision.
-- No commitment yet to a specific language, database, or WAF. The core engine does not need to choose or implement a message broker. Cloudflare Turnstile is the initial default CAPTCHA integration, not a permanent dependency.
+- The core engine does not need to choose or implement a message broker. No commitment to a specific WAF. The CAPTCHA provider is replaceable, not a permanent dependency. (Language and database are decided: see the decision log.)
 - No requirement that all adapters be configurable without any code.
 - `COMPLETED` represents successful completion of the configured end-to-end onboarding journey, including any configured provisioning activities. The earlier data-collection-only scope is superseded by this decision.
 
@@ -157,23 +158,22 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 
 - The client interacts with **only the onboarding API**, which controls and validates step progression.
 - Step submission request has `stepId`, `session`, `userInput` (a JSON object conforming to the previously returned complete step schema), and `additionalAttributes` (customer-defined dynamic integration attributes).
-- Successful response contains `session` (refreshed JWT), `nextStep` (the complete JSON Schema for a form, a `WAIT` instruction, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`), and `additionalAttributes`.
+- Successful response contains `session` (refreshed JWT), `nextStep` (the complete JSON Schema for a form, a pending challenge, a `WAIT` instruction, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`), and `additionalAttributes`.
 - No top-level `status`; JWT `exp` is not duplicated as `expiresAt`. Session renewal uses bounded sliding expiry; issuer/claims and concurrent refresh policy remain open.
-- `additionalAttributes` can travel in either direction for configured integrations; only explicitly mapped, permitted outputs are exposed. Client input is never automatically trusted.
+- `additionalAttributes` is free-form and can travel in either direction. The engine passes request values to integrations and challenge providers without reading them; only explicitly mapped, permitted outputs are returned. Client input is never automatically trusted.
 - Business rejection is a `REJECT_ONBOARDING` step. Unrecoverable technical failures return a **different error payload** with HTTP error status and **no `nextStep`**; incorrect OTP can remain a recoverable validation error on the same step.
 - `WAIT` is a response indicating an async operation is incomplete, with optional `retryAfterSeconds`. The app polls the next-step endpoint.
 - No mandatory step execution ID / idempotency key at this stage; duplicate-submission specifics deferred.
 - Integration request/response mapping belongs in internal company flow configuration, not mobile-facing step schema. See `contracts/README.md`.
 
 
-### Agreed forward branching expression (2026-11-15)
+### Forward branching expression
 
-- A step's `next` may be a plain target step ID for unconditional progression, or an `if` / `then` / `else` object for conditional forward progression.
-- Conditions use **CEL (Common Expression Language)**, evaluated against server-controlled step results, not arbitrary executable code.
-- Example: `{"next":{"if":"result.score >= 70","then":"premium-account","else":"standard-account"}}`.
+- Transitions are declared at flow level as `from`, `to` and an optional `when` condition. A transition without `when` is unconditional.
+- Conditions use **CEL (Common Expression Language)**, evaluated against server-controlled step results, not arbitrary executable code. Example: `{"from":"risk","to":"onboarding-completed","when":"result.score >= 70"}`.
 - Validate and compile CEL conditions when loading a versioned flow definition, instead of reparsing them on each request.
-- All referenced target steps must exist and move forward; loops/backward transitions remain out of scope for v1.
-- Invalid OTP attempts, integration retries, and async timeouts are execution/error policies, not necessarily branching transitions.
+- All referenced steps must exist and move forward; loops and backward transitions remain out of scope for v1.
+- Invalid OTP attempts, integration retries and async timeouts are execution or error policies, not necessarily branching transitions.
 - The exact CEL library is **not yet selected**.
 
 ### Async correlation and integration propagation (agreed 2026-11-15)
@@ -217,21 +217,21 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 
 ### Flow example decisions (2026-11-16)
 
-- A flow JSON definition MUST have exactly one step with no incoming transition; that step is the entry step. The engine MUST NOT infer the entry step from array ordering.
+- A flow JSON definition MUST have exactly one `START` step, which is the only step with no incoming transition. The engine MUST NOT infer the entry step from array ordering.
 - Step submission history uses the field name `submission_version` (integer, incremented per submission attempt for that step within an onboarding). This is distinct from flow/schema definition versioning and database migration versions.
-- CAPTCHA/bot verification MUST be enforced before initiating SMS **or email OTP/verification delivery** in the example onboarding flow, including the first attempt. The backend enforces the gate; frontend display alone is insufficient.
+- CAPTCHA/bot verification MUST be enforced before initiating SMS **or email OTP/verification delivery**, including the first attempt. The backend enforces it; frontend display alone is insufficient.
 
-## Agreed flow progression and CAPTCHA step semantics (2026-11-16)
+## Flow progression and challenges (revised 2026-11-29)
 
 - **FR-FLOW-001:** A single resolver MUST determine what step to return from the configured flow and the persisted state/completion history; it MUST reject submissions that violate the allowed sequence.
-- **FR-FLOW-002:** CAPTCHA MUST be an explicit configured step, returned through ordinary `nextStep`, validated with the configured provider server-side, then recorded as completed. No second security service dynamically selects or inserts CAPTCHA as `nextStep`.
-- **FR-FLOW-003:** If CAPTCHA is required at two points, the flow definition MUST contain two corresponding step occurrences (distinct IDs). CAPTCHA tokens are verified when the relevant step is submitted; later token expiration does not revoke a verified completed step.
-- **FR-FLOW-004:** Protected SMS/email integrations in the example flow MUST be reached only via the configured path containing completed CAPTCHA steps, while rate limits and spending caps remain separately enforced.
+- **FR-FLOW-002:** A challenge MUST be part of a `START` or input step, offered through the ordinary `nextStep` and verified server-side. The step is completed only after it. No second security service selects or inserts a step.
+- **FR-FLOW-003:** Each submission of a step with a challenge needs its own challenge. Later token expiry does not revoke a completed step.
+- **FR-FLOW-004:** Protected SMS/email delivery MUST be reachable only after a CAPTCHA challenge earlier in the flow, while rate limits and spending caps remain separately enforced.
 - **FR-FLOW-005:** On an incomplete async step the resolver returns `WAIT`; no forward transition is taken before successful completion.
 
-**Illustrative sequence:** `collect-phone → captcha-before-sms → send-sms → verify-phone → collect-address`. A second send later in the journey may use `captcha-before-second-send` as another explicit step.
+**Illustrative sequence:** `begin (START, CAPTCHA) → phone (OTP challenge) → address → risk`.
 
-**Decided:** Transitions are declared separately at the flow level; the `steps` array describes step behavior.
+Transitions are declared separately at the flow level; the `steps` array describes step behavior.
 
 ### Optional step integration (agreed 2026-11-16)
 - **FR-INT-001:** Every step defines its user-facing input using a JSON Schema where applicable. `integration` is **optional**; steps without an external call omit it entirely.
@@ -239,14 +239,12 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 - **FR-INT-003:** The client receives the step schema, not internal integration configuration.
 
 
-## OTP initiation and confirmation — latest agreed model (2026-11-16)
+## Step types and challenges (revised 2026-11-29)
 
-- The mobile-facing step types are `USER_INPUT`, `CHALLENGE`, `WAIT`, `COMPLETE_ONBOARDING` and `REJECT_ONBOARDING`; internal integration configuration is never returned as a mobile-facing `INTERNAL` step.
-- `initiate-otp` is a **`CHALLENGE`** step: invoking it initiates OTP delivery using its optional configured `sync-rest` integration, subject to a previously completed explicit CAPTCHA step and independent rate/cost limits. On successful initiation, the resolver returns the next configured step.
-- `confirm-otp` is a **`USER_INPUT`** step: its complete JSON Schema describes the entered code; submitting it triggers its optional configured `sync-rest` verification integration. It advances only on successful verification.
-- They are two separate steps, with transitions at the flow level. `integration` is optional for all steps and, when present, defines `type`, `mapping`, and `connectivity`.
-- Illustrative sequence: `phone (USER_INPUT) → captcha (CHALLENGE) → initiate-otp (CHALLENGE) → confirm-otp (USER_INPUT) → address (USER_INPUT) → risk`.
-- Earlier descriptions of `send-sms` as an app-facing `INTERNAL` step, and of `confirm-otp` as `CHALLENGE`, are superseded. Exact semantics for how an app initiates a challenge step without duplicating the send on retries remain a detailed-design question.
+- Step types are `START`, `USER_INPUT`, `INTERNAL`, `COMPLETE_ONBOARDING` and `REJECT_ONBOARDING`. `INTERNAL` is never shown to the mobile app; `WAIT` is a response, not a step type.
+- A `START` or `USER_INPUT` step can have a `challenge`: the `options` (`type`, `provider`) the user chooses from, and `passThroughOnTechnicalError`.
+- A challenge takes two calls, initiate and confirm. See the [challenge design](challenge-design.md).
+- `integration` is optional and, when present, defines `type`, `mapping` and `connectivity`. On a step with both, the challenge runs first.
 
 ### Async risk resolution into a terminal step (agreed)
 
@@ -254,9 +252,9 @@ When an async risk step is waiting, the mobile continues polling the next-step e
 
 ## Canonical flow example (agreed conceptual baseline)
 
-The authoritative example is `examples/flow.json` with documented assumptions in `examples/README.md`. Separate flow-level transitions, explicit CAPTCHA challenge, `initiate-otp` challenge with send-SMS REST call, `confirm-otp` user input with verify REST call, address before async risk, and terminal completion/rejection. Configured integration is invoked when its step is executed. Exact connector request/response mapping details remain implementation design, not architecture blockers.
+The authoritative example is `examples/flow.json` with documented assumptions in `examples/README.md`: `START` with a CAPTCHA challenge, phone input with an OTP challenge, address, an internal async risk step, then completion or rejection. Exact connector request/response mapping details remain implementation design, not architecture blockers.
 
 ## Future enhancement candidates (not in v1 scope)
 
-- **Flow visualization:** Render the configured flow as a diagram showing business steps, explicit CAPTCHA/OTP challenges, integrations, and CEL conditional transitions; optionally overlay live session progress. Visualization is a potential future feature, **not a v1 requirement**.
+- **Flow visualization:** Render the configured flow as a diagram showing business steps, CAPTCHA/OTP challenges, integrations, and CEL conditional transitions; optionally overlay live session progress. Visualization is a potential future feature, **not a v1 requirement**.
 - **Live flow editing/publishing:** Consider editing and publishing flows without redeployment in a later release. **V1 loads flows on demand; a new version is used by new onboardings within the cache lifetime, without a restart.**

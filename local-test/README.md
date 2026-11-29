@@ -1,6 +1,6 @@
 # Local end-to-end test
 
-Runs a two-step onboarding: first name, last name, completed. Run the commands from the project root.
+Runs a two-step onboarding: first name, last name, completed. The flow begins with a `START` step, which completes during the start request. Run the commands from the project root.
 
 ## 1. Start the service
 

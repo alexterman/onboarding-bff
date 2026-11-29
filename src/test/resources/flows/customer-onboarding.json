@@ -4,6 +4,10 @@
   "version": 1,
   "steps": [
     {
+      "id": "begin",
+      "type": "START"
+    },
+    {
       "id": "phone",
       "type": "USER_INPUT",
       "schema": {
@@ -19,24 +23,22 @@
       }
     },
     {
-      "id": "captcha",
-      "type": "CHALLENGE",
-      "challengeType": "CAPTCHA",
-      "provider": "RECAPTCHA_GOOGLE",
+      "id": "address",
+      "type": "USER_INPUT",
       "schema": {
         "type": "object",
         "properties": {
-          "token": {
+          "street": {
             "type": "string"
           }
         },
         "required": [
-          "token"
+          "street"
         ]
       }
     },
     {
-      "id": "confirm-otp",
+      "id": "pin",
       "type": "USER_INPUT",
       "schema": {
         "type": "object",
@@ -50,27 +52,7 @@
         "required": [
           "code"
         ]
-      },
-      "integration": {
-        "type": "sync-rest",
-        "mapping": {
-          "phone": "$.stored.phone",
-          "code": "$.userInput.code"
-        },
-        "connectivity": {
-          "url": "${otp.url}",
-          "path": "/verify",
-          "method": "POST",
-          "headers": {
-            "X-Onboarding-ID": "${onboardingId}"
-          },
-          "payload": {
-            "phone": "${phone}",
-            "code": "${code}"
-          }
-        }
-      },
-      "maxAttempts": 3
+      }
     },
     {
       "id": "onboarding-completed",
@@ -86,15 +68,19 @@
   ],
   "transitions": [
     {
+      "from": "begin",
+      "to": "phone"
+    },
+    {
       "from": "phone",
-      "to": "captcha"
+      "to": "address"
     },
     {
-      "from": "captcha",
-      "to": "confirm-otp"
+      "from": "address",
+      "to": "pin"
     },
     {
-      "from": "confirm-otp",
+      "from": "pin",
       "to": "onboarding-completed"
     }
   ]

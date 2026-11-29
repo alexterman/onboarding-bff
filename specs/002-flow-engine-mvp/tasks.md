@@ -19,7 +19,7 @@
 - [ ] **M010** Implement bounded sliding session JWT refresh, expiry and secure data cleanup.
 - [x] **M011** Record reaching a terminal step on the onboarding (`COMPLETED` / `REJECTED`) and refuse further submissions with 409 `STEP_NOT_ALLOWED`, plus end-to-end REST Assured/Testcontainers tests. Terminal steps are returned as HTTP 200 with their generic `payload`.
 - [ ] **M013** Harden CAPTCHA (later): send the user's IP address and user agent with the assessment, reject tokens created before the challenge was initiated, and check the token's website host name.
-- [ ] **M014** Flow format: require exactly one first `START` step; add the `challenge` block (`options` with `type` and `provider`, `passThroughOnTechnicalError`) to `START` and input steps; remove the `CHALLENGE` step type; update the flow schema, validation, examples and fixtures.
+- [x] **M014** Flow format: require exactly one first `START` step; add the `challenge` block (`options` with `type` and `provider`, `passThroughOnTechnicalError`) to `START` and input steps; remove the `CHALLENGE` step type; update the flow schema, validation, examples and fixtures. Until M016 submitting a step with a challenge answers 501; until M017 a `START` step with input or a challenge is invalid. `START` completes in the start request and cannot be resubmitted.
 - [ ] **M015** Encrypted session (JWE, AES-256-GCM) with its own secret, for every request.
 - [ ] **M016** Two-phase challenges on input steps: `PENDING` steps with `challenge_id` on `step_submissions`, initiate and confirm endpoints, the new provider interface and outcomes, and the reCAPTCHA provider moved to it. Stop saving failed attempts.
 - [ ] **M017** `START` step: nothing saved until it completes, state in the session, refusal of resubmit and late initiate, repeated confirm with the same proof only, concurrent confirms.
@@ -31,7 +31,7 @@ Agreed 2026-11-29. The full design, sequence diagrams, example messages, errors 
 
 ## CAPTCHA challenge plan (M004, M005, M006)
 
-Delivered. Parts of it will be replaced by M014 to M018.
+Delivered, kept as a record. M014 removed the `CHALLENGE` step type, so CAPTCHA runs again with M016, as described in the [challenge design](../../docs/challenge-design.md).
 
 Agreed 2026-11-29. Replaces the earlier Turnstile choice (ADR-012) and, for in-house providers, the rule that provider settings live only in flow JSON.
 

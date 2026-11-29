@@ -1,5 +1,7 @@
 # Scaffold acceptance gate — Feature 001 (T013)
 
+> Historical record of the delivered scaffold (2026-11-17). For the current state see the [README](../../README.md) and [feature 002](../002-flow-engine-mvp/spec.md).
+
 **Run:** 2026-11-17, from a fresh `git clone` of commit `c1be1b0` ("task 012"), JDK 25, Podman.
 
 | Gate item | Result | Evidence |

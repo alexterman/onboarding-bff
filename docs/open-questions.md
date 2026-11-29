@@ -7,7 +7,7 @@
 3. **Logical ownership:** Does the JSON interpreter drive *all* steps (current direction) with Temporal optional only for specialized async execution, or is a durable orchestrator part of the core?
 4. **Step definitions:** RESOLVED: a step is a business-defined unit, with one or many fields, optional action, sync/async execution and forward-only branches; `WAITING` is a state, not a step kind. OPEN: full JSON grammar; conditional `next` is AGREED as plain step ID or CEL `if`/`then`/`else` targeting forward steps. DECIDED: phone entry and phone verification are two business steps; mobile submits the OTP code to onboarding API, which invokes configured REST verifier; earlier client JWT approach superseded.
 5. **Flow evolution:** DECIDED 2026-11-28: an onboarding stays on the flow it started with (task M012, done). OPEN: migrating onboardings in progress.
-6. **OTP integration details:** Which REST response mapping/error codes, resend/attempt-count contract, and provider authentication convention should be required? **Async lifecycle:** RESOLVED at conceptual level: start a customer-owned REST connector, store a polling ID, backend polls and completes the waiting step. OPEN: authentication, retries, timeout, pending-response contract, and handling late poll responses.
+6. **OTP integration details:** RESOLVED: challenge providers own codes, resends and attempt counts (see the [provider contract](challenge-provider-contract.md)). OPEN: settings, response mapping and authentication of the generic `REST` provider (M007). **Async lifecycle:** RESOLVED at conceptual level: start a customer-owned REST connector, store a polling ID, backend polls and completes the waiting step. OPEN: authentication, retries, timeout, pending-response contract, and handling late poll responses.
 7. **Customer edits (RESOLVED):** App Back navigation may revisit completed steps even though configured flow edges are forward-only. Resubmitting creates a new attempt, invalidates all subsequent steps/results, and re-resolves forward. **OPEN:** Define a configurable point-of-no-return boundary preventing edits before irreversible side effects (e.g., account provisioning); exact representation and handling are pending.
 8. **Integration scope:** All core external actions use REST, including customer-owned bridges to Kafka/other brokers. OPEN: allowlisting/SSRF controls, connector auth and deployment.
 9. **Security and governance:** Session token/binding design, rate limits, consent, PII retention, audit trail, tenant isolation and regulatory requirements.
@@ -18,12 +18,13 @@
 - Date, question, decision, alternatives, rationale, implications.
 - Update `spec.md` first, then `plan.md`, contracts, tests, and tasks.
 
-## Security policy configuration (open)
+## Security policy configuration
 
-- Cloudflare Turnstile is selected as initial default; define provider-adapter contract, credentials handling, and exact policy format (default MUST protect every OTP send).
-- Choose budget, destination and global rate-limit thresholds using actual traffic and provider pricing.
-- Choose counter store and consistency model under distributed concurrent requests.
-- Define safe customer recovery when throttled without allowing attackers to force long phone lockouts.
+- RESOLVED 2026-11-29: Google reCAPTCHA Enterprise is the first CAPTCHA provider, behind a replaceable provider interface.
+- OPEN: must every OTP send, including resends and resubmissions, need a fresh CAPTCHA? The earlier policy required it. With challenges inside steps, a CAPTCHA on `START` or on an earlier step is passed once, and a step offers its challenge options as alternatives.
+- OPEN: budget, destination and global rate-limit thresholds, using actual traffic and provider pricing.
+- OPEN: counter store and consistency model under distributed concurrent requests.
+- OPEN: safe customer recovery when throttled without allowing attackers to force long phone lockouts.
 
 11. **RESOLVED — Public terminal contract (revised 2026-11-19):** the ending is a terminal step, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`, returned as HTTP 200 `nextStep` with a generic `payload`.
 
@@ -31,7 +32,9 @@
 
 **Resolved:** `session.jwt` refreshed on successful calls; `stepId`, `userInput` object and request/response `additionalAttributes`; full step JSON Schema in `nextStep`; `WAIT` and optional polling interval; `COMPLETE_ONBOARDING`; independent error response; internal integration mappings; no duplicated expiry/status fields.
 
-**Still open:** JWT issuance, expiration bounds, concurrent refresh behavior; concrete HTTP endpoint definitions and error codes; full async envelopes; JSON Schema dialect; duplicate submission/idempotency (explicitly deferred). See `specs/002-flow-engine-mvp/contracts/README.md`.
+**Resolved since:** endpoint paths and error codes are in the [OpenAPI contract](../src/main/resources/META-INF/openapi.yaml) and the README.
+
+**Still open:** expiration bounds and concurrent refresh behavior; full async envelopes; JSON Schema dialect; duplicate step submission/idempotency (explicitly deferred; repeated challenge confirmation is decided in the [challenge design](challenge-design.md)). See `specs/002-flow-engine-mvp/contracts/README.md`.
 
 ## Async correlation — decision update (2026-11-15)
 
@@ -46,7 +49,7 @@
 **Open implementation details:** Cleanup scheduling, JWT/session expiry synchronization, whether polling during WAIT extends the session, and separately mandated legal/audit retention.
 
 ## Multiple flow types
-**Agreed:** Concurrent flow definitions, each with a business `type`; the client app supplies `type` in the start request. The engine is industry-agnostic, not bank-specific. **Open:** Server-side validation/authorization of requested type and handling multiple active definitions of the same type.
+**Agreed:** Concurrent flow definitions, each with a business `type`; the client app supplies `type` in the start request, and a new onboarding uses the highest valid version of that type. The engine is industry-agnostic, not bank-specific. **Open:** Server-side authorization of the requested type.
 
 ## Async REST connector — pending response (OPEN, 2026-11-15)
 
@@ -55,21 +58,14 @@ The start endpoint returns a polling ID. Subsequent polls must distinguish pendi
 
 ## Flow JSON baseline — decisions (2026-11-16)
 
-**Resolved:** The start step is derived: the single step with no incoming transition. Step history uses integer `submission_version`. Require CAPTCHA before sending SMS or email verification codes/links; further bot policy optimization is later.
+**Resolved:** Every flow has one `START` step, the only step with no incoming transition. Step history uses integer `submission_version`.
 
-## Resolved — CAPTCHA and flow progression (2026-11-16)
+## Resolved — challenges and flow progression (revised 2026-11-29)
 
 - One flow resolver is responsible for the next step, from JSON configuration and persisted step history.
-- CAPTCHA is a normal explicit step, possibly repeated at distinct points with distinct IDs; completion is recorded after server-side provider verification.
-- No hidden injection of CAPTCHA steps by another progression controller. Independent rate/spend controls are retained.
-
-**RESOLVED:** Transitions are a separate flow-level `transitions` collection.
-
-
-### Latest OTP decision and remaining detail (2026-11-16)
-
-**Decided:** `initiate-otp` = `CHALLENGE`; `confirm-otp` = `USER_INPUT`, both with optional REST integrations; no `INTERNAL` type exposed to the mobile.
-**Detailed design still open:** precise invocation/acknowledgment contract for OTP initiation and protection against repeat sends during retry/polling.
+- Challenges exist only inside a step, with separate initiate and confirm calls; there is no CAPTCHA or OTP step type. See the [challenge design](challenge-design.md).
+- Transitions are a separate flow-level `transitions` collection.
+- No hidden injection of steps by another progression controller. Independent rate and spend controls are retained.
 
 ## Architecture review closure — 2026-11-16
 

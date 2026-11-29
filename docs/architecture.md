@@ -39,15 +39,16 @@ The **business designer determines step boundaries** (one screen with one or man
 
 Internet traffic -> gateway/admission -> authorized onboarding API -> flow engine -> allowlisted integrations. No client-selected arbitrary URL/activity; all transitions validated against the pinned flow version. OTP-based identity/access proof and CAPTCHA/bot resistance are different controls.
 
-## Phone collection + verification example (current agreed direction)
+## Phone collection + verification example
 
-1. `collect-phone`: API returns phone input schema; mobile submits phone; engine stores it.
-2. `captcha-before-sms`: explicit CAPTCHA business-flow step; client completes the configured challenge, engine validates the token server-side and records completion.
-3. `send-sms`: configured OTP-send REST action, reached only after the CAPTCHA step is completed; independent rate limits and quotas still apply.
-4. `verify-phone`: API returns code-entry input schema; mobile displays code entry, submits code **only to onboarding API**.
-5. The engine maps the code + stored phone + authorized context to the configured REST validation service. It does not forward arbitrary incoming headers.
-6. Success completes verification and advances. Mapped `INVALID_CODE` returns the same step with an error and attempt budget; exhausted attempts may end/lock the onboarding subject to policy. Transient technical failures use bounded retries and separate failure handling.
-7. Only selected output attributes are retained/exposed. The mobile does not integrate directly with the OTP service or supply a verification JWT in this model.
+Planned; see the [challenge design](challenge-design.md).
+
+1. `begin` (`START`): optionally a CAPTCHA challenge, so nothing is saved for a client that fails it.
+2. `phone` (`USER_INPUT`) with an OTP challenge: the mobile submits the phone number and the step stays `PENDING`.
+3. The app asks to initiate the challenge. The provider sends the code to the number in the saved input, or refuses a different one.
+4. The app confirms with the code, **only through the onboarding API**. The provider checks it and the step completes.
+5. The provider owns codes, expiry, resends and attempt limits. Rate and spending limits apply independently.
+6. The mobile does not integrate directly with the OTP service, supply a verification JWT or see provider names.
 
 ## Step execution model
 
@@ -56,18 +57,17 @@ Internet traffic -> gateway/admission -> authorized onboarding API -> flow engin
 - **Async:** call a customer-owned REST connector to start background work, store the returned polling ID, and poll the connector while `WAITING`. No native broker client is required.
 - **Terminal:** successful completion and rejection are terminal steps (`COMPLETE_ONBOARDING`, `REJECT_ONBOARDING`) with a generic `payload`; they have no outgoing transitions.
 
-A customer-input step may invoke an action before advancing. CAPTCHA is an explicitly configured step in the flow, not a separately injected `nextStep`; its successful verification is recorded in persisted step history. Independent spending, rate, and abuse limits still protect chargeable actions. A business step can contain one or many fields.
+A customer-input step may require a challenge and may invoke an action before advancing. A challenge is part of its step, never a separately injected `nextStep`; a step counts as completed only after its challenge. Independent spending, rate, and abuse limits still protect chargeable actions. A business step can contain one or many fields.
 
 
-### Agreed forward branching expression (2026-11-15)
+### Forward branching expression
 
-- A step's `next` may be a plain target step ID for unconditional progression, or an `if` / `then` / `else` object for conditional forward progression.
-- Conditions use **CEL (Common Expression Language)**, evaluated against server-controlled step results, not arbitrary executable code.
-- Example: `{"next":{"if":"result.score >= 70","then":"premium-account","else":"standard-account"}}`.
+- Transitions are declared at flow level as `from`, `to` and an optional `when` condition. A transition without `when` is unconditional.
+- Conditions use **CEL (Common Expression Language)**, evaluated against server-controlled step results, not arbitrary executable code. Example: `{"from":"risk","to":"onboarding-completed","when":"result.score >= 70"}`.
 - Validate and compile CEL conditions when loading a versioned flow definition, instead of reparsing them on each request.
-- All referenced target steps must exist and move forward; loops/backward transitions remain out of scope for v1.
-- Invalid OTP attempts, integration retries, and async timeouts are execution/error policies, not necessarily branching transitions.
-- The exact CEL library is **not yet selected**.
+- All referenced steps must exist and move forward; loops and backward transitions are out of scope for v1.
+- Invalid OTP attempts, integration retries and async timeouts are execution or error policies, not necessarily branching transitions.
+- Not implemented yet: only unconditional transitions are followed, and the CEL library is **not yet selected**.
 
 ## Agreed integration correlation (2026-11-15)
 
@@ -91,30 +91,21 @@ A client Back action may reopen an earlier completed business step, without intr
 ## Industry-agnostic flow selection (agreed)
 The engine is for any adopting organization, not banks only. Client applications specify the desired flow `type` at onboarding start. The engine uses that type to resolve a server-configured flow; it must not accept an arbitrary client-supplied flow definition. Authorization/validation policy remains to be specified.
 
-## Entry step and version nomenclature (2026-11-16)
+## Entry step and version nomenclature
 
-The flow config has no `startStep`: the start step is the single step with no incoming transition, independent of step array order. Step submission attempts use an incrementing integer `submission_version`, separate from flow definition versions and database migrations. CAPTCHA gates precede SMS and email OTP sends.
+Every flow has exactly one `START` step. It is the single step with no incoming transition, independent of step array order. Step submission attempts use an incrementing integer `submission_version`, separate from flow definition versions and database migrations.
 
-## Decision — Single flow controller and explicit CAPTCHA steps (2026-11-16)
+## Single flow controller and challenges
 
-- The **sole flow resolver** reads the configured JSON graph (steps, transitions; the start step is the one with no incoming transition) and persisted completed-step history to determine the current/next executable step. It validates the permitted sequential path and evaluates forward conditional transitions as necessary.
-- Incomplete async execution yields `WAIT`; only a successfully completed step permits forward advancement. Back-navigation/resubmission invalidates subsequent completions under the agreed rules.
-- **CAPTCHA is a normal, explicit flow step** with server-side verification. The client sees it through the standard `nextStep` contract. A successful provider validation is persisted as a completed step; later provider-token expiry does **not** undo that completion.
-- If the designer wants CAPTCHA twice, it must appear **twice as two distinct step IDs** in the configured path. The flow controller does not secretly insert CAPTCHA or independently override `nextStep`.
-- Destination/global rate limits, budget circuit breakers, and other abuse controls remain independent safeguards, **not an alternative controller for the journey**.
-- **Decided:** `transitions` live at flow level, separate from step definitions, and are interpreted by the single resolver.
+- The **sole flow resolver** reads the configured JSON graph (steps and transitions) and the persisted completed-step history to determine the current and next step, and rejects submissions that break the sequence.
+- Incomplete async execution yields `WAIT`; only a successfully completed step permits forward advancement. Back navigation and resubmission invalidate later completions under the agreed rules.
+- A **challenge** belongs to a `START` or input step. The step completes only after the challenge passes (or passes through on a technical error, if configured). Later provider-token expiry does **not** undo a completion.
+- Rate limits, destination quotas, budget circuit breakers and other abuse controls remain independent safeguards, **not an alternative controller for the journey**.
+- `transitions` live at flow level, separate from step definitions, and are interpreted by the single resolver.
 
 ### Step integration boundary (agreed 2026-11-16)
-`integration` is optional on every configured step. A step can operate solely on user input; when present, an integration declares `type`, `mapping`, and `connectivity` for an external REST or async-REST connector. The engine must not require a connector for step types that need none.
+`integration` is optional on `START` and the other steps. A step can operate solely on user input; when present, an integration declares `type`, `mapping`, and `connectivity` for an external REST or async-REST connector. The engine must not require a connector for step types that need none.
 
-
-## Latest OTP step classification (2026-11-16)
-
-Mobile-visible business steps: `phone` (`USER_INPUT`) → `captcha` (`CHALLENGE`) → `initiate-otp` (`CHALLENGE`) → `confirm-otp` (`USER_INPUT`) → `address` (`USER_INPUT`) → `risk` (`async-rest`); later steps follow separately configured transitions. `initiate-otp` executes its configured delivery REST integration, whereas `confirm-otp` receives an input matching its JSON Schema and executes its verification REST integration. The mobile does not receive an `INTERNAL` step or integration details. The `integration` object is optional. This supersedes earlier examples exposing `send-sms` as a separate `INTERNAL` step or classifying OTP confirmation as `CHALLENGE`.
-
-### Example order — phone verified before address (2026-11-16)
-
-`phone → captcha → initiate-otp → confirm-otp → address → risk` (then configured completion path). The flow-level transition from `confirm-otp` points to `address` on successful verification; `address` points to `risk`.
 
 ## Canonical flow baseline — 2026-11-16
 

@@ -8,7 +8,9 @@ class UnknownFlowTypeException(
     flowType: String,
 ) : RuntimeException("Unknown flow type '$flowType'")
 
-class InvalidSessionException : RuntimeException("Session is missing, invalid or expired")
+class InvalidSessionException(
+    cause: Throwable,
+) : RuntimeException("Session is missing, invalid or expired", cause)
 
 class OnboardingNotFoundException : RuntimeException("Onboarding not found")
 
@@ -22,13 +24,9 @@ class InvalidInputException(
     stepId: String,
 ) : RuntimeException("Input for step '$stepId' does not match its schema")
 
-class ChallengeFailedException(
+class ChallengeNotSupportedException(
     stepId: String,
-) : RuntimeException("Challenge of step '$stepId' failed")
-
-class ChallengeUnavailableException(
-    stepId: String,
-) : RuntimeException("Challenge of step '$stepId' could not be verified")
+) : RuntimeException("Step '$stepId' has a challenge, which cannot be run yet")
 
 class StepTypeNotSupportedException(
     stepType: String,

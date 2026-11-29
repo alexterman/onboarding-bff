@@ -1,6 +1,6 @@
 # Security Requirements — Public Endpoints & OTP Abuse
 
-**Status:** Requirements baseline (2026-11-15). Default CAPTCHA provider selected; quotas and exact provider-specific configuration remain OPEN.
+**Status:** Requirements baseline (2026-11-15), revised 2026-11-29 for challenges inside steps. Quotas and rate-limit settings remain OPEN.
 
 ## Threat to address
 
@@ -8,7 +8,7 @@ An attacker can repeatedly create **new onboarding sessions using new IPs** and 
 
 ## Mandatory controls
 
-1. **Admission before expense.** Before a billable SMS/KYC action or expensive durable workflow is started, enforce server-side abuse checks. For SMS OTP, the **initial default is an explicit CAPTCHA step before every send**, including the first, even from a new session/IP. The flow resolver validates its completion in persisted step history. A future policy MAY invoke CAPTCHA conditionally; this is optimization, not a relaxation of default protection. Validate tokens on the server and prevent replay.
+1. **Admission before expense.** Before a billable SMS/KYC action or expensive durable workflow is started, enforce server-side abuse checks. For SMS OTP, require a CAPTCHA challenge before the first send, even from a new session/IP. Validate tokens on the server and prevent replay.
 2. **Overlapping limits.** Rate limit and quota by normalized destination phone number, session, IP/network, device signals where available, and global/provider budget. Use rolling windows or equivalent protections against boundary bursts. Do not count on any single dimension. Make limits configurable; example thresholds from external feedback (3–5 sends/hour/phone, etc.) are **not approved defaults**.
 3. **Resend friction without denial-of-service lockout.** Cooldowns and progressive throttling apply to resends. Avoid automatic 1–24-hour destination lockouts, which attackers can exploit to prevent a real customer from onboarding.
 4. **OTP correctness.** Generate server-side only after checks; use cryptographically secure randomness, short expiry (proposed 5–10 minutes; configurable), single use, and non-plaintext verifier storage. Bound wrong-code attempts per challenge/destination/session and use constant-time comparison where applicable. Sending and verifying have distinct counters.
@@ -19,35 +19,27 @@ An attacker can repeatedly create **new onboarding sessions using new IPs** and 
 9. **Minimum step interaction time.** Record a trusted server-side time when each eligible user-facing step becomes available. If a submission arrives sooner than a configurable step-specific threshold, reject or challenge it without initiating billable work. Client timestamps are not trusted; account for legitimate fast users and retries.
 10. **Test the actual attack.** Simulate 6,000 first-send attempts using fresh sessions and rotating IPs for one number; ensure bot verification and per-destination/global budgets stop cost amplification. Also test distributed destination floods, replay, concurrent bursts, wrong OTP guessing, and provider failures.
 
-## CAPTCHA provider decision (2026-11-15)
+## CAPTCHA provider decision (revised 2026-11-29)
 
-- **Initial reference/default integration: Cloudflare Turnstile** for human/bot verification on public onboarding requests. This is a provider choice, **not** a requirement to host the application on Cloudflare.
-- Define a **replaceable CAPTCHA provider interface** so adopting organizations can use Turnstile, Google reCAPTCHA, hCaptcha, or their own service without changing the flow engine.
-- The client obtains a challenge token; the server validates it with the configured provider **before** any SMS or other protected billable work. Required verification failures must fail closed.
-- **Initial policy: challenge every OTP send, including first sends.** Future conditional/risk-based invocation is optional and must be explicitly configured, not assumed.
+- **First provider: Google reCAPTCHA Enterprise** (replaces Cloudflare Turnstile). This is a provider choice, **not** a requirement to host the application on a particular cloud.
+- A **replaceable provider interface** lets adopting organizations use another service without changing the flow engine.
+- The client obtains a challenge token; the server validates it with the configured provider **before** any SMS or other protected billable work. Required verification failures must fail closed, unless the flow explicitly sets `passThroughOnTechnicalError` for technical errors.
 - Valid CAPTCHA does **not** override destination/global limits, spending caps, or other abuse controls.
 - Avoid depending on a specific vendor pricing/free-tier claim in the core specification, as commercial terms can change.
 
 ## CAPTCHA provider flexibility
 
-Support image selection challenges, checkbox challenges, and passive/invisible bot verification through provider adapters. These are different user experiences of the same anti-automation purpose; all required challenges MUST be verified server-side. For now, CAPTCHA remains mandatory before OTP SMS by default, regardless of provider choice.
+Support image selection challenges, checkbox challenges, and passive/invisible bot verification through provider adapters. These are different user experiences of the same anti-automation purpose; all required challenges MUST be verified server-side.
 
 ## Out of scope / future options
 
 - Risk-adaptive CAPTCHA invocation, passive risk scoring, attestation, email magic links, or stronger identity factors are **possible enhancements**, not substitutes for protecting the first SMS.
-- Product-specific settings, exact rate limits, provider-specific credentials and settings, Redis versus database backing, SMS provider, and fallback channel are **OPEN**.
+- Exact rate limits, counter storage, SMS provider and fallback channel are **OPEN**.
 - A phone OTP verifies access to a number; it is **not** full identity verification.
 
 ## Email verification protection (2026-11-16)
 
-The same pre-send CAPTCHA/bot verification gate applies to email OTP/verification dispatch, as well as SMS dispatch. It is enforced server-side before invoking the configured delivery provider. Existing rate limits, anti-replay and cost controls continue to apply per appropriate destination/channel.
-
-## Decision — CAPTCHA as an explicit flow step (2026-11-16)
-
-- CAPTCHA is configured as a normal step in the JSON journey. The sole flow resolver presents that step and enforces its sequence using recorded successful completions. No independent security layer inserts a separate CAPTCHA `nextStep`.
-- The backend validates the Turnstile/provider token as part of completing the CAPTCHA step, then records its successful completion. Provider-token expiry afterward does not invalidate completion.
-- If CAPTCHA must be performed more than once, specify distinct CAPTCHA steps for each occurrence. For SMS/email example flows, place the relevant CAPTCHA step before each verification-message send.
-- **Defense in depth is still mandatory:** rate limits, destination quotas, provider spending limits, and circuit breakers remain independent controls; a completed CAPTCHA does not bypass them.
+The same CAPTCHA/bot protection applies to email OTP/verification dispatch as to SMS dispatch. It is enforced server-side before invoking the delivery provider. Rate limits, anti-replay and cost controls continue to apply per destination and channel.
 
 ## Limits of the session before an onboarding is created (2026-11-29)
 
@@ -76,4 +68,8 @@ A client can submit one destination and ask to initiate a challenge for another,
 
 ## Challenges inside steps (2026-11-29)
 
-**Status:** planned, replaces "CAPTCHA as an explicit flow step" above once implemented. A challenge is part of a `START` or input step. A flow protects costly work by placing a CAPTCHA challenge on `START`, or on a step that comes before it.
+**Status:** the flow format is implemented; challenges cannot be run until M016. This replaces CAPTCHA as a separate flow step.
+
+- A challenge is part of a `START` or input step. A flow protects costly work with a CAPTCHA challenge on `START`, or on a step that comes before it.
+- **Open:** that CAPTCHA is passed once, so it does not cover each later send such as a resend or a resubmission. Until this is decided, provider send limits and rate limits (M008) are what bound repeated sends. See [open questions](open-questions.md).
+- **Defense in depth is mandatory:** rate limits, destination quotas, provider spending limits and circuit breakers remain independent controls; a passed CAPTCHA does not bypass them.

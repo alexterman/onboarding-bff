@@ -1,8 +1,8 @@
 # Onboarding BFF
 
-A configurable, industry-agnostic onboarding engine. A client app (mobile or web) talks to one generic API; the server decides which step comes next, based on a flow defined in JSON. Steps can call external REST services (CAPTCHA, OTP, risk checks) that are configured per step in the flow, not in the application config.
+A configurable, industry-agnostic onboarding engine. A client app (mobile or web) talks to one generic API; the server decides which step comes next, based on a flow defined in JSON. A step can require a challenge (such as CAPTCHA or a one-time code) and can call external REST services (such as risk checks). Both are declared per step in the flow; in-house challenge providers read their settings from the application config.
 
-**Status:** the flow engine is in progress. An onboarding can be started and resumed, `USER_INPUT` and CAPTCHA `CHALLENGE` steps can be submitted and resubmitted, and reaching a terminal step marks the onboarding `COMPLETED` or `REJECTED`, after which no step can be submitted. Submitting other step types answers `501 Not Implemented`. The only external integration is Google reCAPTCHA; the generic REST integration is not implemented yet.
+**Status:** the flow engine is in progress. An onboarding can be started and resumed. Every flow begins with a `START` step, `USER_INPUT` steps can be submitted and resubmitted, and reaching a terminal step marks the onboarding `COMPLETED` or `REJECTED`, after which no step can be submitted. Submitting a step with a challenge or of another type answers `501 Not Implemented`. Challenges and integrations cannot be run yet.
 
 Flows are rows in the `flow_definitions` table, one per type and `version`. A new onboarding uses the highest version of its type; that choice is cached for 10 minutes (`FLOW_CACHE_LIFETIME`). An onboarding stores the type and version it started with and stays on them. To change a flow, insert a row with a higher version; never edit a stored one. A flow is validated when loaded: an invalid newest version is skipped, with an error log, in favor of the previous one. If no version is valid, starting that type fails with HTTP 500.
 
@@ -14,7 +14,7 @@ Base URL: `http://localhost:8099`
 |---|---|---|
 | `POST /api/v1/onboardings` | Start an onboarding for a flow `type` | Working |
 | `POST /api/v1/onboardings/next-step` | Get the current next step; also used to poll while a step is `WAIT` | Working; `WAIT` is not produced yet |
-| `POST /api/v1/onboardings/steps` | Submit the user input (`userInput`) for the current or an earlier completed step | `USER_INPUT` and `CHALLENGE`; other types return `501` |
+| `POST /api/v1/onboardings/steps` | Submit the user input (`userInput`) for the current or an earlier completed step | `USER_INPUT` without a challenge; others return `501` |
 | `GET /swagger` | The OpenAPI contract | Working |
 | `GET /q/health` (`/live`, `/ready`, `/started`) | Health checks; readiness includes the database | Working |
 | `GET /q/metrics` | Prometheus metrics | Working |
@@ -28,14 +28,12 @@ Requests carry `session` (a JWT), `stepId`, `userInput` and `additionalAttribute
 | `INVALID_INPUT` | 400 | `userInput` does not match the step schema |
 | `INVALID_SESSION` | 401 | The session JWT is invalid or expired |
 | `ONBOARDING_NOT_FOUND` | 404 | The onboarding no longer exists |
-| `CHALLENGE_FAILED` | 400 | The challenge was not passed; get a new token and retry |
-| `CHALLENGE_UNAVAILABLE` | 503 | The challenge could not be verified |
 | `STEP_NOT_ALLOWED` | 409 | The step is neither next nor an earlier one that still counts, or the onboarding has ended |
 | `NOT_IMPLEMENTED` | 501 | The step type cannot be submitted yet |
 
 ### Known gaps
 
-- Challenge retries are not limited yet (M009).
+- Challenges cannot be run until M016, and `START` cannot have input or a challenge until M017.
 
 ## Code layout
 
@@ -53,7 +51,17 @@ Under `src/main/kotlin/onboarding/bff`:
 | `persistence` | `FlowRepository`, `OnboardingRepository` |
 | `security` | Session JWT |
 
-Endpoints are blocking Kotlin on virtual threads. Log lines carry the `onboardingId` once it is known.
+Endpoints are blocking Kotlin on virtual threads.
+
+## Logging
+
+`onboarding.bff` logs at `DEBUG` (set in `application.yml`).
+
+- Each API call puts the `onboardingId` into the log context (MDC) first: start generates it, the other calls read it from the verified session. Lines logged before that, rejected sessions and malformed requests have it empty.
+- Key methods log their input when entered and their result before returning.
+- The REST layer logs every request and response in full, **including session JWTs, user input and additional attributes**. These logs hold personal data and usable sessions.
+- Below the REST layer, user input appears as field names only. Credentials are never logged.
+- A thrown exception is logged by its exception mapper, not where it is thrown. A rejected session also names the cause, for example `TokenExpiredException`.
 
 ## Run it locally
 
@@ -81,7 +89,7 @@ See [`local-test/`](local-test/README.md) for an end-to-end test with a demo flo
 
 ## Challenges
 
-A `CHALLENGE` step names a `challengeType` and a `provider`. The app receives both, plus the provider's public settings in `config`, and submits the provider's answer as `userInput` (for reCAPTCHA, `{"token": "..."}`). With `"passThroughOnTechnicalError": true` the user moves on when the provider cannot be reached or rejects the service; the default is to block.
+A `START` or `USER_INPUT` step can have a `challenge` with a list of `options` (`type`, `provider`) and `passThroughOnTechnicalError`. Running challenges is not implemented yet; see the [challenge design](docs/challenge-design.md).
 
 | Provider | Settings |
 |---|---|
@@ -101,7 +109,7 @@ Local builds format the code automatically. In CI, `./gradlew build` only checks
 
 ## Documentation
 
-Planned next: the [`START` step and two-phase challenges](docs/challenge-design.md). It is not implemented yet.
+In progress: the [`START` step and two-phase challenges](docs/challenge-design.md). The flow format is implemented.
 
 - [`docs/`](docs/): product requirements, architecture, security requirements, decisions and open questions.
 - [`specs/001-scaffold/`](specs/001-scaffold/): the scaffold feature (tasks and acceptance results).

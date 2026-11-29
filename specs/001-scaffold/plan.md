@@ -1,6 +1,8 @@
 # Implementation plan — 001 Scaffold
 
-**Status:** Ready for implementation.
+> Historical record of the delivered scaffold (2026-11-17). For the current state see the [README](../../README.md) and [feature 002](../002-flow-engine-mvp/spec.md).
+
+**Status:** Delivered.
 
 ## Initial workspace layout and bootstrap
 

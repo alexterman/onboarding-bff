@@ -2,10 +2,10 @@
 
 `flow.json` is the single current reference example of our **agreed flow structure**, not a formal executable JSON Schema or a finished integration mapping DSL.
 
-- Business order: phone (`USER_INPUT`) → CAPTCHA (`CHALLENGE`) → confirm OTP (`USER_INPUT`) → address (`USER_INPUT`) → risk (`INTERNAL` async REST) → completion or rejection.
-- `steps` define input/challenge and optional `integration`; `transitions` are **separate at flow level** and may use CEL `when` expressions. The entry step is the one step with no incoming transition.
-- Any configured integration is invoked **when its step is executed**. Confirming OTP submits the entered code via REST; how the SMS is initiated is not defined yet. The app only receives user-facing steps (`USER_INPUT`, `CHALLENGE`, `WAIT`, `COMPLETE_ONBOARDING`, `REJECT_ONBOARDING`), never internal REST configuration.
-- CAPTCHA is a first-class explicit challenge step, verified by the backend before completion. Ordering guarantees SMS cannot be reached before it; independent anti-abuse rate/spending controls remain required.
+- Business order: `START` with a CAPTCHA challenge → phone (`USER_INPUT`) with an OTP challenge → address (`USER_INPUT`) → risk (`INTERNAL` async REST) → completion or rejection.
+- `steps` define input, an optional `challenge` and an optional `integration`; `transitions` are **separate at flow level** and may use CEL `when` expressions. The entry step is the `START` step, the only one with no incoming transition.
+- Any configured integration is invoked **when its step is executed**. The app never receives internal REST configuration.
+- A challenge is part of a step and is verified by the backend before the step completes; see the [challenge design](../../../docs/challenge-design.md). A challenge on `START` and the `REST` provider cannot be loaded or run yet.
 - `INTERNAL` risk is engine-executed, not shown to the app. Its async REST connector provides a polling ID; engine polls and app receives `WAIT` until the result. Exact pending HTTP representation remains deferred.
 - Success (risk score >= 70) leads to the terminal step `COMPLETE_ONBOARDING`; rejection leads to the terminal step `REJECT_ONBOARDING`. Both are HTTP 200 with the step's generic `payload`.
 - The `mapping`, `connectivity` placeholders, and exact response mapping rules remain illustrative. Their precise wire contracts will be determined during implementation, not architecture.

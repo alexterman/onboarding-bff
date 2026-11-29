@@ -4,10 +4,12 @@
   "version": 1,
   "verzion": 2,
   "steps": [
+    { "id": "begin", "type": "START" },
     { "id": "phone", "type": "USER_INPUT", "schema": { "type": "object" } },
     { "id": "done", "type": "COMPLETE_ONBOARDING" }
   ],
   "transitions": [
+    { "from": "begin", "to": "phone" },
     { "from": "phone", "to": "done" }
   ]
 }

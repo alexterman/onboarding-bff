@@ -1,6 +1,6 @@
 # START step and two-phase challenges
 
-**Status:** agreed 2026-11-29. Not implemented yet. The current code still has the `CHALLENGE` step type and a single verification call.
+**Status:** agreed 2026-11-29. The flow format is implemented (M014). Running challenges (M016) and the rest are not implemented yet.
 
 ## Flow
 

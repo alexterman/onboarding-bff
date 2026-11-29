@@ -1,0 +1,21 @@
+{
+  "id": "start-only",
+  "type": "START_ONLY",
+  "version": 1,
+  "steps": [
+    {
+      "id": "begin",
+      "type": "START"
+    },
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "begin",
+      "to": "done"
+    }
+  ]
+}

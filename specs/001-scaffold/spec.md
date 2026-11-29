@@ -1,6 +1,8 @@
 # Feature 001 — Project scaffold
 
-**Status:** Ready to implement. **Scope:** Tooling, service bootstrapping, generic API shape, tests and CI only; no business flow execution.
+> Historical record of the delivered scaffold (2026-11-17). For the current state see the [README](../../README.md) and [feature 002](../002-flow-engine-mvp/spec.md).
+
+**Status:** Delivered. **Scope:** Tooling, service bootstrapping, generic API shape, tests and CI only; no business flow execution.
 
 ## Goal
 

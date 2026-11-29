@@ -1,0 +1,29 @@
+{
+  "id": "invalid",
+  "type": "PERSONAL",
+  "version": 1,
+  "steps": [
+    {
+      "id": "begin",
+      "type": "START"
+    },
+    {
+      "id": "again",
+      "type": "START"
+    },
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "begin",
+      "to": "again"
+    },
+    {
+      "from": "again",
+      "to": "done"
+    }
+  ]
+}

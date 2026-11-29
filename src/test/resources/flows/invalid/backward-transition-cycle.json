@@ -3,11 +3,13 @@
   "type": "PERSONAL",
   "version": 1,
   "steps": [
+    { "id": "begin", "type": "START" },
     { "id": "phone", "type": "USER_INPUT", "schema": { "type": "object" } },
     { "id": "code", "type": "USER_INPUT", "schema": { "type": "object" } },
     { "id": "address", "type": "USER_INPUT", "schema": { "type": "object" } }
   ],
   "transitions": [
+    { "from": "begin", "to": "phone" },
     { "from": "phone", "to": "code" },
     { "from": "code", "to": "address" },
     { "from": "address", "to": "code" }

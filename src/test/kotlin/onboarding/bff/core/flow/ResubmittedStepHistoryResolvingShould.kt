@@ -32,7 +32,7 @@ class ResubmittedStepHistoryResolvingShould {
 
     @Test
     fun `fail when the last completed step is a terminal step`() {
-        val history = listOf("phone", "captcha", "confirm-otp", "onboarding-completed")
+        val history = listOf("phone", "address", "pin", "onboarding-completed")
 
         assertThatThrownBy { flowResolver.resolveNextStep(flow, history) }
             .hasMessageContaining("has no unconditional transition from 'onboarding-completed'")
@@ -44,27 +44,27 @@ class ResubmittedStepHistoryResolvingShould {
             Stream.of(
                 arguments(emptyList<String>(), emptyList<String>()),
                 arguments(listOf("phone"), listOf("phone")),
-                arguments(listOf("phone", "captcha", "confirm-otp"), listOf("phone", "captcha", "confirm-otp")),
+                arguments(listOf("phone", "address", "pin"), listOf("phone", "address", "pin")),
                 arguments(listOf("phone", "phone"), listOf("phone")),
-                arguments(listOf("phone", "captcha", "captcha"), listOf("phone", "captcha")),
-                arguments(listOf("phone", "captcha", "confirm-otp", "captcha"), listOf("phone", "captcha")),
-                arguments(listOf("phone", "captcha", "phone"), listOf("phone")),
-                arguments(listOf("phone", "captcha", "phone", "captcha"), listOf("phone", "captcha")),
+                arguments(listOf("phone", "address", "address"), listOf("phone", "address")),
+                arguments(listOf("phone", "address", "pin", "address"), listOf("phone", "address")),
+                arguments(listOf("phone", "address", "phone"), listOf("phone")),
+                arguments(listOf("phone", "address", "phone", "address"), listOf("phone", "address")),
                 arguments(
                     listOf(
                         "phone",
-                        "captcha",
-                        "confirm-otp",
-                        "captcha",
-                        "captcha",
-                        "confirm-otp",
-                        "captcha",
+                        "address",
+                        "pin",
+                        "address",
+                        "address",
+                        "pin",
+                        "address",
                         "phone",
                     ),
                     listOf("phone"),
                 ),
-                arguments(listOf("captcha", "phone"), listOf("captcha", "phone")),
-                arguments(listOf("phone", "ghost", "captcha"), listOf("phone", "ghost", "captcha")),
+                arguments(listOf("address", "phone"), listOf("address", "phone")),
+                arguments(listOf("phone", "ghost", "address"), listOf("phone", "ghost", "address")),
                 arguments(listOf("phone", "ghost", "phone"), listOf("phone")),
                 arguments(listOf("ghost", "ghost"), listOf("ghost")),
             )

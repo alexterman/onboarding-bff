@@ -11,7 +11,7 @@
 5. **Variations are parameterized.** One `@ParameterizedTest` over fixture files or inputs, not one near-identical test per case.
 6. **No overlap.** Before adding a test, check that no existing test already gives the same assurance. A behavior is asserted once, at the highest level that can reach it.
 7. **Unit tests are the exception.** Only for behavior that cannot be reached end to end (for example, blocked by a database constraint). Each one lives in its own small class, named after the use case, e.g. `ConditionalOnlyTransitionsResolvingShould`. The owner's permission is required before adding one.
-8. **External HTTP services** are replaced by an in-process WireMock (arrives with the connectors).
+8. **External services** are replaced by in-process fakes: WireMock for HTTP (arrives with the connectors), and a fake gRPC service for Google reCAPTCHA, whose SDK has no HTTP transport.
 9. **No tests that only check configuration or migrations.** They run implicitly when the application boots.
 
 ## Conventions
