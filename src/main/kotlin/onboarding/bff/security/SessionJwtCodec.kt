@@ -4,6 +4,7 @@ import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
 import com.auth0.jwt.exceptions.JWTVerificationException
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.quarkus.runtime.Startup
 import io.smallrye.config.ConfigMapping
 import jakarta.enterprise.context.ApplicationScoped
 import onboarding.bff.core.exceptions.InvalidSessionException
@@ -20,10 +21,17 @@ interface SessionConfig {
     fun lifetime(): Duration
 }
 
+@Startup
 @ApplicationScoped
 class SessionJwtCodec(
     config: SessionConfig,
 ) {
+    init {
+        require(config.jwtSecret().length >= MINIMUM_SECRET_LENGTH) {
+            "SESSION_JWT_SECRET must be at least $MINIMUM_SECRET_LENGTH characters"
+        }
+    }
+
     private val algorithm = Algorithm.HMAC256(config.jwtSecret())
     private val verifier = JWT.require(algorithm).build()
 
@@ -60,5 +68,6 @@ class SessionJwtCodec(
 
     private companion object {
         const val ONBOARDING_ID = "onboardingId"
+        const val MINIMUM_SECRET_LENGTH = 32
     }
 }
