@@ -22,6 +22,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.util.concurrent.CompletableFuture
 
 @QuarkusTest
 @QuarkusTestResource(RestAssuredTestResource::class)
@@ -120,12 +122,50 @@ class ChallengeShould {
     }
 
     @Test
+    fun `refuse challenge calls once the onboarding is completed`() {
+        val jwt = start("CHALLENGED")
+        val challengeId = submitPhone(jwt, 200).challengeId()
+        confirm(jwt, challengeId, 200)
+
+        val initiated = initiate(jwt, challengeId, 409)
+        val confirmed = confirm(jwt, challengeId, 409)
+
+        assertThat(initiated.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
+        assertThat(confirmed.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
+        assertThat(google.requests).hasSize(1)
+    }
+
+    @Test
+    fun `change nothing when the onboarding is completed while a challenge is being confirmed`() {
+        // Given
+        google.answerWith("passed.json", delayMillis = 1000)
+        val jwt = start("CHALLENGED")
+        val challengeId = submitPhone(jwt, 200).challengeId()
+        val confirmation = CompletableFuture.supplyAsync { confirm(jwt, challengeId, 409) }
+        awaitAssessmentRequest()
+
+        // When
+        dataSource.runSql("UPDATE onboardings SET status = 'COMPLETED'")
+
+        // Then
+        assertThat(confirmation.join().errorCode()).isEqualTo("STEP_NOT_ALLOWED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE status = 'PENDING'"))
+            .isEqualTo(1)
+    }
+
+    @Test
     fun `answer not implemented for a step offering more than one challenge`() {
         val jwt = start("TWO_OPTIONS")
 
         submitPhone(jwt, 501)
 
         assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'phone'")).isZero()
+    }
+
+    private fun awaitAssessmentRequest() {
+        val deadline = Instant.now().plusSeconds(5)
+        while (google.requests.isEmpty() && Instant.now().isBefore(deadline)) Thread.sleep(10)
+        assertThat(google.requests).isNotEmpty()
     }
 
     private fun start(flowType: String): String =

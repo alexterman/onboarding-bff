@@ -210,3 +210,7 @@ Agreed. The flow format and a first challenge slice on input steps are implement
 ### Decision — debug logging (2026-11-29)
 
 Every API call puts the `onboardingId` into the MDC as its first action, so the API layer generates it on start and reads it from the verified session otherwise. Key methods log input and result at `DEBUG`, inside the method doing the work. The REST layer logs requests and responses in full, including session JWTs and user input, which goes against the requirement of no PII in operational logs by default. Below it, user input is logged as field names only, and credentials are never logged. Exceptions are logged by their mapper only; one that hides its reason carries the original exception as cause.
+
+### Decision — ended onboardings never change (2026-11-30)
+
+Once an onboarding is `COMPLETED` or `REJECTED`, no step and no challenge can change it, including through a request that was already in progress. Every save updates the onboarding only while it is `IN_PROGRESS` and is rolled back otherwise.

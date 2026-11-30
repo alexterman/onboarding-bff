@@ -98,6 +98,7 @@ The **flow JSON** declares which REST endpoint or async REST connector a step in
 ## Session resume and lifetime
 
 - An invalid or expired session answers 401 `INVALID_SESSION`, a missing onboarding 404 `ONBOARDING_NOT_FOUND`; nothing is silently recreated.
+- An ended onboarding (`COMPLETED` or `REJECTED`) accepts no step or challenge changes: 409 `STEP_NOT_ALLOWED`.
 - Successful responses return a session. Its lifetime is one hour by default; extending it when a step completes is not implemented yet (M010). Expiry is not duplicated as a response field.
 
 ## Async REST connector (conceptual)

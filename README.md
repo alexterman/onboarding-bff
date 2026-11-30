@@ -32,6 +32,8 @@ Requests carry `session` (a JWT), `stepId`, `userInput` and `additionalAttribute
 | `INVALID_SESSION` | 401 | The session JWT is invalid or expired |
 | `ONBOARDING_NOT_FOUND` | 404 | The onboarding no longer exists |
 | `STEP_NOT_ALLOWED` | 409 | The step is neither next nor an earlier one that still counts, or the onboarding has ended |
+
+An onboarding that has ended (`COMPLETED` or `REJECTED`) accepts no changes: submitting a step, initiating a challenge and confirming one all answer 409 `STEP_NOT_ALLOWED`. This also holds for a request that was already being processed when the onboarding ended.
 | `NOT_IMPLEMENTED` | 501 | The step cannot be submitted yet |
 
 ### Known gaps

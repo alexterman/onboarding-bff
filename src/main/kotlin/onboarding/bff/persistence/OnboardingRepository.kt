@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.transaction.Transactional
+import onboarding.bff.core.exceptions.OnboardingEndedException
 import onboarding.bff.persistence.jooq.tables.references.ONBOARDINGS
 import onboarding.bff.persistence.jooq.tables.references.STEP_SUBMISSIONS
 import org.jooq.DSLContext
@@ -105,8 +106,8 @@ class OnboardingRepository(
             "saveCompletedStep [onboardingId: $onboardingId, stepId: ${submission.stepId}, " +
                 "status: ${submission.status}, onboardingStatus: $onboardingStatus]"
         }
-        saveSubmission(onboardingId, submission)
         updateStatus(onboardingId, onboardingStatus)
+        saveSubmission(onboardingId, submission)
         logger.debug { "saveCompletedStep done" }
     }
 
@@ -119,6 +120,7 @@ class OnboardingRepository(
             "savePendingStep [onboardingId: $onboardingId, stepId: ${submission.stepId}, " +
                 "challengeId: ${submission.challengeId}]"
         }
+        updateStatus(onboardingId, OnboardingStatus.IN_PROGRESS)
         saveSubmission(onboardingId, submission)
         logger.debug { "savePendingStep done" }
     }
@@ -217,11 +219,16 @@ class OnboardingRepository(
         onboardingId: UUID,
         status: OnboardingStatus,
     ) {
-        dsl
-            .update(ONBOARDINGS)
-            .set(ONBOARDINGS.STATUS, status.name)
-            .where(ONBOARDINGS.ID.eq(onboardingId))
-            .execute()
+        val updatedCount =
+            dsl
+                .update(ONBOARDINGS)
+                .set(ONBOARDINGS.STATUS, status.name)
+                .where(
+                    ONBOARDINGS.ID
+                        .eq(onboardingId)
+                        .and(ONBOARDINGS.STATUS.eq(OnboardingStatus.IN_PROGRESS.name)),
+                ).execute()
+        if (updatedCount == 0) throw OnboardingEndedException()
     }
 
     fun completedStepHistory(onboardingId: UUID): List<String> {

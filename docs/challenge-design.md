@@ -263,6 +263,10 @@ Confirm:
 
 An `ERROR` at **initiate** with pass-through on also completes the step as `PASSED_THROUGH`, because the user could never reach confirm.
 
+## Ended onboardings
+
+An onboarding that is `COMPLETED` or `REJECTED` accepts no changes, neither to steps nor to challenges. Submit, initiate and confirm answer 409 `STEP_NOT_ALLOWED`. Every save first updates the onboarding only while it is `IN_PROGRESS`, in the same transaction as the step; if it is not, nothing is saved. This also covers a confirm that was waiting for the provider when the onboarding ended.
+
 ## START rules
 
 - The `onboardingId` is created by the start request and kept in the session before anything is saved.
@@ -291,6 +295,7 @@ An `ERROR` at **initiate** with pass-through on also completes the step as `PASS
 | The provider answers `REFUSED` at initiate | 400 | `CHALLENGE_REFUSED` | Corrects the data or waits; the step stays pending |
 | The provider answers `ERROR` without pass-through | 503 | `CHALLENGE_UNAVAILABLE` | Tries again |
 | Unknown `challengeId` | 404 | `CHALLENGE_NOT_FOUND` | |
+| The onboarding has ended | 409 | `STEP_NOT_ALLOWED` | Nothing more can change |
 | `challengeType` is not one of the step's options | 400 | `INVALID_REQUEST` | |
 | Start `additionalAttributes` over 4 KB | 400 | `INVALID_REQUEST` | |
 
