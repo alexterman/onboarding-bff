@@ -8,6 +8,7 @@ import jakarta.enterprise.inject.Instance
 import onboarding.bff.core.challenges.ChallengeProviders
 import onboarding.bff.core.challenges.ChallengeStatus
 import onboarding.bff.core.exceptions.ChallengeFailedException
+import onboarding.bff.core.exceptions.ChallengeNotFoundException
 import onboarding.bff.core.exceptions.ChallengeNotSupportedException
 import onboarding.bff.core.exceptions.OnboardingEndedException
 import onboarding.bff.core.exceptions.OnboardingNotFoundException
@@ -172,9 +173,7 @@ class OnboardingService(
         val nextStep = flowResolver.resolveNextStep(pending.flow, updatedHistory)
 
         val onboardingStatus = toOnboardingStatus(nextStep)
-        val isCompleted =
-            onboardingRepository.completePendingStep(onboardingId, challengeId, result.details, onboardingStatus)
-        if (!isCompleted) throw ChallengeFailedException("challenge is no longer pending")
+        onboardingRepository.completePendingStep(onboardingId, challengeId, result.details, onboardingStatus)
 
         logger.debug { "confirmChallenge returns [nextStep: ${nextStep.id}, onboardingStatus: $onboardingStatus]" }
         return toOnboardingNextStep(pending.onboarding, nextStep)
@@ -206,7 +205,7 @@ class OnboardingService(
 
         val stepId =
             onboardingRepository.findPendingStepId(onboardingId, challengeId)
-                ?: throw ChallengeFailedException("challenge '$challengeId' is not pending")
+                ?: throw ChallengeNotFoundException(challengeId)
 
         val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
         val step = flow.steps.first { it.id == stepId }

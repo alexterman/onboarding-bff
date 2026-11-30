@@ -154,16 +154,14 @@ class OnboardingRepository(
         challengeId: UUID,
         result: ObjectNode,
         onboardingStatus: OnboardingStatus,
-    ): Boolean {
+    ) {
         logger.debug {
             "completePendingStep [onboardingId: $onboardingId, challengeId: $challengeId, " +
                 "onboardingStatus: $onboardingStatus]"
         }
         val isCompleted = markCompleted(challengeId, result)
         if (isCompleted) updateStatus(onboardingId, onboardingStatus)
-        logger.debug { "completePendingStep returns $isCompleted" }
-
-        return isCompleted
+        logger.debug { "completePendingStep done [isCompleted: $isCompleted]" }
     }
 
     private fun markCompleted(

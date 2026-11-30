@@ -1,5 +1,7 @@
 package onboarding.bff.core.exceptions
 
+import java.util.UUID
+
 class InvalidFlowException(
     val problems: List<String>,
 ) : RuntimeException("Invalid flow configuration:\n" + problems.joinToString("\n") { " - $it" })
@@ -27,6 +29,10 @@ class InvalidInputException(
 class ChallengeNotSupportedException(
     stepId: String,
 ) : RuntimeException("Step '$stepId' has more than one challenge option, which cannot be run yet")
+
+class ChallengeNotFoundException(
+    challengeId: UUID,
+) : RuntimeException("Challenge '$challengeId' is not pending")
 
 class ChallengeFailedException(
     reason: String,

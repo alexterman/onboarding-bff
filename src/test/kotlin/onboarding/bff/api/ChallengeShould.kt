@@ -115,9 +115,11 @@ class ChallengeShould {
         val replacedChallengeId = submitPhone(jwt, 200).challengeId()
         submitPhone(jwt, 200)
 
-        val response = confirm(jwt, replacedChallengeId, 400)
+        val initiated = initiate(jwt, replacedChallengeId, 404)
+        val confirmed = confirm(jwt, replacedChallengeId, 404)
 
-        assertThat(response.errorCode()).isEqualTo("CHALLENGE_FAILED")
+        assertThat(initiated.errorCode()).isEqualTo("CHALLENGE_NOT_FOUND")
+        assertThat(confirmed.errorCode()).isEqualTo("CHALLENGE_NOT_FOUND")
         assertThat(google.requests).isEmpty()
     }
 

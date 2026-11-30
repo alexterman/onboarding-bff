@@ -28,7 +28,8 @@ Requests carry `session` (a JWT), `stepId`, `userInput` and `additionalAttribute
 | `INVALID_REQUEST` | 400 | Malformed body or missing fields |
 | `UNKNOWN_FLOW_TYPE` | 400 | No flow of that type |
 | `INVALID_INPUT` | 400 | `userInput` does not match the step schema |
-| `CHALLENGE_FAILED` | 400 | The challenge was not passed, is no longer pending, or the type is not offered |
+| `CHALLENGE_FAILED` | 400 | The challenge was not passed, or the type is not offered; the app may try again |
+| `CHALLENGE_NOT_FOUND` | 404 | The challenge is unknown or was replaced; the app must not retry it |
 | `INVALID_SESSION` | 401 | The session JWT is invalid or expired |
 | `ONBOARDING_NOT_FOUND` | 404 | The onboarding no longer exists |
 | `STEP_NOT_ALLOWED` | 409 | The step is neither next nor an earlier one that still counts, or the onboarding has ended |

@@ -294,7 +294,7 @@ An onboarding that is `COMPLETED` or `REJECTED` accepts no changes, neither to s
 | The provider answers `EXHAUSTED` or `NOT_FOUND` | 400 | `CHALLENGE_EXPIRED` | Submits the step again, or starts again at `START` |
 | The provider answers `REFUSED` at initiate | 400 | `CHALLENGE_REFUSED` | Corrects the data or waits; the step stays pending |
 | The provider answers `ERROR` without pass-through | 503 | `CHALLENGE_UNAVAILABLE` | Tries again |
-| Unknown `challengeId` | 404 | `CHALLENGE_NOT_FOUND` | |
+| Unknown or replaced `challengeId` | 404 | `CHALLENGE_NOT_FOUND` | Never retries it; continues with its latest response |
 | The onboarding has ended | 409 | `STEP_NOT_ALLOWED` | Nothing more can change |
 | `challengeType` is not one of the step's options | 400 | `INVALID_REQUEST` | |
 | Start `additionalAttributes` over 4 KB | 400 | `INVALID_REQUEST` | |
