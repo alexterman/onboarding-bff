@@ -138,7 +138,10 @@
       show();
       calls.textContent = "";
 
-      show(await call("", { type: "SIGNUP" }));
+      let step = await call("", { type: "SIGNUP" });
+      if (step.next === "INITIATE") step = await passChallenge(step);
+
+      show(step);
     }
 
     function show(step) {

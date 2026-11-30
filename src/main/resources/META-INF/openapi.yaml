@@ -29,6 +29,8 @@ paths:
           $ref: '#/components/responses/NextStepResponse'
         '400':
           $ref: '#/components/responses/Error'
+        '501':
+          $ref: '#/components/responses/Error'
   /api/v1/onboardings/next-step:
     post:
       tags: [onboardings]
@@ -146,7 +148,7 @@ components:
       properties:
         jwt:
           type: string
-          description: Signed session JWT; authoritative. The `onboardingId` is taken from its validated claims only.
+          description: Encrypted session (JWE); authoritative. The `onboardingId` is taken from its decrypted claims only.
     StartOnboardingRequest:
       type: object
       required: [type]
@@ -242,13 +244,13 @@ components:
     ChallengeStep:
       type: object
       required: [id, type, next, challengeId]
-      description: A submitted step that completes only after its challenge.
+      description: A step that completes only after its challenge.
       properties:
         id:
           type: string
         type:
           type: string
-          enum: [USER_INPUT]
+          enum: [START, USER_INPUT]
         next:
           type: string
           enum: [INITIATE, CONFIRM]

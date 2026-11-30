@@ -11,8 +11,8 @@ class UnknownFlowTypeException(
 ) : RuntimeException("Unknown flow type '$flowType'")
 
 class InvalidSessionException(
-    cause: Throwable,
-) : RuntimeException("Session is missing, invalid or expired", cause)
+    reason: String,
+) : RuntimeException("Session is missing, invalid or expired: $reason")
 
 class OnboardingNotFoundException : RuntimeException("Onboarding not found")
 

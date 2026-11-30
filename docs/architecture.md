@@ -80,7 +80,7 @@ A customer-input step may require a challenge and may invoke an action before ad
 ## Session expiration and resume (agreed)
 
 - Onboardings expire; configurable lifetime with **1 hour** as proposed default. Completing each business step moves the expiry forward by a configurable amount.
-- The signed session JWT carries the trusted `onboardingId`. Resume validates the JWT, including its expiry (401 `INVALID_SESSION`), and looks up that onboarding (404 `ONBOARDING_NOT_FOUND`).
+- The encrypted session (JWE) carries the trusted `onboardingId`. Resume validates the JWT, including its expiry (401 `INVALID_SESSION`), and looks up that onboarding (404 `ONBOARDING_NOT_FOUND`).
 - On expiry delete the session and its session-scoped step/user data. Cleanup implementation and separation from legally required audit records are detailed-design questions.
 - Expiry is enforced by the JWT `exp` only; `expires_at` is stored for cleanup. Refreshing a JWT cannot revive deleted data.
 

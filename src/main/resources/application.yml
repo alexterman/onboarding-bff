@@ -51,6 +51,7 @@ onboarding:
     # Secret: no default; at least 32 characters, supplied via the environment.
     jwt-secret: ${SESSION_JWT_SECRET}
     lifetime: ${SESSION_LIFETIME:PT1H}
+    start-lifetime: ${SESSION_START_LIFETIME:PT10M}
 
 mp:
   openapi:

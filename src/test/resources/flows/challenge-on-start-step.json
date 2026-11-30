@@ -1,6 +1,6 @@
 {
-  "id": "invalid",
-  "type": "PERSONAL",
+  "id": "challenge-on-start-step",
+  "type": "CHALLENGED_START",
   "version": 1,
   "steps": [
     {
@@ -9,10 +9,17 @@
       "challenge": {
         "options": [
           {
-            "type": "OTP_SMS",
+            "type": "CAPTCHA",
             "provider": "RECAPTCHA_GOOGLE"
           }
         ]
+      }
+    },
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
       }
     },
     {
@@ -23,6 +30,10 @@
   "transitions": [
     {
       "from": "begin",
+      "to": "phone"
+    },
+    {
+      "from": "phone",
       "to": "done"
     }
   ]

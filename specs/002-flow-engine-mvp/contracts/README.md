@@ -14,7 +14,7 @@ The authoritative contract is [`openapi.yaml`](../../../src/main/resources/META-
 
 ## Start
 
-The client supplies a flow `type`; the server resolves the configured flow. The `START` step completes in this request, and the response holds the step after it. A `START` step cannot be submitted again.
+The client supplies a flow `type`; the server resolves the configured flow. Without a challenge, the `START` step completes in this request and the response holds the step after it. With one, the response holds the `START` step and its `challengeId`; nothing is saved until the challenge passes. A `START` step cannot be submitted again.
 
 ## Request: submit a step
 
@@ -99,6 +99,7 @@ The **flow JSON** declares which REST endpoint or async REST connector a step in
 
 - An invalid or expired session answers 401 `INVALID_SESSION`, a missing onboarding 404 `ONBOARDING_NOT_FOUND`; nothing is silently recreated.
 - An ended onboarding (`COMPLETED` or `REJECTED`) accepts no step or challenge changes: 409 `STEP_NOT_ALLOWED`.
+- Initiate and confirm of a passed challenge answer 200 with the current step.
 - Successful responses return a session. Its lifetime is one hour by default; extending it when a step completes is not implemented yet (M010). Expiry is not duplicated as a response field.
 
 ## Async REST connector (conceptual)

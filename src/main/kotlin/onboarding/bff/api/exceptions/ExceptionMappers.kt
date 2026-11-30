@@ -67,7 +67,7 @@ class ExceptionMappers {
 
     @ServerExceptionMapper
     fun mapInvalidSession(exception: InvalidSessionException): Response {
-        logger.debug { "${exception.message}: ${exception.cause?.javaClass?.simpleName}" }
+        logger.debug { exception.message }
         return errorResponse(Response.Status.UNAUTHORIZED, "INVALID_SESSION", "The session is not valid.")
     }
 

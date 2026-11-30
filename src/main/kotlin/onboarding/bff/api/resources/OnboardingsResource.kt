@@ -24,6 +24,7 @@ import onboarding.bff.core.flow.StepDefinition
 import onboarding.bff.core.onboarding.OnboardingNextStep
 import onboarding.bff.core.onboarding.OnboardingService
 import onboarding.bff.core.onboarding.StepChallenge
+import onboarding.bff.security.OnboardingSession
 import onboarding.bff.security.SessionJwtCodec
 import org.jboss.logging.MDC
 import java.util.UUID
@@ -52,7 +53,7 @@ class OnboardingsResource(
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
     @Counted
     override fun getNextStep(nextStepRequest: NextStepRequest): Response {
-        val onboardingId = onboardingIdFromSession(nextStepRequest.session.jwt)
+        val onboardingId = readSession(nextStepRequest.session.jwt).onboardingId
         logger.debug { "Request next step $nextStepRequest" }
         val onboardingNextStep = onboardingService.resumeOnboarding(onboardingId)
         val onboardingResponse = toOnboardingResponse(onboardingNextStep)
@@ -64,7 +65,7 @@ class OnboardingsResource(
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
     @Counted
     override fun submitStep(submitStepRequest: SubmitStepRequest): Response {
-        val onboardingId = onboardingIdFromSession(submitStepRequest.session.jwt)
+        val onboardingId = readSession(submitStepRequest.session.jwt).onboardingId
         logger.debug { "Request submit step $submitStepRequest" }
         val onboardingNextStep =
             onboardingService.submitStep(
@@ -81,11 +82,11 @@ class OnboardingsResource(
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
     @Counted
     override fun initiateChallenge(initiateChallengeRequest: InitiateChallengeRequest): Response {
-        val onboardingId = onboardingIdFromSession(initiateChallengeRequest.session.jwt)
+        val session = readSession(initiateChallengeRequest.session.jwt)
         logger.debug { "Request initiate challenge $initiateChallengeRequest" }
         val onboardingNextStep =
             onboardingService.initiateChallenge(
-                onboardingId,
+                session,
                 initiateChallengeRequest.challengeId,
                 initiateChallengeRequest.challengeType,
             )
@@ -98,11 +99,11 @@ class OnboardingsResource(
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
     @Counted
     override fun confirmChallenge(confirmChallengeRequest: ConfirmChallengeRequest): Response {
-        val onboardingId = onboardingIdFromSession(confirmChallengeRequest.session.jwt)
+        val session = readSession(confirmChallengeRequest.session.jwt)
         logger.debug { "Request confirm challenge $confirmChallengeRequest" }
         val onboardingNextStep =
             onboardingService.confirmChallenge(
-                onboardingId,
+                session,
                 confirmChallengeRequest.challengeId,
                 mapper.valueToTree(confirmChallengeRequest.data),
             )
@@ -112,10 +113,11 @@ class OnboardingsResource(
         return Response.ok(onboardingResponse).build()
     }
 
-    private fun onboardingIdFromSession(sessionJwt: String): UUID {
-        val onboardingId = sessionJwtCodec.onboardingIdFrom(sessionJwt)
-        addToLogContext(onboardingId)
-        return onboardingId
+    private fun readSession(sessionJwt: String): OnboardingSession {
+        val session = sessionJwtCodec.read(sessionJwt)
+        addToLogContext(session.onboardingId)
+
+        return session
     }
 
     private fun addToLogContext(onboardingId: UUID) {
