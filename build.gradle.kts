@@ -128,7 +128,10 @@ tasks.named("compileKotlin") { dependsOn("openApiGenerate") }
 tasks.named("openApiGenerate") {
     val generatedSources = layout.buildDirectory.dir("generated/openapi/src/main/kotlin")
     val validOnContainer =
-        Regex("""@field:Valid\s+(?=(?:@field:NotNull\s+)?val \w+: (?:kotlin\.collections\.Map|NextStep\b))""")
+        Regex(
+            """@field:Valid\s+(?=(?:@field:NotNull\s+)?val (?:`\w+`|\w+): """ +
+                """(?:kotlin\.collections\.(Map|List)|NextStep\b))""",
+        )
 
     doLast {
         generatedSources.get().asFileTree.forEach { file ->
