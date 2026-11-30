@@ -125,6 +125,24 @@ class OnboardingRepository(
         logger.debug { "savePendingStep done" }
     }
 
+    fun isChallengePassed(
+        onboardingId: UUID,
+        challengeId: UUID,
+    ): Boolean {
+        logger.debug { "isChallengePassed [onboardingId: $onboardingId, challengeId: $challengeId]" }
+        val isPassed =
+            dsl.fetchExists(
+                STEP_SUBMISSIONS,
+                STEP_SUBMISSIONS.ONBOARDING_ID
+                    .eq(onboardingId)
+                    .and(STEP_SUBMISSIONS.CHALLENGE_ID.eq(challengeId))
+                    .and(STEP_SUBMISSIONS.STATUS.`in`(completingStatuses())),
+            )
+        logger.debug { "isChallengePassed returns $isPassed" }
+
+        return isPassed
+    }
+
     fun findPendingStepId(
         onboardingId: UUID,
         challengeId: UUID,

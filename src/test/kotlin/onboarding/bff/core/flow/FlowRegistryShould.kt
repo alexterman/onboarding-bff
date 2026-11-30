@@ -94,8 +94,6 @@ class FlowRegistryShould {
         "no-start-step.json, a flow needs exactly one START step; found 0",
         "two-start-steps.json, a flow needs exactly one START step; found 2",
         "start-step-not-first.json, START step 'begin' must be the first step",
-        "start-step-with-input.json, START step 'begin' cannot have input or a challenge yet",
-        "start-step-with-challenge.json, START step 'begin' cannot have input or a challenge yet",
         "unknown-provider.json, step 'phone' uses unknown or unconfigured provider 'NOBODY'",
         "challenge-option-without-provider.json, provider",
         "challenge-without-options.json, /steps/1/challenge/options",

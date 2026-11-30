@@ -18,6 +18,7 @@ import onboarding.bff.core.flow.FlowRegistry
 import onboarding.bff.core.flow.countRows
 import onboarding.bff.core.flow.insertFlow
 import onboarding.bff.core.flow.runSql
+import onboarding.bff.security.OnboardingSession
 import onboarding.bff.security.SessionJwtCodec
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -336,7 +337,7 @@ class OnboardingsResourceShould {
 
     @Test
     fun `reject next step with an expired jwt`() {
-        val jwt = sessionJwtCodec.issue(UUID.randomUUID(), Instant.now().minusSeconds(60))
+        val jwt = sessionJwtCodec.issue(OnboardingSession(UUID.randomUUID(), Instant.now().minusSeconds(60)))
 
         val response = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 401)
 

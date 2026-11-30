@@ -11,7 +11,6 @@ internal object FlowValidator {
         buildList {
             addAll(this@FlowValidator.validateStepIdsAreUnique(flow))
             addAll(this@FlowValidator.validateSingleStartStep(flow))
-            addAll(this@FlowValidator.validateStartStepHasNoInputOrChallenge(flow))
             addAll(this@FlowValidator.validateChallengeTypesAreUniquePerStep(flow))
             addAll(this@FlowValidator.validateTransitionsConnectExistingSteps(flow))
             addAll(this@FlowValidator.validateTerminalStepsHaveNoOutgoingTransition(flow))
@@ -31,11 +30,6 @@ internal object FlowValidator {
 
         return listOf("a flow needs exactly one START step, found $startStepCount")
     }
-
-    private fun validateStartStepHasNoInputOrChallenge(flow: Flow): List<String> =
-        flow.steps
-            .filter { it.type == START && (it.schema != null || it.challenge != null) }
-            .map { "START step '${it.id}' cannot have input or a challenge yet" }
 
     private fun validateChallengeTypesAreUniquePerStep(flow: Flow): List<String> =
         flow.steps.flatMap { step ->

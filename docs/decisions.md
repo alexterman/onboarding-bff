@@ -214,3 +214,11 @@ Every API call puts the `onboardingId` into the MDC as its first action, so the 
 ### Decision — ended onboardings never change (2026-11-30)
 
 Once an onboarding is `COMPLETED` or `REJECTED`, no step and no challenge can change it, including through a request that was already in progress. Every save updates the onboarding only while it is `IN_PROGRESS` and is rolled back otherwise.
+
+### Decision — encrypted session and CAPTCHA on START (2026-11-30)
+
+The session is a JWE (direct encryption, AES-256-GCM) with a key derived from `SESSION_JWT_SECRET` by SHA-256, replacing the signed JWT. With a challenge on `START`, the session holds the flow and `challengeId` for 10 minutes (`SESSION_START_LIFETIME`) and nothing is saved until it passes. A repeated confirm answers with the current step without checking the proof, replacing the saved proof hash planned before. Simultaneous successful confirms are not handled. Prolonging the session when a step completes remains separate (M010).
+
+### Decision — passed challenges are idempotent (2026-11-30)
+
+Calls are idempotent where a repeat can be recognised. Initiate and confirm of a passed challenge answer 200 with the current step, also on an ended onboarding, without calling the provider or writing. This replaces refusing a repeated initiate of `START` and answering 409 or 404 for other passed challenges. Replaced challenges stay 404, and submits are unchanged.

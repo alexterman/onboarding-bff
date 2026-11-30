@@ -70,3 +70,15 @@ The start endpoint returns a polling ID. Subsequent polls must distinguish pendi
 ## Architecture review closure — 2026-11-16
 
 **Resolved:** Separate flow-level transitions, invocation of optional integrations upon step execution, and a canonical illustrative `examples/flow.json`. **Deferred to implementation:** exact REST response mappings, pending async poll HTTP signal (including 202), connector error wire format and transport-level reliability/duplicate handling. These do not block technical planning.
+
+## To revisit — known limits accepted for now (2026-11-30)
+
+| Limit | Effect |
+|---|---|
+| Identical calls at the same instant are not idempotent | Stored data stays correct, but one call may get 400, 404 or 409, or 500 on `START`; repeating it returns 200 |
+| An earlier step is resubmitted while the last step's confirm waits for the provider | The onboarding completes, yet next step may show an earlier step, whose submit answers 409 |
+| The same step is resubmitted while its confirm waits for the provider | The older input completes the step; the newer one stays pending |
+| `START` input is not collected | A `schema` on `START` is ignored, so the flow moves on without that input |
+| A wrong `challengeId` before `START` completes | 404 `ONBOARDING_NOT_FOUND` instead of `CHALLENGE_NOT_FOUND` |
+| `DEBUG` logging is on by default and the REST layer logs everything | Logs hold session tokens and personal data |
+| Local and test Postgres is older than the jOOQ dialect supports | A warning at runtime |

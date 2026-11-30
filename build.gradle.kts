@@ -26,7 +26,7 @@ dependencies {
     implementation("io.quarkus:quarkus-micrometer-registry-prometheus")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("com.networknt:json-schema-validator:2.0.8")
-    implementation("com.auth0:java-jwt:4.5.0")
+    implementation("com.nimbusds:nimbus-jose-jwt")
     implementation("io.quarkus:quarkus-jdbc-postgresql")
     implementation("io.quarkus:quarkus-liquibase")
     implementation("io.quarkus:quarkus-cache")

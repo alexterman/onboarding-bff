@@ -1,6 +1,6 @@
 # START step and two-phase challenges
 
-**Status:** agreed 2026-11-29. The flow format (M014) and a first slice on input steps (M016) are implemented; see the [tasks](../specs/002-flow-engine-mvp/tasks.md) for what is missing.
+**Status:** agreed 2026-11-29, `START` rules revised 2026-11-30. Challenges with one option run on `START` and input steps (M014, M016, M017); see the [tasks](../specs/002-flow-engine-mvp/tasks.md) for what is missing.
 
 ## Flow
 
@@ -265,18 +265,20 @@ An `ERROR` at **initiate** with pass-through on also completes the step as `PASS
 
 ## Ended onboardings
 
-An onboarding that is `COMPLETED` or `REJECTED` accepts no changes, neither to steps nor to challenges. Submit, initiate and confirm answer 409 `STEP_NOT_ALLOWED`. Every save first updates the onboarding only while it is `IN_PROGRESS`, in the same transaction as the step; if it is not, nothing is saved. This also covers a confirm that was waiting for the provider when the onboarding ended.
+An onboarding that is `COMPLETED` or `REJECTED` accepts no changes, neither to steps nor to challenges. Submit, and initiate or confirm of an unpassed challenge, answer 409 `STEP_NOT_ALLOWED`. Every save first updates the onboarding only while it is `IN_PROGRESS`, in the same transaction as the step; if it is not, nothing is saved. This also covers a confirm that was waiting for the provider when the onboarding ended.
+
+## Repeated calls
+
+Initiate and confirm of a challenge that has already passed, on `START` or a step, answer 200 with the current step and a session for the same onboarding and expiry. The provider is not called, the proof is not looked at and nothing is written, so this also holds for an ended onboarding. Submits are not idempotent: each one adds a submission. Initiating a pending challenge again calls the provider again.
 
 ## START rules
 
 - The `onboardingId` is created by the start request and kept in the session before anything is saved.
-- Until `START` completes, its input, `challengeId` and start `additionalAttributes` are kept in the session.
+- Until `START` completes, the flow type and version, `challengeId` and, once supported, its input and start `additionalAttributes` are kept in the session. Other calls answer 404 `ONBOARDING_NOT_FOUND`.
 - With no challenge and no input, `START` completes in the start request. With input and no challenge, it completes on submit.
 - `EXHAUSTED` or `NOT_FOUND` saves nothing: the app starts again.
 - After completion, `START` cannot be resubmitted (409 `STEP_NOT_ALLOWED`).
-- After completion, an initiate with the old session is refused with 409 `STEP_NOT_ALLOWED` and returns no session.
-- After completion, a repeated confirm returns the current step only if it carries the same proof, checked against a saved hash. The provider is not called again.
-- If two confirms arrive together, the onboarding primary key allows one insert, and the other continues as a repeated confirm.
+- If two confirms arrive together and both pass, the onboarding primary key allows one insert; the other gets a 500 and succeeds when repeated.
 
 ## Additional attributes
 
@@ -295,7 +297,7 @@ An onboarding that is `COMPLETED` or `REJECTED` accepts no changes, neither to s
 | The provider answers `REFUSED` at initiate | 400 | `CHALLENGE_REFUSED` | Corrects the data or waits; the step stays pending |
 | The provider answers `ERROR` without pass-through | 503 | `CHALLENGE_UNAVAILABLE` | Tries again |
 | Unknown or replaced `challengeId` | 404 | `CHALLENGE_NOT_FOUND` | Never retries it; continues with its latest response |
-| The onboarding has ended | 409 | `STEP_NOT_ALLOWED` | Nothing more can change |
+| The onboarding has ended, and the challenge has not passed | 409 | `STEP_NOT_ALLOWED` | Nothing more can change |
 | `challengeType` is not one of the step's options | 400 | `INVALID_REQUEST` | |
 | Start `additionalAttributes` over 4 KB | 400 | `INVALID_REQUEST` | |
 

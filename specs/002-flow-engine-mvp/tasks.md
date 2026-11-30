@@ -22,11 +22,10 @@
 - [x] **M014** Flow format: require exactly one first `START` step; add the `challenge` block (`options` with `type` and `provider`, `passThroughOnTechnicalError`) to `START` and input steps; remove the `CHALLENGE` step type; update the flow schema, validation, examples and fixtures. Until M016 submitting a step with a challenge answers 501; until M017 a `START` step with input or a challenge is invalid. `START` completes in the start request and cannot be resubmitted.
 - [x] **M016** CAPTCHA on an input step, end to end: `PENDING` steps with `challenge_id` on `step_submissions`, initiate and confirm endpoints, the Google provider moved to them, failed attempts no longer stored, and a local web page. Any answer other than passed is 400 `CHALLENGE_FAILED`, an unknown or replaced challenge 404 `CHALLENGE_NOT_FOUND`; a step with more than one option answers 501.
 - [ ] **M019** Other challenge outcomes: 503 on technical errors, pass-through, expired, refused, wrong type, several options (decide how confirm finds the chosen provider), resuming a pending challenge, and passing step input and initiate data to providers.
-- [ ] **M017** CAPTCHA on `START`, end to end: nothing saved until it completes, state in an encrypted session (JWE, AES-256-GCM, own secret).
-- [ ] **M020** `START` edge cases: refusal of late initiate, repeated confirm with the same proof only, concurrent confirms.
+- [x] **M017** CAPTCHA on `START`, end to end: nothing saved until it completes, state in an encrypted session (JWE, AES-256-GCM), 10 minutes to complete it, initiate and confirm of any passed challenge return the current step. Includes the former M015 and M020.
 - [ ] **M018** Pass `additionalAttributes` to providers and integrations; keep the start set in the session and save it with the `START` step.
 
-## START and two-phase challenges (M014 to M020)
+## START and two-phase challenges (M014 to M019)
 
 Agreed 2026-11-29. The full design, sequence diagrams, example messages, errors and limits are in the [challenge design](../../docs/challenge-design.md). Follow [the testing strategy](../../docs/testing-strategy.md).
 

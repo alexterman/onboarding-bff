@@ -43,11 +43,11 @@ The same CAPTCHA/bot protection applies to email OTP/verification dispatch as to
 
 ## Limits of the session before an onboarding is created (2026-11-29)
 
-**Status:** applies to the planned [challenge design](challenge-design.md), which is not implemented yet. Until `START` completes, nothing is written to the database and state travels in an encrypted session. The engine therefore cannot count or revoke anything in this phase.
+**Status:** applies to the [challenge design](challenge-design.md). Until `START` completes, nothing is written to the database and state travels in an encrypted session. The engine therefore cannot count or revoke anything in this phase.
 
 | Limit | Meaning |
 |---|---|
-| Session reuse | An older session can be sent again until it expires, for example to initiate again. Once the onboarding exists, initiate is refused and confirm needs the same proof. |
+| Session reuse | An older session can be sent again until it expires. Once a challenge has passed, initiating or confirming it again returns the current step without checking the proof. |
 | Guessing | The engine counts no attempts. |
 | New sessions | Nothing in the engine stops a client starting many sessions. |
 
@@ -68,7 +68,7 @@ A client can submit one destination and ask to initiate a challenge for another,
 
 ## Challenges inside steps (2026-11-29)
 
-**Status:** challenges run on input steps; `START` challenges need M017. This replaces CAPTCHA as a separate flow step.
+**Status:** challenges run on `START` and input steps.
 
 - A challenge is part of a `START` or input step. A flow protects costly work with a CAPTCHA challenge on `START`, or on a step that comes before it.
 - **Open:** that CAPTCHA is passed once, so it does not cover each later send such as a resend or a resubmission. Until this is decided, provider send limits and rate limits (M008) are what bound repeated sends. See [open questions](open-questions.md).

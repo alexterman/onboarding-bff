@@ -48,6 +48,7 @@ class ChallengeShould {
         google.answerWith("passed.json")
         dataSource.insertFlow("challenge-on-input-step.json")
         dataSource.insertFlow("two-challenge-options.json")
+        dataSource.insertFlow("challenge-on-start-step.json")
     }
 
     @AfterEach
@@ -124,16 +125,16 @@ class ChallengeShould {
     }
 
     @Test
-    fun `refuse challenge calls once the onboarding is completed`() {
+    fun `answer calls for a passed challenge with the current step, even once the onboarding is completed`() {
         val jwt = start("CHALLENGED")
         val challengeId = submitPhone(jwt, 200).challengeId()
         confirm(jwt, challengeId, 200)
 
-        val initiated = initiate(jwt, challengeId, 409)
-        val confirmed = confirm(jwt, challengeId, 409)
+        val initiated = initiate(jwt, challengeId, 200)
+        val confirmed = confirm(jwt, challengeId, 200)
 
-        assertThat(initiated.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
-        assertThat(confirmed.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
+        assertThat(initiated.extract().path<String>("nextStep.id")).isEqualTo("done")
+        assertThat(confirmed.extract().path<String>("nextStep.id")).isEqualTo("done")
         assertThat(google.requests).hasSize(1)
     }
 
@@ -153,6 +154,65 @@ class ChallengeShould {
         assertThat(confirmation.join().errorCode()).isEqualTo("STEP_NOT_ALLOWED")
         assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE status = 'PENDING'"))
             .isEqualTo(1)
+    }
+
+    @Test
+    fun `save nothing until the challenge on START is passed`() {
+        // Given
+        val started = post("", """{"type": "CHALLENGED_START"}""", 200)
+        val jwt = started.extract().path<String>("session.jwt")
+        val challengeId = started.challengeId()
+
+        // When
+        val initiated = initiate(jwt, challengeId, 200)
+
+        // Then
+        assertThat(started.extract().path<String>("nextStep.type")).isEqualTo("START")
+        assertThat(started.extract().path<String>("nextStep.next")).isEqualTo("INITIATE")
+        assertThat(initiated.extract().path<String>("nextStep.next")).isEqualTo("CONFIRM")
+        assertThat(jwt.split(".")).hasSize(5)
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
+
+        val confirmed = confirm(jwt, challengeId, 200)
+
+        assertThat(confirmed.extract().path<String>("nextStep.id")).isEqualTo("phone")
+        submit(confirmed.extract().path("session.jwt"), "phone", 200)
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'begin' AND status = 'COMPLETED' " +
+                    "AND (result ->> 'score')::numeric > 0.8",
+            ),
+        ).isEqualTo(1)
+    }
+
+    @Test
+    fun `save nothing when the challenge on START is not passed`() {
+        google.answerWith("low-score.json")
+        val started = post("", """{"type": "CHALLENGED_START"}""", 200)
+
+        val response = confirm(started.extract().path("session.jwt"), started.challengeId(), 400)
+
+        assertThat(response.errorCode()).isEqualTo("CHALLENGE_FAILED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
+    }
+
+    @Test
+    fun `answer repeated calls for a passed START challenge with the current step`() {
+        // Given
+        val started = post("", """{"type": "CHALLENGED_START"}""", 200)
+        val jwt = started.extract().path<String>("session.jwt")
+        val challengeId = started.challengeId()
+        confirm(jwt, challengeId, 200)
+
+        // When
+        val repeated = confirm(jwt, challengeId, 200)
+        val initiated = initiate(jwt, challengeId, 200)
+
+        // Then
+        assertThat(repeated.extract().path<String>("nextStep.id")).isEqualTo("phone")
+        assertThat(initiated.extract().path<String>("nextStep.id")).isEqualTo("phone")
+        assertThat(google.requests).hasSize(1)
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isEqualTo(1)
     }
 
     @Test
@@ -176,8 +236,14 @@ class ChallengeShould {
     private fun submitPhone(
         jwt: String,
         expectedStatus: Int,
+    ): ValidatableResponse = submit(jwt, "phone", expectedStatus)
+
+    private fun submit(
+        jwt: String,
+        stepId: String,
+        expectedStatus: Int,
     ): ValidatableResponse =
-        post("/steps", """{"stepId": "phone", "session": {"jwt": "$jwt"}, "userInput": {}}""", expectedStatus)
+        post("/steps", """{"stepId": "$stepId", "session": {"jwt": "$jwt"}, "userInput": {}}""", expectedStatus)
 
     private fun initiate(
         jwt: String,
