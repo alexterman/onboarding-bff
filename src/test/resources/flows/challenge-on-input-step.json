@@ -16,7 +16,7 @@
       "challenge": {
         "options": [
           {
-            "type": "OTP_SMS",
+            "type": "CAPTCHA",
             "provider": "RECAPTCHA_GOOGLE"
           }
         ]

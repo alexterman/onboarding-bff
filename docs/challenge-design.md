@@ -1,6 +1,6 @@
 # START step and two-phase challenges
 
-**Status:** agreed 2026-11-29. The flow format is implemented (M014). Running challenges (M016) and the rest are not implemented yet.
+**Status:** agreed 2026-11-29. The flow format (M014) and a first slice on input steps (M016) are implemented; see the [tasks](../specs/002-flow-engine-mvp/tasks.md) for what is missing.
 
 ## Flow
 

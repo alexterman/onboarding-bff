@@ -1,0 +1,181 @@
+package onboarding.bff.api
+
+import io.agroal.api.AgroalDataSource
+import io.quarkus.cache.Cache
+import io.quarkus.cache.CacheName
+import io.quarkus.test.common.QuarkusTestResource
+import io.quarkus.test.common.http.TestHTTPEndpoint
+import io.quarkus.test.junit.QuarkusTest
+import io.restassured.RestAssured.given
+import io.restassured.http.ContentType
+import io.restassured.response.ValidatableResponse
+import jakarta.inject.Inject
+import onboarding.bff.api.resources.OnboardingsResource
+import onboarding.bff.configs.FakeRecaptcha
+import onboarding.bff.configs.PostgresTestResource
+import onboarding.bff.configs.RecaptchaTestResource
+import onboarding.bff.configs.RestAssuredTestResource
+import onboarding.bff.core.flow.countRows
+import onboarding.bff.core.flow.insertFlow
+import onboarding.bff.core.flow.runSql
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+@QuarkusTest
+@QuarkusTestResource(RestAssuredTestResource::class)
+@QuarkusTestResource(PostgresTestResource::class)
+@QuarkusTestResource(RecaptchaTestResource::class)
+@TestHTTPEndpoint(OnboardingsResource::class)
+class ChallengeShould {
+    @Inject
+    private lateinit var dataSource: AgroalDataSource
+
+    @CacheName("flows")
+    private lateinit var flowCache: Cache
+
+    @CacheName("newest-flows")
+    private lateinit var newestFlowCache: Cache
+
+    private lateinit var google: FakeRecaptcha
+
+    @BeforeEach
+    fun seedFlows() {
+        google.requests.clear()
+        google.answerWith("passed.json")
+        dataSource.insertFlow("challenge-on-input-step.json")
+        dataSource.insertFlow("two-challenge-options.json")
+    }
+
+    @AfterEach
+    fun cleanUp() {
+        dataSource.runSql("DELETE FROM onboardings")
+        dataSource.runSql("DELETE FROM flow_definitions")
+        flowCache.invalidateAll().await().indefinitely()
+        newestFlowCache.invalidateAll().await().indefinitely()
+    }
+
+    @Test
+    fun `complete a step only after its challenge is initiated and passed`() {
+        // Given
+        val jwt = start("CHALLENGED")
+
+        // When
+        val submitted = submitPhone(jwt, 200)
+        val challengeId = submitted.challengeId()
+        val initiated = initiate(jwt, challengeId, 200)
+
+        // Then
+        assertThat(submitted.extract().path<String>("nextStep.next")).isEqualTo("INITIATE")
+        assertThat(submitted.extract().path<List<String>>("nextStep.challengeTypes")).containsExactly("CAPTCHA")
+        assertThat(initiated.extract().path<String>("nextStep.next")).isEqualTo("CONFIRM")
+        assertThat(initiated.extract().path<Map<String, Any>>("nextStep.data"))
+            .containsEntry("siteKey", "test-site-key")
+            .containsEntry("action", "ONBOARDING")
+        assertThat(nextStepId(jwt)).isEqualTo("phone")
+        assertThat(google.requests).isEmpty()
+
+        val confirmed = confirm(jwt, challengeId, 200)
+
+        assertThat(confirmed.extract().path<String>("nextStep.type")).isEqualTo("COMPLETE_ONBOARDING")
+        assertThat(
+            google.requests
+                .single()
+                .assessment.event.token,
+        ).isEqualTo("browser-token")
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM step_submissions s JOIN onboardings o ON o.id = s.onboarding_id " +
+                    "WHERE o.status = 'COMPLETED' AND s.step_id = 'phone' AND s.status = 'COMPLETED' " +
+                    "AND (s.result ->> 'score')::numeric > 0.8",
+            ),
+        ).isEqualTo(1)
+    }
+
+    @Test
+    fun `keep the step pending when the challenge is not passed`() {
+        google.answerWith("low-score.json")
+        val jwt = start("CHALLENGED")
+        val challengeId = submitPhone(jwt, 200).challengeId()
+
+        val response = confirm(jwt, challengeId, 400)
+
+        assertThat(response.errorCode()).isEqualTo("CHALLENGE_FAILED")
+        assertThat(nextStepId(jwt)).isEqualTo("phone")
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE status = 'PENDING'"))
+            .isEqualTo(1)
+    }
+
+    @Test
+    fun `refuse a challenge replaced by submitting the step again`() {
+        val jwt = start("CHALLENGED")
+        val replacedChallengeId = submitPhone(jwt, 200).challengeId()
+        submitPhone(jwt, 200)
+
+        val response = confirm(jwt, replacedChallengeId, 400)
+
+        assertThat(response.errorCode()).isEqualTo("CHALLENGE_FAILED")
+        assertThat(google.requests).isEmpty()
+    }
+
+    @Test
+    fun `answer not implemented for a step offering more than one challenge`() {
+        val jwt = start("TWO_OPTIONS")
+
+        submitPhone(jwt, 501)
+
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'phone'")).isZero()
+    }
+
+    private fun start(flowType: String): String =
+        post("", """{"type": "$flowType"}""", 200).extract().path("session.jwt")
+
+    private fun submitPhone(
+        jwt: String,
+        expectedStatus: Int,
+    ): ValidatableResponse =
+        post("/steps", """{"stepId": "phone", "session": {"jwt": "$jwt"}, "userInput": {}}""", expectedStatus)
+
+    private fun initiate(
+        jwt: String,
+        challengeId: String,
+        expectedStatus: Int,
+    ): ValidatableResponse =
+        post(
+            "/challenges/initiate",
+            """{"session": {"jwt": "$jwt"}, "challengeId": "$challengeId", "challengeType": "CAPTCHA"}""",
+            expectedStatus,
+        )
+
+    private fun confirm(
+        jwt: String,
+        challengeId: String,
+        expectedStatus: Int,
+    ): ValidatableResponse =
+        post(
+            "/challenges/confirm",
+            """{"session": {"jwt": "$jwt"}, "challengeId": "$challengeId", "data": {"token": "browser-token"}}""",
+            expectedStatus,
+        )
+
+    private fun nextStepId(jwt: String): String =
+        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200).extract().path("nextStep.id")
+
+    private fun post(
+        path: String,
+        body: String,
+        expectedStatus: Int,
+    ): ValidatableResponse =
+        given()
+            .contentType(ContentType.JSON)
+            .body(body)
+            .`when`()
+            .post(path)
+            .then()
+            .statusCode(expectedStatus)
+
+    private fun ValidatableResponse.challengeId(): String = extract().path("nextStep.challengeId")
+
+    private fun ValidatableResponse.errorCode(): String = extract().path("error.code")
+}

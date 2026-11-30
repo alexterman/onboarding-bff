@@ -9,8 +9,8 @@ The authoritative contract is [`openapi.yaml`](../../../src/main/resources/META-
 | `POST /api/v1/onboardings` | Start an onboarding for a flow `type` |
 | `POST /api/v1/onboardings/next-step` | Get the current next step; also used to poll while a step is `WAIT` |
 | `POST /api/v1/onboardings/steps` | Submit the current or an earlier completed step |
-| `POST /api/v1/onboardings/challenges/initiate` | Planned (M016): initiate the chosen challenge |
-| `POST /api/v1/onboardings/challenges/confirm` | Planned (M016): confirm it with a proof |
+| `POST /api/v1/onboardings/challenges/initiate` | Initiate the pending challenge |
+| `POST /api/v1/onboardings/challenges/confirm` | Confirm it with a proof |
 
 ## Start
 

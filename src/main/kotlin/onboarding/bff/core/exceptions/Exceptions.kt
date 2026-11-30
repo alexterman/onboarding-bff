@@ -26,7 +26,11 @@ class InvalidInputException(
 
 class ChallengeNotSupportedException(
     stepId: String,
-) : RuntimeException("Step '$stepId' has a challenge, which cannot be run yet")
+) : RuntimeException("Step '$stepId' has more than one challenge option, which cannot be run yet")
+
+class ChallengeFailedException(
+    reason: String,
+) : RuntimeException("Challenge failed: $reason")
 
 class StepTypeNotSupportedException(
     stepType: String,

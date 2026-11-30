@@ -24,6 +24,7 @@ enum class OnboardingStatus {
 enum class SubmissionStatus(
     val completesStep: Boolean,
 ) {
+    PENDING(false),
     COMPLETED(true),
     PASSED_THROUGH(true),
     FAILED(false),
@@ -35,6 +36,7 @@ data class StepSubmission(
     val status: SubmissionStatus,
     val input: ObjectNode,
     val result: ObjectNode? = null,
+    val challengeId: UUID? = null,
 )
 
 data class Onboarding(
@@ -108,6 +110,74 @@ class OnboardingRepository(
         logger.debug { "saveCompletedStep done" }
     }
 
+    @Transactional
+    fun savePendingStep(
+        onboardingId: UUID,
+        submission: StepSubmission,
+    ) {
+        logger.debug {
+            "savePendingStep [onboardingId: $onboardingId, stepId: ${submission.stepId}, " +
+                "challengeId: ${submission.challengeId}]"
+        }
+        saveSubmission(onboardingId, submission)
+        logger.debug { "savePendingStep done" }
+    }
+
+    fun findPendingStepId(
+        onboardingId: UUID,
+        challengeId: UUID,
+    ): String? {
+        logger.debug { "findPendingStepId [onboardingId: $onboardingId, challengeId: $challengeId]" }
+        val latestSubmission =
+            dsl
+                .select(STEP_SUBMISSIONS.STEP_ID, STEP_SUBMISSIONS.STATUS, STEP_SUBMISSIONS.CHALLENGE_ID)
+                .from(STEP_SUBMISSIONS)
+                .where(STEP_SUBMISSIONS.ONBOARDING_ID.eq(onboardingId))
+                .orderBy(STEP_SUBMISSIONS.ID.desc())
+                .limit(1)
+                .fetchOne()
+        val pendingStepId =
+            latestSubmission
+                ?.takeIf { it[STEP_SUBMISSIONS.STATUS] == SubmissionStatus.PENDING.name }
+                ?.takeIf { it[STEP_SUBMISSIONS.CHALLENGE_ID] == challengeId }
+                ?.get(STEP_SUBMISSIONS.STEP_ID)
+        logger.debug { "findPendingStepId returns $pendingStepId" }
+
+        return pendingStepId
+    }
+
+    @Transactional
+    fun completePendingStep(
+        onboardingId: UUID,
+        challengeId: UUID,
+        result: ObjectNode,
+        onboardingStatus: OnboardingStatus,
+    ): Boolean {
+        logger.debug {
+            "completePendingStep [onboardingId: $onboardingId, challengeId: $challengeId, " +
+                "onboardingStatus: $onboardingStatus]"
+        }
+        val isCompleted = markCompleted(challengeId, result)
+        if (isCompleted) updateStatus(onboardingId, onboardingStatus)
+        logger.debug { "completePendingStep returns $isCompleted" }
+
+        return isCompleted
+    }
+
+    private fun markCompleted(
+        challengeId: UUID,
+        result: ObjectNode,
+    ): Boolean =
+        dsl
+            .update(STEP_SUBMISSIONS)
+            .set(STEP_SUBMISSIONS.STATUS, SubmissionStatus.COMPLETED.name)
+            .set(STEP_SUBMISSIONS.RESULT, toJsonb(result))
+            .where(
+                STEP_SUBMISSIONS.CHALLENGE_ID
+                    .eq(challengeId)
+                    .and(STEP_SUBMISSIONS.STATUS.eq(SubmissionStatus.PENDING.name)),
+            ).execute() == 1
+
     private fun saveSubmission(
         onboardingId: UUID,
         submission: StepSubmission,
@@ -123,6 +193,7 @@ class OnboardingRepository(
                 STEP_SUBMISSIONS.INPUT,
                 STEP_SUBMISSIONS.STATUS,
                 STEP_SUBMISSIONS.RESULT,
+                STEP_SUBMISSIONS.CHALLENGE_ID,
             ).select(
                 dsl
                     .select(
@@ -132,6 +203,7 @@ class OnboardingRepository(
                         DSL.inline(toJsonb(submission.input)),
                         DSL.inline(submission.status.name),
                         DSL.inline(submission.result?.let { toJsonb(it) }, STEP_SUBMISSIONS.RESULT),
+                        DSL.inline(submission.challengeId, STEP_SUBMISSIONS.CHALLENGE_ID),
                     ).from(STEP_SUBMISSIONS)
                     .where(
                         STEP_SUBMISSIONS.ONBOARDING_ID

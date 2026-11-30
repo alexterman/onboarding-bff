@@ -33,6 +33,17 @@ In Postman, run the requests of the `Onboarding BFF - DEMO flow` collection in o
 | 3. Submit last name | `onboarding-completed`, with `Welcome!` |
 | 4. Get next step | `onboarding-completed` |
 
+## Web page with real reCAPTCHA
+
+A one-step form (first and last name) protected by reCAPTCHA. It needs the three reCAPTCHA settings in `.env`, and the site key must allow `localhost`. Restart `quarkusDev` after dependencies change.
+
+```sh
+./local-test/insert-flow.sh local-test/signup-flow.json
+./local-test/web-server.py      # open http://localhost:3000
+```
+
+Submit the form: the page initiates the challenge, gets a token from Google and confirms it. The calls are listed under the form. `WEB_PORT` and `ENGINE_URL` change the defaults.
+
 ## Check the database
 
 ```sh

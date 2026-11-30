@@ -1,0 +1,59 @@
+{
+  "id": "signup-onboarding",
+  "type": "SIGNUP",
+  "version": 1,
+  "steps": [
+    {
+      "id": "begin",
+      "type": "START"
+    },
+    {
+      "id": "name",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "title": "First name",
+            "minLength": 1
+          },
+          "lastName": {
+            "type": "string",
+            "title": "Last name",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName"
+        ]
+      },
+      "challenge": {
+        "options": [
+          {
+            "type": "CAPTCHA",
+            "provider": "RECAPTCHA_GOOGLE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "completed",
+      "type": "COMPLETE_ONBOARDING",
+      "payload": {
+        "message": "Welcome!"
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "begin",
+      "to": "name"
+    },
+    {
+      "from": "name",
+      "to": "completed"
+    }
+  ]
+}

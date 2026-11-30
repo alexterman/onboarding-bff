@@ -9,7 +9,10 @@ import io.micrometer.core.annotation.Timed
 import io.smallrye.common.annotation.RunOnVirtualThread
 import jakarta.ws.rs.core.Response
 import onboarding.bff.api.generated.OnboardingsApi
+import onboarding.bff.api.generated.model.ChallengeStep
 import onboarding.bff.api.generated.model.CompleteOnboardingStep
+import onboarding.bff.api.generated.model.ConfirmChallengeRequest
+import onboarding.bff.api.generated.model.InitiateChallengeRequest
 import onboarding.bff.api.generated.model.InputStep
 import onboarding.bff.api.generated.model.NextStepRequest
 import onboarding.bff.api.generated.model.OnboardingResponse
@@ -20,6 +23,7 @@ import onboarding.bff.api.generated.model.SubmitStepRequest
 import onboarding.bff.core.flow.StepDefinition
 import onboarding.bff.core.onboarding.OnboardingNextStep
 import onboarding.bff.core.onboarding.OnboardingService
+import onboarding.bff.core.onboarding.StepChallenge
 import onboarding.bff.security.SessionJwtCodec
 import org.jboss.logging.MDC
 import java.util.UUID
@@ -74,6 +78,40 @@ class OnboardingsResource(
         return Response.ok(onboardingResponse).build()
     }
 
+    @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
+    @Counted
+    override fun initiateChallenge(initiateChallengeRequest: InitiateChallengeRequest): Response {
+        val onboardingId = onboardingIdFromSession(initiateChallengeRequest.session.jwt)
+        logger.debug { "Request initiate challenge $initiateChallengeRequest" }
+        val onboardingNextStep =
+            onboardingService.initiateChallenge(
+                onboardingId,
+                initiateChallengeRequest.challengeId,
+                initiateChallengeRequest.challengeType,
+            )
+        val onboardingResponse = toOnboardingResponse(onboardingNextStep)
+        logger.debug { "Response initiate challenge $onboardingResponse" }
+
+        return Response.ok(onboardingResponse).build()
+    }
+
+    @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
+    @Counted
+    override fun confirmChallenge(confirmChallengeRequest: ConfirmChallengeRequest): Response {
+        val onboardingId = onboardingIdFromSession(confirmChallengeRequest.session.jwt)
+        logger.debug { "Request confirm challenge $confirmChallengeRequest" }
+        val onboardingNextStep =
+            onboardingService.confirmChallenge(
+                onboardingId,
+                confirmChallengeRequest.challengeId,
+                mapper.valueToTree(confirmChallengeRequest.data),
+            )
+        val onboardingResponse = toOnboardingResponse(onboardingNextStep)
+        logger.debug { "Response confirm challenge $onboardingResponse" }
+
+        return Response.ok(onboardingResponse).build()
+    }
+
     private fun onboardingIdFromSession(sessionJwt: String): UUID {
         val onboardingId = sessionJwtCodec.onboardingIdFrom(sessionJwt)
         addToLogContext(onboardingId)
@@ -85,39 +123,60 @@ class OnboardingsResource(
     }
 
     private fun toOnboardingResponse(onboardingNextStep: OnboardingNextStep): OnboardingResponse {
-        val nextStep = onboardingNextStep.nextStep
-        val response =
-            when (nextStep.type) {
-                "USER_INPUT" -> {
-                    InputStep(
-                        id = nextStep.id,
-                        type = InputStep.Type.valueOf(nextStep.type),
-                        schema = nextStep.schemaAsMap(),
-                    )
-                }
-
-                "COMPLETE_ONBOARDING" -> {
-                    CompleteOnboardingStep(
-                        nextStep.id,
-                        CompleteOnboardingStep.Type.COMPLETE_ONBOARDING,
-                        nextStep.payloadAsMap(),
-                    )
-                }
-
-                "REJECT_ONBOARDING" -> {
-                    RejectOnboardingStep(
-                        nextStep.id,
-                        RejectOnboardingStep.Type.REJECT_ONBOARDING,
-                        nextStep.payloadAsMap(),
-                    )
-                }
-
-                else -> {
-                    error("Step '${nextStep.id}' of type ${nextStep.type} must not be shown to the user")
-                }
+        val challenge = onboardingNextStep.challenge
+        val nextStep =
+            if (challenge == null) {
+                toResponseStep(onboardingNextStep.nextStep)
+            } else {
+                toChallengeStep(onboardingNextStep.nextStep, challenge)
             }
-        return OnboardingResponse(Session(onboardingNextStep.sessionJwt), response)
+
+        return OnboardingResponse(Session(onboardingNextStep.sessionJwt), nextStep)
     }
+
+    private fun toChallengeStep(
+        step: StepDefinition,
+        challenge: StepChallenge,
+    ): ChallengeStep =
+        ChallengeStep(
+            id = step.id,
+            type = ChallengeStep.Type.valueOf(step.type),
+            next = ChallengeStep.Next.valueOf(challenge.next.name),
+            challengeId = challenge.challengeId,
+            challengeTypes = challenge.challengeTypes,
+            data = challenge.data?.let { mapper.convertValue<Map<String, Any>>(it) },
+        )
+
+    private fun toResponseStep(nextStep: StepDefinition): Any =
+        when (nextStep.type) {
+            "USER_INPUT" -> {
+                InputStep(
+                    id = nextStep.id,
+                    type = InputStep.Type.valueOf(nextStep.type),
+                    schema = nextStep.schemaAsMap(),
+                )
+            }
+
+            "COMPLETE_ONBOARDING" -> {
+                CompleteOnboardingStep(
+                    nextStep.id,
+                    CompleteOnboardingStep.Type.COMPLETE_ONBOARDING,
+                    nextStep.payloadAsMap(),
+                )
+            }
+
+            "REJECT_ONBOARDING" -> {
+                RejectOnboardingStep(
+                    nextStep.id,
+                    RejectOnboardingStep.Type.REJECT_ONBOARDING,
+                    nextStep.payloadAsMap(),
+                )
+            }
+
+            else -> {
+                error("Step '${nextStep.id}' of type ${nextStep.type} must not be shown to the user")
+            }
+        }
 
     private fun StepDefinition.schemaAsMap(): Map<String, Any> =
         mapper.convertValue(schema ?: JsonNodeFactory.instance.objectNode())

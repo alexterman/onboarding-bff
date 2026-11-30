@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Onboarding test</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: light-dark(#eef1f8, #0f1117);
+      --card: light-dark(#ffffff, #181b24);
+      --text: light-dark(#1a1d29, #e8eaf2);
+      --muted: light-dark(#687087, #9098ae);
+      --line: light-dark(#dde1ec, #2c3140);
+      --accent: #4f5bd5;
+      --danger: light-dark(#b3261e, #ff8a80);
+      --success: #1f9d63;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 4rem 1rem;
+      font-family: system-ui, sans-serif;
+      background: var(--page);
+      color: var(--text);
+    }
+    main { max-width: 28rem; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: 2rem;
+      box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.08);
+    }
+    h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
+    #subtitle { margin: 0 0 1.5rem; color: var(--muted); }
+    label { display: block; margin-bottom: 1rem; font-size: 0.875rem; font-weight: 600; }
+    input {
+      display: block;
+      width: 100%;
+      margin-top: 0.375rem;
+      padding: 0.75rem;
+      font: inherit;
+      font-weight: 400;
+      color: inherit;
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 0.5rem;
+    }
+    input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    button { font: inherit; cursor: pointer; border-radius: 0.5rem; }
+    .primary {
+      width: 100%;
+      margin-top: 0.5rem;
+      padding: 0.8rem;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      border: 0;
+    }
+    .primary:disabled { opacity: 0.6; cursor: progress; }
+    .link { display: block; margin: 1.25rem auto 0; color: var(--muted); background: none; border: 0; }
+    #message { margin: 1rem 0 0; color: var(--danger); font-size: 0.875rem; }
+    #message:empty { display: none; }
+    #done { display: none; width: 3.5rem; height: 3.5rem; margin-bottom: 1rem; border-radius: 50%; }
+    #done { background: var(--success); color: #fff; font-size: 1.75rem; place-items: center; }
+    .completed #done { display: grid; }
+    .completed { text-align: center; }
+    .completed #done { margin-inline: auto; }
+    details { margin-top: 1.5rem; color: var(--muted); font-size: 0.875rem; }
+    summary { cursor: pointer; text-align: center; }
+    pre {
+      max-height: 24rem;
+      overflow: auto;
+      padding: 1rem;
+      font-size: 0.75rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="card" id="card">
+      <div id="done">✓</div>
+      <h1 id="title">Sign up</h1>
+      <p id="subtitle"></p>
+      <form id="form"></form>
+      <p id="message" role="alert"></p>
+      <button class="link" id="restart" type="button">Start again</button>
+    </section>
+
+    <details>
+      <summary>Show API calls</summary>
+      <pre id="calls"></pre>
+    </details>
+  </main>
+
+  <script>
+    const card = document.getElementById("card");
+    const form = document.getElementById("form");
+    const title = document.getElementById("title");
+    const subtitle = document.getElementById("subtitle");
+    const message = document.getElementById("message");
+    const calls = document.getElementById("calls");
+
+    let session;
+
+    async function call(path, body) {
+      log(`POST /api/v1/onboardings${path}`, body);
+
+      const response = await fetch(`/api/v1/onboardings${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const answer = await response.json().catch(() => null);
+      log(`${response.status}`, answer);
+
+      if (!answer) throw new Error(`The service failed (HTTP ${response.status}). Check its log or restart it.`);
+      if (!response.ok) throw new Error(`${answer.error.message} (${answer.error.code})`);
+      session = answer.session;
+      return answer.nextStep;
+    }
+
+    function log(heading, body) {
+      const shorten = (key, value) =>
+        (key === "jwt" || key === "token") && value ? `${value.slice(0, 16)}…` : value;
+
+      calls.textContent += `${heading}\n${JSON.stringify(body, shorten, 2)}\n\n`;
+    }
+
+    async function start() {
+      show();
+      calls.textContent = "";
+
+      show(await call("", { type: "SIGNUP" }));
+    }
+
+    function show(step) {
+      form.replaceChildren();
+      card.classList.remove("completed");
+      title.textContent = "Sign up";
+      subtitle.textContent = "";
+
+      if (!step) return;
+      if (step.type === "USER_INPUT") showForm(step);
+      else showEnd(step);
+    }
+
+    function showEnd(step) {
+      card.classList.toggle("completed", step.type === "COMPLETE_ONBOARDING");
+      title.textContent = step.payload?.message ?? step.type;
+      subtitle.textContent = "Your onboarding has ended.";
+    }
+
+    function showForm(step) {
+      subtitle.textContent = "Tell us your name to continue.";
+      const required = step.schema.required ?? [];
+      const names = new Set([...required, ...Object.keys(step.schema.properties)]);
+
+      for (const name of names) {
+        const label = document.createElement("label");
+        label.textContent = step.schema.properties[name].title ?? name;
+
+        const input = document.createElement("input");
+        input.name = name;
+        input.required = required.includes(name);
+        label.append(input);
+        form.append(label);
+      }
+
+      const button = document.createElement("button");
+      button.className = "primary";
+      button.textContent = "Continue";
+      form.append(button);
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        report(() => submit(step.id, button));
+      };
+      form.querySelector("input")?.focus();
+    }
+
+    async function submit(stepId, button) {
+      button.disabled = true;
+      button.textContent = "Checking…";
+      try {
+        const userInput = Object.fromEntries(new FormData(form));
+        let step = await call("/steps", { session, stepId, userInput });
+        if (step.next === "INITIATE") step = await passChallenge(step);
+
+        show(step);
+      } finally {
+        button.disabled = false;
+        button.textContent = "Continue";
+      }
+    }
+
+    async function passChallenge(step) {
+      const { challengeId, challengeTypes } = step;
+      const initiated = await call("/challenges/initiate", {
+        session,
+        challengeId,
+        challengeType: challengeTypes[0],
+        data: {},
+      });
+
+      const token = await recaptchaToken(initiated.data);
+
+      return call("/challenges/confirm", { session, challengeId, data: { token } });
+    }
+
+    async function recaptchaToken({ siteKey, action }) {
+      await loadRecaptcha(siteKey);
+      await new Promise((resolve) => grecaptcha.enterprise.ready(resolve));
+
+      return grecaptcha.enterprise.execute(siteKey, { action });
+    }
+
+    function loadRecaptcha(siteKey) {
+      if (window.grecaptcha?.enterprise) return Promise.resolve();
+
+      return new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = `https://www.google.com/recaptcha/enterprise.js?render=${encodeURIComponent(siteKey)}`;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("The reCAPTCHA script could not be loaded."));
+        document.head.append(script);
+      });
+    }
+
+    async function report(action) {
+      message.textContent = "";
+      try {
+        await action();
+      } catch (error) {
+        message.textContent = error?.message ?? "reCAPTCHA refused the request. Check the allowed domains of the key.";
+      }
+    }
+
+    document.getElementById("restart").onclick = () => report(start);
+    report(start);
+  </script>
+</body>
+</html>

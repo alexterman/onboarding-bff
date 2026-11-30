@@ -9,6 +9,7 @@ import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.Response
 import onboarding.bff.api.generated.model.ErrorResponse
 import onboarding.bff.api.generated.model.ErrorResponseError
+import onboarding.bff.core.exceptions.ChallengeFailedException
 import onboarding.bff.core.exceptions.ChallengeNotSupportedException
 import onboarding.bff.core.exceptions.InvalidInputException
 import onboarding.bff.core.exceptions.InvalidSessionException
@@ -91,6 +92,12 @@ class ExceptionMappers {
     fun mapInvalidInput(exception: InvalidInputException): Response {
         logger.debug { exception.message }
         return errorResponse(Response.Status.BAD_REQUEST, "INVALID_INPUT", "The input is not valid.")
+    }
+
+    @ServerExceptionMapper
+    fun mapChallengeFailed(exception: ChallengeFailedException): Response {
+        logger.debug { exception.message }
+        return errorResponse(Response.Status.BAD_REQUEST, "CHALLENGE_FAILED", "The challenge was not passed.")
     }
 
     @ServerExceptionMapper

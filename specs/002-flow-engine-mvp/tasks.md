@@ -20,18 +20,19 @@
 - [x] **M011** Record reaching a terminal step on the onboarding (`COMPLETED` / `REJECTED`) and refuse further submissions with 409 `STEP_NOT_ALLOWED`, plus end-to-end REST Assured/Testcontainers tests. Terminal steps are returned as HTTP 200 with their generic `payload`.
 - [ ] **M013** Harden CAPTCHA (later): send the user's IP address and user agent with the assessment, reject tokens created before the challenge was initiated, and check the token's website host name.
 - [x] **M014** Flow format: require exactly one first `START` step; add the `challenge` block (`options` with `type` and `provider`, `passThroughOnTechnicalError`) to `START` and input steps; remove the `CHALLENGE` step type; update the flow schema, validation, examples and fixtures. Until M016 submitting a step with a challenge answers 501; until M017 a `START` step with input or a challenge is invalid. `START` completes in the start request and cannot be resubmitted.
-- [ ] **M015** Encrypted session (JWE, AES-256-GCM) with its own secret, for every request.
-- [ ] **M016** Two-phase challenges on input steps: `PENDING` steps with `challenge_id` on `step_submissions`, initiate and confirm endpoints, the new provider interface and outcomes, and the reCAPTCHA provider moved to it. Stop saving failed attempts.
-- [ ] **M017** `START` step: nothing saved until it completes, state in the session, refusal of resubmit and late initiate, repeated confirm with the same proof only, concurrent confirms.
+- [x] **M016** CAPTCHA on an input step, end to end: `PENDING` steps with `challenge_id` on `step_submissions`, initiate and confirm endpoints, the Google provider moved to them, failed attempts no longer stored, and a local web page. Any answer other than passed is 400 `CHALLENGE_FAILED`; a step with more than one option answers 501.
+- [ ] **M019** Other challenge outcomes: 503 on technical errors, pass-through, expired, refused, unknown challenge, wrong type, several options (decide how confirm finds the chosen provider), resuming a pending challenge, and passing step input and initiate data to providers.
+- [ ] **M017** CAPTCHA on `START`, end to end: nothing saved until it completes, state in an encrypted session (JWE, AES-256-GCM, own secret).
+- [ ] **M020** `START` edge cases: refusal of late initiate, repeated confirm with the same proof only, concurrent confirms.
 - [ ] **M018** Pass `additionalAttributes` to providers and integrations; keep the start set in the session and save it with the `START` step.
 
-## START and two-phase challenges (M014 to M018)
+## START and two-phase challenges (M014 to M020)
 
 Agreed 2026-11-29. The full design, sequence diagrams, example messages, errors and limits are in the [challenge design](../../docs/challenge-design.md). Follow [the testing strategy](../../docs/testing-strategy.md).
 
 ## CAPTCHA challenge plan (M004, M005, M006)
 
-Delivered, kept as a record. M014 removed the `CHALLENGE` step type, so CAPTCHA runs again with M016, as described in the [challenge design](../../docs/challenge-design.md).
+Delivered, kept as a record. M014 removed the `CHALLENGE` step type, so CAPTCHA runs again since M016, as described in the [challenge design](../../docs/challenge-design.md).
 
 Agreed 2026-11-29. Replaces the earlier Turnstile choice (ADR-012) and, for in-house providers, the rule that provider settings live only in flow JSON.
 

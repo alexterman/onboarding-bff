@@ -317,17 +317,6 @@ class OnboardingsResourceShould {
     }
 
     @Test
-    fun `not complete a step with a challenge while challenges cannot be run`() {
-        dataSource.insertFlow("challenge-on-input-step.json")
-        val jwt = post("", """{"type": "CHALLENGED"}""", 200).extract().path<String>("session.jwt")
-
-        val response = submit(jwt, "phone", "{}", 501)
-
-        assertThat(response.errorCode()).isEqualTo("NOT_IMPLEMENTED")
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id <> 'begin'")).isZero()
-    }
-
-    @Test
     fun `reject next step with a jwt that is not valid`() {
         val response = post("/next-step", """{"session": {"jwt": "eyJ"}}""", 401)
 

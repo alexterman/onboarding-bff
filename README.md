@@ -2,7 +2,7 @@
 
 A configurable, industry-agnostic onboarding engine. A client app (mobile or web) talks to one generic API; the server decides which step comes next, based on a flow defined in JSON. A step can require a challenge (such as CAPTCHA or a one-time code) and can call external REST services (such as risk checks). Both are declared per step in the flow; in-house challenge providers read their settings from the application config.
 
-**Status:** the flow engine is in progress. An onboarding can be started and resumed. Every flow begins with a `START` step, `USER_INPUT` steps can be submitted and resubmitted, and reaching a terminal step marks the onboarding `COMPLETED` or `REJECTED`, after which no step can be submitted. Submitting a step with a challenge or of another type answers `501 Not Implemented`. Challenges and integrations cannot be run yet.
+**Status:** the flow engine is in progress. An onboarding can be started and resumed. Every flow begins with a `START` step, `USER_INPUT` steps can be submitted and resubmitted, and reaching a terminal step marks the onboarding `COMPLETED` or `REJECTED`, after which no step can be submitted. A `USER_INPUT` step with one CAPTCHA challenge completes through initiate and confirm calls. Steps of another type, or offering more than one challenge, answer `501 Not Implemented`. Integrations cannot be run yet.
 
 Flows are rows in the `flow_definitions` table, one per type and `version`. A new onboarding uses the highest version of its type; that choice is cached for 10 minutes (`FLOW_CACHE_LIFETIME`). An onboarding stores the type and version it started with and stays on them. To change a flow, insert a row with a higher version; never edit a stored one. A flow is validated when loaded: an invalid newest version is skipped, with an error log, in favor of the previous one. If no version is valid, starting that type fails with HTTP 500.
 
@@ -14,7 +14,9 @@ Base URL: `http://localhost:8099`
 |---|---|---|
 | `POST /api/v1/onboardings` | Start an onboarding for a flow `type` | Working |
 | `POST /api/v1/onboardings/next-step` | Get the current next step; also used to poll while a step is `WAIT` | Working; `WAIT` is not produced yet |
-| `POST /api/v1/onboardings/steps` | Submit the user input (`userInput`) for the current or an earlier completed step | `USER_INPUT` without a challenge; others return `501` |
+| `POST /api/v1/onboardings/steps` | Submit the user input (`userInput`) for the current or an earlier completed step | `USER_INPUT`, with at most one challenge option; others return `501` |
+| `POST /api/v1/onboardings/challenges/initiate` | Initiate the pending challenge | Working |
+| `POST /api/v1/onboardings/challenges/confirm` | Confirm it with the user's proof | Working; every answer other than passed is `CHALLENGE_FAILED` |
 | `GET /swagger` | The OpenAPI contract | Working |
 | `GET /q/health` (`/live`, `/ready`, `/started`) | Health checks; readiness includes the database | Working |
 | `GET /q/metrics` | Prometheus metrics | Working |
@@ -26,14 +28,16 @@ Requests carry `session` (a JWT), `stepId`, `userInput` and `additionalAttribute
 | `INVALID_REQUEST` | 400 | Malformed body or missing fields |
 | `UNKNOWN_FLOW_TYPE` | 400 | No flow of that type |
 | `INVALID_INPUT` | 400 | `userInput` does not match the step schema |
+| `CHALLENGE_FAILED` | 400 | The challenge was not passed, is no longer pending, or the type is not offered |
 | `INVALID_SESSION` | 401 | The session JWT is invalid or expired |
 | `ONBOARDING_NOT_FOUND` | 404 | The onboarding no longer exists |
 | `STEP_NOT_ALLOWED` | 409 | The step is neither next nor an earlier one that still counts, or the onboarding has ended |
-| `NOT_IMPLEMENTED` | 501 | The step type cannot be submitted yet |
+| `NOT_IMPLEMENTED` | 501 | The step cannot be submitted yet |
 
 ### Known gaps
 
-- Challenges cannot be run until M016, and `START` cannot have input or a challenge until M017.
+- Challenge errors are not yet told apart, pass-through is ignored, and a step can offer only one challenge (M019).
+- `START` cannot have input or a challenge until M017.
 
 ## Code layout
 
@@ -89,7 +93,7 @@ See [`local-test/`](local-test/README.md) for an end-to-end test with a demo flo
 
 ## Challenges
 
-A `START` or `USER_INPUT` step can have a `challenge` with a list of `options` (`type`, `provider`) and `passThroughOnTechnicalError`. Running challenges is not implemented yet; see the [challenge design](docs/challenge-design.md).
+A `START` or `USER_INPUT` step can have a `challenge` with a list of `options` (`type`, `provider`) and `passThroughOnTechnicalError`. Challenges run on `USER_INPUT` steps with one option; see the [challenge design](docs/challenge-design.md) and the [local test](local-test/README.md).
 
 | Provider | Settings |
 |---|---|
@@ -109,7 +113,7 @@ Local builds format the code automatically. In CI, `./gradlew build` only checks
 
 ## Documentation
 
-In progress: the [`START` step and two-phase challenges](docs/challenge-design.md). The flow format is implemented.
+In progress: the [`START` step and two-phase challenges](docs/challenge-design.md). The flow format and a first challenge slice are implemented.
 
 - [`docs/`](docs/): product requirements, architecture, security requirements, decisions and open questions.
 - [`specs/001-scaffold/`](specs/001-scaffold/): the scaffold feature (tasks and acceptance results).

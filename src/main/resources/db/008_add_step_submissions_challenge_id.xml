@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="008_add_step_submissions_challenge_id" author="alex.terman">
+        <addColumn tableName="step_submissions">
+            <column name="challenge_id" type="UUID">
+                <constraints unique="true" uniqueConstraintName="step_submissions_challenge_id_key"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

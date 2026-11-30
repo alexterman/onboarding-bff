@@ -198,7 +198,7 @@ The default HTTP port is `8099`. `.env` holds only settings without a default (`
 
 ### Decision — START step and two-phase challenges (2026-11-29)
 
-Agreed. The flow format is implemented; the rest is not yet. Details in the [challenge design](challenge-design.md).
+Agreed. The flow format and a first challenge slice on input steps are implemented; the rest is not yet. Details in the [challenge design](challenge-design.md).
 
 | ID | Decision | Status |
 |---|---|---|

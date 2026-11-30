@@ -68,7 +68,7 @@ A client can submit one destination and ask to initiate a challenge for another,
 
 ## Challenges inside steps (2026-11-29)
 
-**Status:** the flow format is implemented; challenges cannot be run until M016. This replaces CAPTCHA as a separate flow step.
+**Status:** challenges run on input steps; `START` challenges need M017. This replaces CAPTCHA as a separate flow step.
 
 - A challenge is part of a `START` or input step. A flow protects costly work with a CAPTCHA challenge on `START`, or on a step that comes before it.
 - **Open:** that CAPTCHA is passed once, so it does not cover each later send such as a resend or a resubmission. Until this is decided, provider send limits and rate limits (M008) are what bound repeated sends. See [open questions](open-questions.md).

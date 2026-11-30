@@ -16,7 +16,7 @@ import jakarta.enterprise.context.ApplicationScoped
 import onboarding.bff.core.challenges.ChallengeProvider
 import onboarding.bff.core.challenges.ChallengeResult
 import onboarding.bff.core.challenges.ChallengeStatus
-import onboarding.bff.core.flow.StepDefinition
+import java.util.UUID
 
 private val logger = KotlinLogging.logger {}
 
@@ -33,20 +33,28 @@ class RecaptchaGoogleProvider(
 
     override val isConfigured = settings != null
 
-    override fun publicSettings(): ObjectNode =
-        JsonNodeFactory.instance
-            .objectNode()
-            .put("siteKey", configuredSettings().siteKey)
-            .put("action", config.action())
+    override fun initiate(challengeId: UUID): ObjectNode {
+        logger.debug { "initiate [challengeId: $challengeId]" }
+        val data =
+            JsonNodeFactory.instance
+                .objectNode()
+                .put("widget", name)
+                .put("siteKey", configuredSettings().siteKey)
+                .put("action", config.action())
+        logger.debug { "initiate returns $data" }
 
-    override fun verify(
-        step: StepDefinition,
-        userInput: ObjectNode,
+        return data
+    }
+
+    override fun confirm(
+        challengeId: UUID,
+        proof: ObjectNode,
     ): ChallengeResult {
-        logger.debug { "verify [stepId: ${step.id}, inputFields: ${userInput.fieldNames().asSequence().toList()}]" }
-        val token = userInput.path("token").asText()
-        val result = if (token.isEmpty()) failed(details().put("invalidReason", "MISSING")) else assess(step, token)
-        logger.debug { "verify returns $result" }
+        logger.debug { "confirm [challengeId: $challengeId, proofFields: ${proof.fieldNames().asSequence().toList()}]" }
+        val token = proof.path("token").asText()
+        val result =
+            if (token.isEmpty()) failed(details().put("invalidReason", "MISSING")) else assess(challengeId, token)
+        logger.debug { "confirm returns $result" }
 
         return result
     }
@@ -69,13 +77,13 @@ class RecaptchaGoogleProvider(
     }
 
     private fun assess(
-        step: StepDefinition,
+        challengeId: UUID,
         token: String,
     ): ChallengeResult =
         try {
             toResult(createAssessment(token))
         } catch (e: ApiException) {
-            toResult(step, e)
+            toResult(challengeId, e)
         }
 
     private fun createAssessment(token: String): Assessment {
@@ -107,14 +115,14 @@ class RecaptchaGoogleProvider(
     }
 
     private fun toResult(
-        step: StepDefinition,
+        challengeId: UUID,
         exception: ApiException,
     ): ChallengeResult {
         val code = exception.statusCode.code
         val details = details().put("error", code.name)
         if (code == StatusCode.Code.INVALID_ARGUMENT) return failed(details)
 
-        logger.error(exception) { "reCAPTCHA assessment failed [stepId: ${step.id}, code: $code]" }
+        logger.error(exception) { "reCAPTCHA assessment failed [challengeId: $challengeId, code: $code]" }
         return ChallengeResult(ChallengeStatus.ERROR, details)
     }
 

@@ -1,7 +1,7 @@
 package onboarding.bff.core.challenges
 
 import com.fasterxml.jackson.databind.node.ObjectNode
-import onboarding.bff.core.flow.StepDefinition
+import java.util.UUID
 
 enum class ChallengeStatus {
     PASSED,
@@ -19,10 +19,10 @@ interface ChallengeProvider {
 
     val isConfigured: Boolean
 
-    fun publicSettings(): ObjectNode
+    fun initiate(challengeId: UUID): ObjectNode
 
-    fun verify(
-        step: StepDefinition,
-        userInput: ObjectNode,
+    fun confirm(
+        challengeId: UUID,
+        proof: ObjectNode,
     ): ChallengeResult
 }

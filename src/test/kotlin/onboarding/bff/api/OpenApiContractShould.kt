@@ -26,6 +26,12 @@ class OpenApiContractShould {
                 .path<Map<String, Any>>("paths")
 
         assertThat(paths.keys)
-            .containsExactlyInAnyOrder(ONBOARDINGS_PATH, "$ONBOARDINGS_PATH/next-step", "$ONBOARDINGS_PATH/steps")
+            .containsExactlyInAnyOrder(
+                ONBOARDINGS_PATH,
+                "$ONBOARDINGS_PATH/next-step",
+                "$ONBOARDINGS_PATH/steps",
+                "$ONBOARDINGS_PATH/challenges/initiate",
+                "$ONBOARDINGS_PATH/challenges/confirm",
+            )
     }
 }
