@@ -118,7 +118,7 @@ Local builds format the code automatically. In CI, `./gradlew build` only checks
 
 ## Documentation
 
-In progress: the [`START` step and two-phase challenges](docs/challenge-design.md). Challenges on `START` and input steps are implemented.
+The [`START` step and two-phase challenge flow](docs/challenge-design.md) are implemented for one CAPTCHA option on `START` or `USER_INPUT` steps.
 
 - [`docs/`](docs/): product requirements, architecture, security requirements, decisions, and [open questions and limits to revisit](docs/open-questions.md).
 - [`specs/001-scaffold/`](specs/001-scaffold/): the scaffold feature (tasks and acceptance results).
