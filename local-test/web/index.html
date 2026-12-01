@@ -71,6 +71,7 @@
     async function signUp() {
       collected = [];
       element("calls").textContent = "";
+      element("notice").textContent = "";
       element("welcome").hidden = true;
       element("onboarding").hidden = false;
       showBusy("Starting…");
@@ -209,9 +210,16 @@
       try {
         await action();
       } catch (error) {
+        const message = error?.message ?? "reCAPTCHA refused the request. Check the allowed domains of the key.";
         element("busy").hidden = true;
-        element("message").textContent =
-          error?.message ?? "reCAPTCHA refused the request. Check the allowed domains of the key.";
+        if (!element("form").hasChildNodes()) {
+          element("onboarding").hidden = true;
+          element("welcome").hidden = false;
+          element("notice").textContent = message;
+          return;
+        }
+        element("content").hidden = false;
+        element("message").textContent = message;
       }
     }
 

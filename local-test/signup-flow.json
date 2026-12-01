@@ -1,19 +1,11 @@
 {
   "id": "signup-onboarding",
   "type": "SIGNUP",
-  "version": 4,
+  "version": 5,
   "steps": [
     {
       "id": "begin",
-      "type": "START",
-      "challenge": {
-        "options": [
-          {
-            "type": "CAPTCHA",
-            "provider": "RECAPTCHA_GOOGLE"
-          }
-        ]
-      }
+      "type": "START"
     },
     {
       "id": "address",
