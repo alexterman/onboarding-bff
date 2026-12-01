@@ -3,95 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Onboarding test</title>
-  <style>
-    :root {
-      color-scheme: light dark;
-      --page: light-dark(#eef1f8, #0f1117);
-      --card: light-dark(#ffffff, #181b24);
-      --text: light-dark(#1a1d29, #e8eaf2);
-      --muted: light-dark(#687087, #9098ae);
-      --line: light-dark(#dde1ec, #2c3140);
-      --accent: #4f5bd5;
-      --danger: light-dark(#b3261e, #ff8a80);
-      --success: #1f9d63;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      padding: 4rem 1rem;
-      font-family: system-ui, sans-serif;
-      background: var(--page);
-      color: var(--text);
-    }
-    main { max-width: 28rem; margin: 0 auto; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 1rem;
-      padding: 2rem;
-      box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.08);
-    }
-    h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
-    #subtitle { margin: 0 0 1.5rem; color: var(--muted); }
-    label { display: block; margin-bottom: 1rem; font-size: 0.875rem; font-weight: 600; }
-    input {
-      display: block;
-      width: 100%;
-      margin-top: 0.375rem;
-      padding: 0.75rem;
-      font: inherit;
-      font-weight: 400;
-      color: inherit;
-      background: transparent;
-      border: 1px solid var(--line);
-      border-radius: 0.5rem;
-    }
-    input:focus { outline: 2px solid var(--accent); border-color: transparent; }
-    button { font: inherit; cursor: pointer; border-radius: 0.5rem; }
-    .primary {
-      width: 100%;
-      margin-top: 0.5rem;
-      padding: 0.8rem;
-      font-weight: 600;
-      color: #fff;
-      background: var(--accent);
-      border: 0;
-    }
-    .primary:disabled { opacity: 0.6; cursor: progress; }
-    .link { display: block; margin: 1.25rem auto 0; color: var(--muted); background: none; border: 0; }
-    #message { margin: 1rem 0 0; color: var(--danger); font-size: 0.875rem; }
-    #message:empty { display: none; }
-    #done { display: none; width: 3.5rem; height: 3.5rem; margin-bottom: 1rem; border-radius: 50%; }
-    #done { background: var(--success); color: #fff; font-size: 1.75rem; place-items: center; }
-    .completed #done { display: grid; }
-    .completed { text-align: center; }
-    .completed #done { margin-inline: auto; }
-    details { margin-top: 1.5rem; color: var(--muted); font-size: 0.875rem; }
-    summary { cursor: pointer; text-align: center; }
-    pre {
-      max-height: 24rem;
-      overflow: auto;
-      padding: 1rem;
-      font-size: 0.75rem;
-      white-space: pre-wrap;
-      word-break: break-all;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 0.75rem;
-    }
-  </style>
+  <title>Demo Bank</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <header><span>D</span> Demo Bank</header>
   <main>
-    <section class="card" id="card">
-      <div id="done">✓</div>
-      <h1 id="title">Sign up</h1>
-      <p id="subtitle"></p>
-      <form id="form"></form>
-      <p id="message" role="alert"></p>
-      <button class="link" id="restart" type="button">Start again</button>
+    <section class="card centered" id="welcome">
+      <h1>Welcome to Demo Bank</h1>
+      <p class="subtitle">Banking that takes minutes, not days.</p>
+      <button class="primary" id="signup" type="button">Sign up</button>
+      <button class="secondary" id="login" type="button">Log in</button>
+      <p class="message" id="notice" role="alert"></p>
+    </section>
+
+    <section class="card" id="onboarding" hidden>
+      <div class="centered" id="busy" hidden>
+        <div class="spinner"></div>
+        <p class="subtitle" id="busy-text"></p>
+      </div>
+      <div id="content">
+        <div class="badge" id="badge" hidden>✓</div>
+        <h1 id="title"></h1>
+        <p class="subtitle" id="subtitle"></p>
+        <form id="form"></form>
+      </div>
+      <p class="message" id="message" role="alert"></p>
+      <button class="link" id="restart" type="button">Cancel</button>
     </section>
 
     <details>
@@ -101,14 +39,10 @@
   </main>
 
   <script>
-    const card = document.getElementById("card");
-    const form = document.getElementById("form");
-    const title = document.getElementById("title");
-    const subtitle = document.getElementById("subtitle");
-    const message = document.getElementById("message");
-    const calls = document.getElementById("calls");
+    const element = (id) => document.getElementById(id);
 
     let session;
+    let collected = [];
 
     async function call(path, body) {
       log(`POST /api/v1/onboardings${path}`, body);
@@ -131,12 +65,15 @@
       const shorten = (key, value) =>
         (key === "jwt" || key === "token") && value ? `${value.slice(0, 16)}…` : value;
 
-      calls.textContent += `${heading}\n${JSON.stringify(body, shorten, 2)}\n\n`;
+      element("calls").textContent += `${heading}\n${JSON.stringify(body, shorten, 2)}\n\n`;
     }
 
-    async function start() {
-      show();
-      calls.textContent = "";
+    async function signUp() {
+      collected = [];
+      element("calls").textContent = "";
+      element("welcome").hidden = true;
+      element("onboarding").hidden = false;
+      showBusy("Starting…");
 
       let step = await call("", { type: "SIGNUP" });
       if (step.next === "INITIATE") step = await passChallenge(step);
@@ -144,66 +81,97 @@
       show(step);
     }
 
-    function show(step) {
-      form.replaceChildren();
-      card.classList.remove("completed");
-      title.textContent = "Sign up";
-      subtitle.textContent = "";
+    function showBusy(text) {
+      element("busy").hidden = false;
+      element("busy-text").textContent = text;
+      element("content").hidden = true;
+    }
 
-      if (!step) return;
+    function show(step) {
+      element("busy").hidden = true;
+      element("content").hidden = false;
+      element("badge").hidden = true;
+      element("subtitle").textContent = "";
+      element("form").replaceChildren();
+
       if (step.type === "USER_INPUT") showForm(step);
       else showEnd(step);
     }
 
-    function showEnd(step) {
-      card.classList.toggle("completed", step.type === "COMPLETE_ONBOARDING");
-      title.textContent = step.payload?.message ?? step.type;
-      subtitle.textContent = "Your onboarding has ended.";
-    }
-
     function showForm(step) {
-      subtitle.textContent = "Tell us your name to continue.";
+      element("title").textContent = step.schema.title ?? step.id;
       const required = step.schema.required ?? [];
       const names = new Set([...required, ...Object.keys(step.schema.properties)]);
 
       for (const name of names) {
+        const property = step.schema.properties[name];
         const label = document.createElement("label");
-        label.textContent = step.schema.properties[name].title ?? name;
+        label.textContent = property.title ?? name;
 
         const input = document.createElement("input");
         input.name = name;
         input.required = required.includes(name);
+        if (property.format === "email") input.type = "email";
+        if (property.format === "phone") {
+          input.type = "tel";
+          input.placeholder = "+31 6 12345678";
+        }
         label.append(input);
-        form.append(label);
+        element("form").append(label);
       }
 
-      const button = document.createElement("button");
-      button.className = "primary";
-      button.textContent = "Continue";
-      form.append(button);
-      form.onsubmit = (event) => {
-        event.preventDefault();
-        report(() => submit(step.id, button));
-      };
-      form.querySelector("input")?.focus();
+      onContinue("Continue", step, () => Object.fromEntries(new FormData(element("form"))));
+      element("form").querySelector("input")?.focus();
     }
 
-    async function submit(stepId, button) {
-      button.disabled = true;
-      button.textContent = "Checking…";
-      try {
-        const userInput = Object.fromEntries(new FormData(form));
-        let step = await call("/steps", { session, stepId, userInput });
-        if (step.next === "INITIATE") step = await passChallenge(step);
+    function onContinue(text, step, readInput) {
+      const button = document.createElement("button");
+      button.className = "primary";
+      button.textContent = text;
+      element("form").append(button);
 
-        show(step);
+      element("form").onsubmit = (event) => {
+        event.preventDefault();
+        report(() => submit(step, readInput(), button));
+      };
+    }
+
+    async function submit(step, userInput, button) {
+      button.disabled = true;
+      try {
+        let nextStep = await call("/steps", { session, stepId: step.id, userInput });
+        if (nextStep.next === "INITIATE") nextStep = await passChallenge(nextStep);
+
+        remember(step.schema, userInput);
+        show(nextStep);
       } finally {
         button.disabled = false;
-        button.textContent = "Continue";
       }
+    }
+
+    function remember(schema, userInput) {
+      for (const [name, value] of Object.entries(userInput)) {
+        collected.push({ label: schema.properties[name]?.title ?? name, value });
+      }
+    }
+
+    function showEnd(step) {
+      const isCompleted = step.type === "COMPLETE_ONBOARDING";
+      element("badge").hidden = !isCompleted;
+      element("title").textContent = step.payload?.message ?? step.type;
+      element("content").classList.toggle("centered", isCompleted);
+
+      const redirect = step.payload?.redirect;
+      if (!isCompleted || !redirect?.startsWith("/") || redirect.startsWith("//")) return;
+
+      element("subtitle").textContent = "Taking you to your account…";
+      element("restart").hidden = true;
+      sessionStorage.setItem("account", JSON.stringify(collected));
+      setTimeout(() => location.assign(redirect), 2500);
     }
 
     async function passChallenge(step) {
+      showBusy("Checking that you are human…");
       const { challengeId, challengeTypes } = step;
       const initiated = await call("/challenges/initiate", {
         session,
@@ -237,16 +205,21 @@
     }
 
     async function report(action) {
-      message.textContent = "";
+      element("message").textContent = "";
       try {
         await action();
       } catch (error) {
-        message.textContent = error?.message ?? "reCAPTCHA refused the request. Check the allowed domains of the key.";
+        element("busy").hidden = true;
+        element("message").textContent =
+          error?.message ?? "reCAPTCHA refused the request. Check the allowed domains of the key.";
       }
     }
 
-    document.getElementById("restart").onclick = () => report(start);
-    report(start);
+    element("signup").onclick = () => report(signUp);
+    element("login").onclick = () => {
+      element("notice").textContent = "Log in is not part of this demo.";
+    };
+    element("restart").onclick = () => location.reload();
   </script>
 </body>
 </html>
