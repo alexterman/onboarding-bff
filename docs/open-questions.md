@@ -82,3 +82,4 @@ The start endpoint returns a polling ID. Subsequent polls must distinguish pendi
 | A wrong `challengeId` before `START` completes | 404 `ONBOARDING_NOT_FOUND` instead of `CHALLENGE_NOT_FOUND` |
 | `DEBUG` logging is on by default and the REST layer logs everything | Logs hold session tokens and personal data |
 | Local and test Postgres is older than the jOOQ dialect supports | A warning at runtime |
+| `additionalAttributes` are ignored | See [additional attributes](additional-attributes.md) (M018) |

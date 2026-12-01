@@ -21,7 +21,7 @@ Base URL: `http://localhost:8099`
 | `GET /q/health` (`/live`, `/ready`, `/started`) | Health checks; readiness includes the database | Working |
 | `GET /q/metrics` | Prometheus metrics | Working |
 
-Requests carry `session` (an encrypted JWT), `stepId`, `userInput` and `additionalAttributes`. Successful responses return `session`, `nextStep` and `additionalAttributes`. Failures return a separate `{ "error": { "code", "message" } }` body and never contain `nextStep`. The full contract is in [`src/main/resources/META-INF/openapi.yaml`](src/main/resources/META-INF/openapi.yaml).
+Requests carry `session` (an encrypted JWT), `stepId`, `userInput` and `additionalAttributes`. Successful responses return `session` and `nextStep`. `additionalAttributes` are accepted but not used or returned yet ([future work](docs/additional-attributes.md)). Failures return a separate `{ "error": { "code", "message" } }` body and never contain `nextStep`. The full contract is in [`src/main/resources/META-INF/openapi.yaml`](src/main/resources/META-INF/openapi.yaml).
 
 | Error | Status | Meaning |
 |---|---|---|

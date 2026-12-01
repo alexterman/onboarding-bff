@@ -282,11 +282,7 @@ Initiate and confirm of a challenge that has already passed, on `START` or a ste
 
 ## Additional attributes
 
-- `additionalAttributes` is a free-form map. The engine passes it to integrations and challenge providers without reading it.
-- Each request passes its own attributes to whatever it calls.
-- Start attributes are encrypted into the session, so the app cannot change them afterwards. They are saved with the `START` step.
-- During `START`, initiate and confirm pass the start attributes and the request's own attributes separately. Only the start set is saved.
-- The app chose these values, so integrations must not treat them as verified.
+Not implemented and still to be designed (M018); see [additional attributes](additional-attributes.md).
 
 ## Errors
 
@@ -299,11 +295,9 @@ Initiate and confirm of a challenge that has already passed, on `START` or a ste
 | Unknown or replaced `challengeId` | 404 | `CHALLENGE_NOT_FOUND` | Never retries it; continues with its latest response |
 | The onboarding has ended, and the challenge has not passed | 409 | `STEP_NOT_ALLOWED` | Nothing more can change |
 | `challengeType` is not one of the step's options | 400 | `INVALID_REQUEST` | |
-| Start `additionalAttributes` over 4 KB | 400 | `INVALID_REQUEST` | |
 
 ## Limits and response shape
 
-- Start `additionalAttributes` are at most 4 KB.
 - The session before `START` completes lives 10 minutes, configurable. Later requests do not extend it.
 - `next`, `challengeId`, `challengeTypes` and `data` are inside `nextStep`.
 
