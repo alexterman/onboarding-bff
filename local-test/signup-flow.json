@@ -1,48 +1,65 @@
 {
   "id": "signup-onboarding",
   "type": "SIGNUP",
-  "version": 2,
+  "version": 5,
   "steps": [
     {
       "id": "begin",
-      "type": "START",
-      "challenge": {
-        "options": [
-          {
-            "type": "CAPTCHA",
-            "provider": "RECAPTCHA_GOOGLE"
-          }
-        ]
-      }
+      "type": "START"
     },
     {
-      "id": "name",
+      "id": "address",
       "type": "USER_INPUT",
       "schema": {
         "type": "object",
+        "title": "Where do you live?",
         "properties": {
-          "firstName": {
+          "street": {
             "type": "string",
-            "title": "First name",
+            "title": "Street and number",
             "minLength": 1
           },
-          "lastName": {
+          "postalCode": {
             "type": "string",
-            "title": "Last name",
+            "title": "Postal code",
+            "minLength": 1
+          },
+          "city": {
+            "type": "string",
+            "title": "City",
+            "minLength": 1
+          },
+          "country": {
+            "type": "string",
+            "title": "Country",
             "minLength": 1
           }
         },
         "required": [
-          "firstName",
-          "lastName"
+          "street",
+          "postalCode",
+          "city",
+          "country"
         ]
-      },
-      "challenge": {
-        "options": [
-          {
-            "type": "CAPTCHA",
-            "provider": "RECAPTCHA_GOOGLE"
+      }
+    },
+    {
+      "id": "email",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "title": "What is your email?",
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "minLength": 1,
+            "format": "email",
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
           }
+        },
+        "required": [
+          "email"
         ]
       }
     },
@@ -50,17 +67,22 @@
       "id": "completed",
       "type": "COMPLETE_ONBOARDING",
       "payload": {
-        "message": "Welcome!"
+        "message": "Your account is ready",
+        "redirect": "/account.html"
       }
     }
   ],
   "transitions": [
     {
       "from": "begin",
-      "to": "name"
+      "to": "address"
     },
     {
-      "from": "name",
+      "from": "address",
+      "to": "email"
+    },
+    {
+      "from": "email",
       "to": "completed"
     }
   ]

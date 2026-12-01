@@ -33,16 +33,16 @@ In Postman, run the requests of the `Onboarding BFF - DEMO flow` collection in o
 | 3. Submit last name | `onboarding-completed`, with `Welcome!` |
 | 4. Get next step | `onboarding-completed` |
 
-## Web page with real reCAPTCHA
+## Demo bank web page
 
-A form (first and last name) with reCAPTCHA both at start and on submit. It needs the three reCAPTCHA settings in `.env`, and the site key must allow `localhost`. Restart `quarkusDev` after dependencies change.
+A demo bank: sign up with your address and email, then a fake account page. The current flow has no challenge; flows with reCAPTCHA need its three settings in `.env`, and a site key that allows `localhost`. Restart `quarkusDev` after dependencies change.
 
 ```sh
 ./local-test/insert-flow.sh local-test/signup-flow.json
 ./local-test/web-server.py      # open http://localhost:3000
 ```
 
-Opening the page passes the start challenge before the form appears; submitting passes the second one. The calls are listed under the form. `WEB_PORT` and `ENGINE_URL` change the defaults.
+Click **Sign up**. The account page shows what the browser collected; the engine does not return it. Log in is not part of the demo. The calls are listed under the page. `WEB_PORT` and `ENGINE_URL` change the defaults. After inserting a new flow version, restart the service or wait 10 minutes.
 
 ## Check the database
 
