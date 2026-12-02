@@ -97,6 +97,8 @@ class FlowRegistryShould {
         "duplicate-challenge-types.json, step 'phone' has more than one challenge option of type 'OTP_SMS'",
         "challenge-on-terminal-step.json, /steps/1/challenge",
         "challenge-step-type.json, /steps/0/type",
+        "terminal-first-step.json, the first step 'done' must be a USER_INPUT step, not COMPLETE_ONBOARDING",
+        "internal-first-step.json, the first step 'risk' must be a USER_INPUT step, not INTERNAL",
     )
     fun `refuse to load an invalid stored flow`(
         invalidFlow: String,

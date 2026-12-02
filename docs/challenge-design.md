@@ -4,7 +4,7 @@
 
 ## Flow
 
-- A flow has no special first step type. The first step is the one with no incoming transition, and it can be any step the app can show, normally a `USER_INPUT` form.
+- A flow has no special first step type. The first step is the one with no incoming transition, and it must be a `USER_INPUT` step: a terminal or `INTERNAL` first step is refused when the flow loads, because start writes nothing and could not record the ending.
 - The onboarding does not exist until the first step succeeds. The orchestration, not the step, keeps what the first step needs in the encrypted session until then, so users configure steps only.
 - A `challenge` exists only inside a step (`USER_INPUT`). The `CHALLENGE` and `START` step types are removed.
 - A `challenge` block lists the options the user can choose from, and one `passThroughOnTechnicalError` setting (default `false`).

@@ -4,6 +4,7 @@ internal object FlowValidator {
     fun validate(flow: Flow): List<String> =
         validateConnections(flow)
             .ifEmpty { validateSingleEntryStep(flow) }
+            .ifEmpty { validateFirstStepIsUserInput(flow) }
             .ifEmpty { validateNoCycles(flow) + validateAllStepsAreReachable(flow) }
 
     private fun validateConnections(flow: Flow): List<String> =
@@ -67,6 +68,13 @@ internal object FlowValidator {
             entryStepIds.size > 1 -> listOf("more than one entry step: ${entryStepIds.sorted().joinToString()}")
             else -> emptyList()
         }
+    }
+
+    private fun validateFirstStepIsUserInput(flow: Flow): List<String> {
+        val firstStep = flow.entryStep
+        if (firstStep.type == "USER_INPUT") return emptyList()
+
+        return listOf("the first step '${firstStep.id}' must be a USER_INPUT step, not ${firstStep.type}")
     }
 
     private fun validateNoCycles(flow: Flow): List<String> {
