@@ -10,8 +10,8 @@ data class Flow(
     val steps: List<StepDefinition>,
     val transitions: List<Transition>,
 ) {
-    val startStep: StepDefinition
-        get() = steps.first { it.type == START }
+    val entryStep: StepDefinition
+        get() = steps.first { step -> transitions.none { it.to == step.id } }
 
     init {
         val problems = FlowValidator.validate(this)
@@ -45,8 +45,6 @@ data class Transition(
     val to: String,
     val `when`: String? = null,
 )
-
-const val START = "START"
 
 const val COMPLETE_ONBOARDING = "COMPLETE_ONBOARDING"
 

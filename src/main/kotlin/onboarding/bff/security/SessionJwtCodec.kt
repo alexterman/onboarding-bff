@@ -1,5 +1,8 @@
 package onboarding.bff.security
 
+import com.fasterxml.jackson.databind.node.ObjectNode
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.module.kotlin.readValue
 import com.nimbusds.jose.EncryptionMethod
 import com.nimbusds.jose.JOSEException
 import com.nimbusds.jose.JWEAlgorithm
@@ -22,6 +25,7 @@ import java.util.UUID
 import javax.crypto.spec.SecretKeySpec
 
 private val logger = KotlinLogging.logger {}
+private val mapper = jacksonObjectMapper()
 
 @ConfigMapping(prefix = "onboarding.session")
 interface SessionConfig {
@@ -32,16 +36,17 @@ interface SessionConfig {
     fun startLifetime(): Duration
 }
 
-data class OnStartChallenge(
+data class FirstStepState(
     val flowType: String,
     val flowVersion: Int,
-    val challengeId: UUID,
+    val challengeId: UUID? = null,
+    val input: ObjectNode? = null,
 )
 
 data class OnboardingSession(
     val onboardingId: UUID,
     val expiresAt: Instant,
-    val onStartChallenge: OnStartChallenge? = null,
+    val firstStepState: FirstStepState? = null,
 )
 
 @Startup
@@ -77,7 +82,7 @@ class SessionJwtCodec(
             OnboardingSession(
                 UUID.fromString(claims.getStringClaim(ONBOARDING_ID)),
                 expiresAt,
-                toOnStartChallenge(claims),
+                toFirstStepState(claims),
             )
         logger.debug { "read returns $session" }
 
@@ -107,23 +112,23 @@ class SessionJwtCodec(
                 .Builder()
                 .claim(ONBOARDING_ID, session.onboardingId.toString())
                 .expirationTime(Date.from(session.expiresAt))
-        session.onStartChallenge?.let {
-            claims
-                .claim(FLOW_TYPE, it.flowType)
-                .claim(FLOW_VERSION, it.flowVersion)
-                .claim(CHALLENGE_ID, it.challengeId.toString())
+        session.firstStepState?.let { state ->
+            claims.claim(FLOW_TYPE, state.flowType).claim(FLOW_VERSION, state.flowVersion)
+            state.challengeId?.let { claims.claim(CHALLENGE_ID, it.toString()) }
+            state.input?.let { claims.claim(INPUT, it.toString()) }
         }
 
         return claims.build()
     }
 
-    private fun toOnStartChallenge(claims: JWTClaimsSet): OnStartChallenge? {
-        val challengeId = claims.getStringClaim(CHALLENGE_ID) ?: return null
+    private fun toFirstStepState(claims: JWTClaimsSet): FirstStepState? {
+        val flowType = claims.getStringClaim(FLOW_TYPE) ?: return null
 
-        return OnStartChallenge(
-            claims.getStringClaim(FLOW_TYPE),
+        return FirstStepState(
+            flowType,
             claims.getIntegerClaim(FLOW_VERSION),
-            UUID.fromString(challengeId),
+            claims.getStringClaim(CHALLENGE_ID)?.let { UUID.fromString(it) },
+            claims.getStringClaim(INPUT)?.let { mapper.readValue<ObjectNode>(it) },
         )
     }
 
@@ -132,6 +137,7 @@ class SessionJwtCodec(
         const val FLOW_TYPE = "flowType"
         const val FLOW_VERSION = "flowVersion"
         const val CHALLENGE_ID = "challengeId"
+        const val INPUT = "input"
         const val MINIMUM_SECRET_LENGTH = 32
     }
 }

@@ -21,7 +21,7 @@
 ## Security policy configuration
 
 - RESOLVED 2026-11-29: Google reCAPTCHA Enterprise is the first CAPTCHA provider, behind a replaceable provider interface.
-- OPEN: must every OTP send, including resends and resubmissions, need a fresh CAPTCHA? The earlier policy required it. With challenges inside steps, a CAPTCHA on `START` or on an earlier step is passed once, and a step offers its challenge options as alternatives.
+- OPEN: must every OTP send, including resends and resubmissions, need a fresh CAPTCHA? The earlier policy required it. With challenges inside steps, a CAPTCHA on the first step or on an earlier step is passed once, and a step offers its challenge options as alternatives.
 - OPEN: budget, destination and global rate-limit thresholds, using actual traffic and provider pricing.
 - OPEN: counter store and consistency model under distributed concurrent requests.
 - OPEN: safe customer recovery when throttled without allowing attackers to force long phone lockouts.
@@ -58,7 +58,7 @@ The start endpoint returns a polling ID. Subsequent polls must distinguish pendi
 
 ## Flow JSON baseline — decisions (2026-11-16)
 
-**Resolved:** Every flow has one `START` step, the only step with no incoming transition. Step history uses integer `submission_version`.
+**Resolved:** The first step of a flow is the only step with no incoming transition; the onboarding is created when it succeeds (ADR-055). Step history uses integer `submission_version`.
 
 ## Resolved — challenges and flow progression (revised 2026-11-29)
 
@@ -75,11 +75,11 @@ The start endpoint returns a polling ID. Subsequent polls must distinguish pendi
 
 | Limit | Effect |
 |---|---|
-| Identical calls at the same instant are not idempotent | Stored data stays correct, but one call may get 400, 404 or 409, or 500 on `START`; repeating it returns 200 |
+| Identical calls at the same instant are not idempotent | Stored data stays correct, but one call may get 400, 404 or 409, or 500 when the first step is confirmed twice; repeating it returns 200 |
 | An earlier step is resubmitted while the last step's confirm waits for the provider | The onboarding completes, yet next step may show an earlier step, whose submit answers 409 |
 | The same step is resubmitted while its confirm waits for the provider | The older input completes the step; the newer one stays pending |
-| `START` input is not collected | A `schema` on `START` is ignored, so the flow moves on without that input |
-| A wrong `challengeId` before `START` completes | 404 `ONBOARDING_NOT_FOUND` instead of `CHALLENGE_NOT_FOUND` |
 | `DEBUG` logging is on by default and the REST layer logs everything | Logs hold session tokens and personal data |
 | Local and test Postgres is older than the jOOQ dialect supports | A warning at runtime |
 | `additionalAttributes` are ignored | See [additional attributes](additional-attributes.md) (M018) |
+
+| A wrong `challengeId` before the first step succeeds | 404 `ONBOARDING_NOT_FOUND` instead of `CHALLENGE_NOT_FOUND` |

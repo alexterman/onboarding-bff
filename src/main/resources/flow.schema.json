@@ -18,7 +18,7 @@
       "required": ["id", "type"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
-        "type": { "enum": ["START", "USER_INPUT", "INTERNAL", "COMPLETE_ONBOARDING", "REJECT_ONBOARDING"] },
+        "type": { "enum": ["USER_INPUT", "INTERNAL", "COMPLETE_ONBOARDING", "REJECT_ONBOARDING"] },
         "schema": { "type": "object", "$ref": "https://json-schema.org/draft/2020-12/schema" },
         "integration": { "$ref": "#/$defs/integration" },
         "challenge": { "$ref": "#/$defs/challenge" },
@@ -29,10 +29,10 @@
       "allOf": [
         {
           "if": { "required": ["type"], "properties": { "type": { "const": "USER_INPUT" } } },
-          "then": { "required": ["schema"] }
+          "then": { "anyOf": [{ "required": ["schema"] }, { "required": ["challenge"] }] }
         },
         {
-          "if": { "required": ["type"], "properties": { "type": { "not": { "enum": ["START", "USER_INPUT"] } } } },
+          "if": { "required": ["type"], "properties": { "type": { "not": { "const": "USER_INPUT" } } } },
           "then": { "properties": { "challenge": false } }
         }
       ]

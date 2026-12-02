@@ -53,9 +53,9 @@ class OnboardingsResource(
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
     @Counted
     override fun getNextStep(nextStepRequest: NextStepRequest): Response {
-        val onboardingId = readSession(nextStepRequest.session.jwt).onboardingId
+        val session = readSession(nextStepRequest.session.jwt)
         logger.debug { "Request next step $nextStepRequest" }
-        val onboardingNextStep = onboardingService.resumeOnboarding(onboardingId)
+        val onboardingNextStep = onboardingService.resumeOnboarding(session)
         val onboardingResponse = toOnboardingResponse(onboardingNextStep)
         logger.debug { "Response next step $onboardingResponse" }
 
@@ -65,11 +65,11 @@ class OnboardingsResource(
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
     @Counted
     override fun submitStep(submitStepRequest: SubmitStepRequest): Response {
-        val onboardingId = readSession(submitStepRequest.session.jwt).onboardingId
+        val session = readSession(submitStepRequest.session.jwt)
         logger.debug { "Request submit step $submitStepRequest" }
         val onboardingNextStep =
             onboardingService.submitStep(
-                onboardingId,
+                session,
                 submitStepRequest.stepId,
                 mapper.valueToTree(submitStepRequest.userInput),
             )
@@ -155,7 +155,7 @@ class OnboardingsResource(
                 InputStep(
                     id = nextStep.id,
                     type = InputStep.Type.valueOf(nextStep.type),
-                    schema = nextStep.schemaAsMap(),
+                    schema = nextStep.schema?.let { mapper.convertValue<Map<String, Any>>(it) },
                 )
             }
 
@@ -179,9 +179,6 @@ class OnboardingsResource(
                 error("Step '${nextStep.id}' of type ${nextStep.type} must not be shown to the user")
             }
         }
-
-    private fun StepDefinition.schemaAsMap(): Map<String, Any> =
-        mapper.convertValue(schema ?: JsonNodeFactory.instance.objectNode())
 
     private fun StepDefinition.payloadAsMap(): Map<String, Any> =
         mapper.convertValue(payload ?: JsonNodeFactory.instance.objectNode())

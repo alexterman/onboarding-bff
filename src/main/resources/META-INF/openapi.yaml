@@ -230,7 +230,7 @@ components:
         - $ref: '#/components/schemas/RejectOnboardingStep'
     InputStep:
       type: object
-      required: [id, type, schema]
+      required: [id, type]
       properties:
         id:
           type: string
@@ -240,7 +240,7 @@ components:
         schema:
           allOf:
             - $ref: '#/components/schemas/JsonObject'
-          description: Complete JSON Schema for the step input (not a field list or a reference). Dialect is still open.
+          description: Complete JSON Schema for the step input (not a field list or a reference). Absent when the step asks for nothing, for example a challenge only. Dialect is still open.
     ChallengeStep:
       type: object
       required: [id, type, next, challengeId]
@@ -250,7 +250,7 @@ components:
           type: string
         type:
           type: string
-          enum: [START, USER_INPUT]
+          enum: [USER_INPUT]
         next:
           type: string
           enum: [INITIATE, CONFIRM]

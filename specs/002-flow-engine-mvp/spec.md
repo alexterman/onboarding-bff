@@ -6,14 +6,14 @@
 
 Run the first valuable configurable onboarding journey, end to end, through the same generic mobile API:
 
-`START with a CAPTCHA challenge → phone (USER_INPUT) with an OTP challenge → COMPLETE_ONBOARDING`.
+`phone (USER_INPUT) with a CAPTCHA challenge → phone code (USER_INPUT) with an OTP challenge → COMPLETE_ONBOARDING`.
 
 ## Acceptance scenarios
 
-1. Load a versioned JSON flow on demand and cache it; validate its single `START` step (first, no incoming transition), step schemas, challenge blocks and separately defined transitions. New onboardings use the highest valid version of the type; running ones keep theirs. Adding a version needs no restart.
+1. Load a versioned JSON flow on demand and cache it; validate its single first step (no incoming transition), step schemas, challenge blocks and separately defined transitions. New onboardings use the highest valid version of the type; running ones keep theirs. Adding a version needs no restart.
 2. Phone input is stored and later steps may access only explicitly mapped data.
 3. A step with a challenge returns the challenge types the app may choose from. The app initiates one and confirms it with a proof; provider names are never sent to the app.
-4. A CAPTCHA challenge on `START` is verified by Google reCAPTCHA, with settings from the application config and secrets never sent to the app. Nothing is saved until `START` completes, and it precedes sending any SMS.
+4. A CAPTCHA challenge on the first step is verified by Google reCAPTCHA, with settings from the application config and secrets never sent to the app. Nothing is saved until the first step succeeds, and it precedes sending any SMS.
 5. An OTP challenge on the phone step sends the code only to the saved number; the provider owns codes, expiry and attempt limits.
 6. Persist the onboarding and every submitted step with integer `submission_version`, timestamp, data and status. A step with a challenge stays `PENDING` until the challenge is done. Resume by the `onboardingId` of a valid, unexpired session when the onboarding exists.
 7. Return a new session on each successful call; only completed steps renew expiry. Client polling does not renew expiry; expired data is deleted.
