@@ -18,7 +18,7 @@
 1. Flow parsing and strict structural validation. (done)
 2. Onboarding persistence, session JWT and step history. (done)
 3. Input-schema validation and unconditional transition resolver. (done)
-4. Challenges: flow format (done, M014), CAPTCHA on input steps (done, M016) and on `START` (done, M017), other outcomes (M019), additional attributes (M018), `REST` provider (M007).
+4. Challenges: flow format (done, M014), CAPTCHA on input steps (done, M016) and on `START` (done, M017), other outcomes (M019), `REST` provider (M007).
 5. API responses and error policies, security tests and end-to-end acceptance.
 6. Later: address, async REST risk polling, CEL branching, cleanup worker and future enhancements.
 

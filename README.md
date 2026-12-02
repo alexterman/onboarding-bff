@@ -21,7 +21,7 @@ Base URL: `http://localhost:8099`
 | `GET /q/health` (`/live`, `/ready`, `/started`) | Health checks; readiness includes the database | Working |
 | `GET /q/metrics` | Prometheus metrics | Working |
 
-Requests carry `session` (an encrypted JWT), `stepId`, `userInput` and `additionalAttributes`. Successful responses return `session` and `nextStep`. `additionalAttributes` are accepted but not used or returned yet ([future work](docs/additional-attributes.md)). Failures return a separate `{ "error": { "code", "message" } }` body and never contain `nextStep`. The full contract is in [`src/main/resources/META-INF/openapi.yaml`](src/main/resources/META-INF/openapi.yaml).
+Requests carry `session` (an encrypted JWT), `stepId` and `userInput`. Successful responses return `session` and `nextStep`. Failures return a separate `{ "error": { "code", "message" } }` body and never contain `nextStep`. The full contract is in [`src/main/resources/META-INF/openapi.yaml`](src/main/resources/META-INF/openapi.yaml).
 
 | Error | Status | Meaning |
 |---|---|---|
@@ -68,7 +68,7 @@ Endpoints are blocking Kotlin on virtual threads.
 
 - Each API call puts the `onboardingId` into the log context (MDC) first: start generates it, the other calls read it from the verified session. Lines logged before that, rejected sessions and malformed requests have it empty.
 - Key methods log their input when entered and their result before returning.
-- The REST layer logs every request and response in full, **including session JWTs, user input and additional attributes**. These logs hold personal data and usable sessions.
+- The REST layer logs every request and response in full, **including session JWTs and user input**. These logs hold personal data and usable sessions.
 - Below the REST layer, user input appears as field names only. Credentials are never logged.
 - A thrown exception is logged by its exception mapper, not where it is thrown. A rejected session also names the cause, for example `TokenExpiredException`.
 

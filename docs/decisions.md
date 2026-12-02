@@ -222,3 +222,7 @@ The session is a JWE (direct encryption, AES-256-GCM) with a key derived from `S
 ### Decision — passed challenges are idempotent (2026-11-30)
 
 Calls are idempotent where a repeat can be recognised. Initiate and confirm of a passed challenge answer 200 with the current step, also on an ended onboarding, without calling the provider or writing. This replaces refusing a repeated initiate of `START` and answering 409 or 404 for other passed challenges. Replaced challenges stay 404, and submits are unchanged.
+
+### Decision — drop additionalAttributes (2026-12-02)
+
+The free-form `additionalAttributes` is removed from every request and response, which supersedes ADR-021, ADR-022 and ADR-026. A flexible `schema` per step covers input, the step's `payload` covers output, and IP address and user agent come from HTTP headers. If `START` needs data before any step exists, it gets a `schema`, to be designed when a real use case appears.

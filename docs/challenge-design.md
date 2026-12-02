@@ -71,7 +71,7 @@ sequenceDiagram
     participant Engine
     participant Provider
     participant DB
-    App->>Engine: start (type, additionalAttributes)
+    App->>Engine: start (type)
     Engine-->>App: session with onboardingId and challengeId, next INITIATE
     App->>Engine: initiate (session, challengeId, challengeType, data)
     Engine->>DB: does the onboarding exist?
@@ -121,7 +121,7 @@ sequenceDiagram
 Start:
 
 ```json
-{ "type": "PERSONAL", "additionalAttributes": { "deviceId": "abc" } }
+{ "type": "PERSONAL" }
 ```
 
 ```json
@@ -274,15 +274,11 @@ Initiate and confirm of a challenge that has already passed, on `START` or a ste
 ## START rules
 
 - The `onboardingId` is created by the start request and kept in the session before anything is saved.
-- Until `START` completes, the flow type and version, `challengeId` and, once supported, its input and start `additionalAttributes` are kept in the session. Other calls answer 404 `ONBOARDING_NOT_FOUND`.
+- Until `START` completes, the flow type and version, and `challengeId` are kept in the session. Other calls answer 404 `ONBOARDING_NOT_FOUND`.
 - With no challenge and no input, `START` completes in the start request. With input and no challenge, it completes on submit.
 - `EXHAUSTED` or `NOT_FOUND` saves nothing: the app starts again.
 - After completion, `START` cannot be resubmitted (409 `STEP_NOT_ALLOWED`).
 - If two confirms arrive together and both pass, the onboarding primary key allows one insert; the other gets a 500 and succeeds when repeated.
-
-## Additional attributes
-
-Not implemented and still to be designed (M018); see [additional attributes](additional-attributes.md).
 
 ## Errors
 

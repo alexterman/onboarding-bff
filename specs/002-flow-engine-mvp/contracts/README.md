@@ -22,14 +22,12 @@ The client supplies a flow `type`; the server resolves the configured flow. With
 {
   "stepId": "phone",
   "session": { "jwt": "eyJ..." },
-  "userInput": { "phone": "+31600000000" },
-  "additionalAttributes": { "campaign": "spring" }
+  "userInput": { "phone": "+31600000000" }
 }
 ```
 
 - `session` is authoritative; never trust other client-provided session identifiers.
 - `userInput` is a JSON **object** that must validate against the **complete JSON Schema** returned for that step.
-- `additionalAttributes` is free-form data for configured integrations and challenge providers, passed through unread. It is untrusted and must not replace server-trusted values. Not passed on yet (M018).
 
 ## Response: next user action
 
@@ -48,7 +46,7 @@ The client supplies a flow `type`; the server resolves the configured flow. With
 }
 ```
 
-`nextStep.schema` is the complete schema, not a field list or reference. The engine validates against the same version. Only selected integration outputs may be returned in `additionalAttributes`.
+`nextStep.schema` is the complete schema, not a field list or reference. The engine validates against the same version. Only the fields a flow maps into a step's `payload` reach the app.
 
 ## Waiting (not implemented)
 
@@ -88,7 +86,7 @@ Current codes are listed in the [README](../../../README.md#endpoints), planned 
 
 ## Internal integration mappings (not sent to the app)
 
-The **flow JSON** declares which REST endpoint or async REST connector a step invokes, which allowlisted fields of the input, stored data, session context and additional attributes are forwarded, and how outputs are used: `integration: { type: "sync-rest" | "async-rest", mapping, connectivity }`. A step may have none. Never blindly forward request headers, secrets or provider payloads. Not implemented yet.
+The **flow JSON** declares which REST endpoint or async REST connector a step invokes, which allowlisted fields of the input, stored data and session context are forwarded, and how outputs are used: `integration: { type: "sync-rest" | "async-rest", mapping, connectivity }`. A step may have none. Never blindly forward request headers, secrets or provider payloads. Not implemented yet.
 
 ## Correlation
 

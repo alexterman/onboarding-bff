@@ -23,7 +23,6 @@
 - [x] **M016** CAPTCHA on an input step, end to end: `PENDING` steps with `challenge_id` on `step_submissions`, initiate and confirm endpoints, the Google provider moved to them, failed attempts no longer stored, and a local web page. Any answer other than passed is 400 `CHALLENGE_FAILED`, an unknown or replaced challenge 404 `CHALLENGE_NOT_FOUND`; a step with more than one option answers 501.
 - [ ] **M019** Other challenge outcomes: 503 on technical errors, pass-through, expired, refused, wrong type, several options (decide how confirm finds the chosen provider), resuming a pending challenge, and passing step input and initiate data to providers.
 - [x] **M017** CAPTCHA on `START`, end to end: nothing saved until it completes, state in an encrypted session (JWE, AES-256-GCM), 10 minutes to complete it, initiate and confirm of any passed challenge return the current step. Includes the former M015 and M020.
-- [ ] **M018** Future: `additionalAttributes` for all steps, including `START`, and their challenges and integrations, travelling back to the app. Design it first; see [additional attributes](../../docs/additional-attributes.md).
 
 ## START and two-phase challenges (M014 to M019)
 
