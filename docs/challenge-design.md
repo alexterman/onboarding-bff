@@ -1,14 +1,15 @@
-# START step and two-phase challenges
+# First step and two-phase challenges
 
-**Status:** agreed 2026-11-29, `START` rules revised 2026-11-30. Challenges with one option run on `START` and input steps (M014, M016, M017); see the [tasks](../specs/002-flow-engine-mvp/tasks.md) for what is missing.
+**Status:** agreed 2026-11-29; the first-step lifecycle was revised on 2026-12-02 and replaces the `START` step type (ADR-055). Challenges with one option run on the first step and on later steps; see the [tasks](../specs/002-flow-engine-mvp/tasks.md) for what is missing.
 
 ## Flow
 
-- Every flow has exactly one `START` step. It is the first step and has no incoming transition.
-- `START` may have an input `schema`, an integration, a challenge, several of these, or none.
-- A challenge exists only inside a step (`START` or `USER_INPUT`). The `CHALLENGE` step type is removed.
+- A flow has no special first step type. The first step is the one with no incoming transition, and it can be any step the app can show, normally a `USER_INPUT` form.
+- The onboarding does not exist until the first step succeeds. The orchestration, not the step, keeps what the first step needs in the encrypted session until then, so users configure steps only.
+- A `challenge` exists only inside a step (`USER_INPUT`). The `CHALLENGE` and `START` step types are removed.
 - A `challenge` block lists the options the user can choose from, and one `passThroughOnTechnicalError` setting (default `false`).
-- When `START` has both a challenge and an integration, the challenge comes first.
+- A `USER_INPUT` step needs a `schema` or a `challenge`. With only a challenge it asks for nothing: the app shows a Continue button and submits an empty input.
+- When a step has both a challenge and an integration, the challenge comes first.
 
 ```json
 {
@@ -17,8 +18,8 @@
   "version": 2,
   "steps": [
     {
-      "id": "begin",
-      "type": "START",
+      "id": "welcome",
+      "type": "USER_INPUT",
       "challenge": {
         "options": [{ "type": "CAPTCHA", "provider": "RECAPTCHA_GOOGLE" }]
       }
@@ -42,7 +43,7 @@
     { "id": "done", "type": "COMPLETE_ONBOARDING" }
   ],
   "transitions": [
-    { "from": "begin", "to": "phone" },
+    { "from": "welcome", "to": "phone" },
     { "from": "phone", "to": "done" }
   ]
 }
@@ -59,11 +60,11 @@ The `REST` provider is not designed yet, so its call settings are left out.
 | `POST /api/v1/onboardings/challenges/initiate` | Initiate the chosen challenge |
 | `POST /api/v1/onboardings/challenges/confirm` | Confirm it with the user's proof |
 
-Every request after start carries the session. A step that needs a challenge answers with `next: INITIATE`, a `challengeId` and the challenge types. Initiate answers with `next: CONFIRM`. Confirm answers with the next step. The app never sees provider names.
+Every request carries the session. Start returns the first step and creates nothing. A step that needs a challenge answers with `next: INITIATE`, a `challengeId` and the challenge types. Initiate answers with `next: CONFIRM`. Confirm answers with the next step. The app never sees provider names.
 
-## Sequence: START
+## Sequence: the first step
 
-Example with a CAPTCHA. Nothing is written to the database until `START` completes.
+Example with a CAPTCHA on the first step. Nothing is written to the database until it succeeds.
 
 ```mermaid
 sequenceDiagram
@@ -71,22 +72,27 @@ sequenceDiagram
     participant Engine
     participant Provider
     participant DB
-    App->>Engine: start (type, additionalAttributes)
-    Engine-->>App: session with onboardingId and challengeId, next INITIATE
+    App->>Engine: start (type)
+    Engine-->>App: session with onboardingId, the first step
+    App->>Engine: submit (session, stepId, userInput)
+    Engine->>Engine: validate, keep the input and a new challengeId in the session
+    Engine-->>App: new session, next INITIATE, challengeId
     App->>Engine: initiate (session, challengeId, challengeType, data)
-    Engine->>DB: does the onboarding exist?
+    Engine->>DB: has this challenge already passed?
     DB-->>Engine: no
     Engine->>Provider: initiate (challengeId)
     Provider-->>Engine: data for the app
     Engine-->>App: session, data, next CONFIRM
     App->>Engine: confirm (session, challengeId, data)
-    Engine->>DB: does the onboarding exist?
+    Engine->>DB: has this challenge already passed?
     DB-->>Engine: no
     Engine->>Provider: confirm (challengeId, proof)
     Provider-->>Engine: PASSED
-    Engine->>DB: create onboarding and completed START step
+    Engine->>DB: create onboarding and the completed first step
     Engine-->>App: session with onboardingId only, next step
 ```
+
+Without a challenge, submitting the first step creates the onboarding at once.
 
 ## Sequence: an ongoing step
 
@@ -102,6 +108,8 @@ sequenceDiagram
     Engine->>DB: save input as PENDING with a new challengeId
     Engine-->>App: next INITIATE, challengeId, challengeTypes
     App->>Engine: initiate (session, challengeId, challengeType, data)
+    Engine->>DB: has this challenge already passed?
+    DB-->>Engine: no
     Engine->>DB: is this the pending challenge of this onboarding?
     DB-->>Engine: yes, with the saved input
     Engine->>Provider: initiate (challengeId, saved input, data)
@@ -109,6 +117,8 @@ sequenceDiagram
     Provider-->>Engine: data for the app
     Engine-->>App: next CONFIRM
     App->>Engine: confirm (session, challengeId, data)
+    Engine->>DB: has this challenge already passed?
+    DB-->>Engine: no
     Engine->>DB: is this the pending challenge of this onboarding?
     Engine->>Provider: confirm (challengeId, proof)
     Provider-->>Engine: PASSED
@@ -116,20 +126,39 @@ sequenceDiagram
     Engine-->>App: next step
 ```
 
-## Example messages: START
+## Example messages: the first step
+
+The first step of the example flow is `welcome`: it asks for nothing and has a CAPTCHA challenge.
 
 Start:
 
 ```json
-{ "type": "PERSONAL", "additionalAttributes": { "deviceId": "abc" } }
+{ "type": "PERSONAL" }
 ```
 
 ```json
 {
   "session": { "jwt": "<encrypted>" },
+  "nextStep": { "id": "welcome", "type": "USER_INPUT" }
+}
+```
+
+Submit, which keeps the input (here empty) in the session and asks for the challenge:
+
+```json
+{
+  "session": { "jwt": "<encrypted>" },
+  "stepId": "welcome",
+  "userInput": {}
+}
+```
+
+```json
+{
+  "session": { "jwt": "<encrypted, holds the input>" },
   "nextStep": {
-    "id": "begin",
-    "type": "START",
+    "id": "welcome",
+    "type": "USER_INPUT",
     "next": "INITIATE",
     "challengeId": "6f1c0c1e-3a0e-4a53-9a57-0d7b2f2f6a10",
     "challengeTypes": ["CAPTCHA"]
@@ -152,8 +181,8 @@ Initiate:
 {
   "session": { "jwt": "<encrypted>" },
   "nextStep": {
-    "id": "begin",
-    "type": "START",
+    "id": "welcome",
+    "type": "USER_INPUT",
     "next": "CONFIRM",
     "challengeId": "6f1c0c1e-3a0e-4a53-9a57-0d7b2f2f6a10",
     "data": { "widget": "RECAPTCHA_GOOGLE", "siteKey": "<site key>", "action": "ONBOARDING" }
@@ -161,7 +190,7 @@ Initiate:
 }
 ```
 
-Confirm:
+Confirm, which creates the onboarding:
 
 ```json
 {
@@ -173,7 +202,7 @@ Confirm:
 
 ```json
 {
-  "session": { "jwt": "<encrypted>" },
+  "session": { "jwt": "<encrypted, onboardingId only>" },
   "nextStep": { "id": "phone", "type": "USER_INPUT", "schema": { "type": "object" } }
 }
 ```
@@ -269,16 +298,19 @@ An onboarding that is `COMPLETED` or `REJECTED` accepts no changes, neither to s
 
 ## Repeated calls
 
-Initiate and confirm of a challenge that has already passed, on `START` or a step, answer 200 with the current step and a session for the same onboarding and expiry. The provider is not called, the proof is not looked at and nothing is written, so this also holds for an ended onboarding. Submits are not idempotent: each one adds a submission. Initiating a pending challenge again calls the provider again.
+Initiate and confirm of a challenge that has already passed, on the first step or a later one, answer 200 with the current step and a session for the same onboarding and expiry. The provider is not called, the proof is not looked at and nothing is written, so this also holds for an ended onboarding. Submits are not idempotent: each one adds a submission. Initiating a pending challenge again calls the provider again.
 
-## START rules
+## First step rules
 
 - The `onboardingId` is created by the start request and kept in the session before anything is saved.
-- Until `START` completes, the flow type and version, `challengeId` and, once supported, its input and start `additionalAttributes` are kept in the session. Other calls answer 404 `ONBOARDING_NOT_FOUND`.
-- With no challenge and no input, `START` completes in the start request. With input and no challenge, it completes on submit.
+- Until the first step succeeds, the session holds the flow type and version and, after a submit with a challenge, the `challengeId` and the validated input (at most 4 KB, else 400 `INVALID_REQUEST`). It lives 10 minutes and later requests do not extend it.
+- Next step before then answers the first step again from the session alone.
+- Submitting the first step again replaces the waiting input and creates a new `challengeId`.
+- Without a challenge, submitting the first step creates the onboarding in the same transaction as its row.
 - `EXHAUSTED` or `NOT_FOUND` saves nothing: the app starts again.
-- After completion, `START` cannot be resubmitted (409 `STEP_NOT_ALLOWED`).
+- Once the onboarding exists, the first step is an ordinary step: submitting it again is a resubmission.
 - If two confirms arrive together and both pass, the onboarding primary key allows one insert; the other gets a 500 and succeeds when repeated.
+- Any other step submitted before the onboarding exists answers 409 `STEP_NOT_ALLOWED`.
 
 ## Additional attributes
 
@@ -289,7 +321,7 @@ Not implemented and still to be designed (M018); see [additional attributes](add
 | Situation | Status | Code | What the app does |
 |---|---|---|---|
 | The provider answers `FAILED` | 400 | `CHALLENGE_FAILED` | Tries again |
-| The provider answers `EXHAUSTED` or `NOT_FOUND` | 400 | `CHALLENGE_EXPIRED` | Submits the step again, or starts again at `START` |
+| The provider answers `EXHAUSTED` or `NOT_FOUND` | 400 | `CHALLENGE_EXPIRED` | Submits the step again, or starts again |
 | The provider answers `REFUSED` at initiate | 400 | `CHALLENGE_REFUSED` | Corrects the data or waits; the step stays pending |
 | The provider answers `ERROR` without pass-through | 503 | `CHALLENGE_UNAVAILABLE` | Tries again |
 | Unknown or replaced `challengeId` | 404 | `CHALLENGE_NOT_FOUND` | Never retries it; continues with its latest response |
@@ -298,7 +330,7 @@ Not implemented and still to be designed (M018); see [additional attributes](add
 
 ## Limits and response shape
 
-- The session before `START` completes lives 10 minutes, configurable. Later requests do not extend it.
+- The session before the first step succeeds lives 10 minutes, configurable. Later requests do not extend it.
 - `next`, `challengeId`, `challengeTypes` and `data` are inside `nextStep`.
 
 ## Not designed yet

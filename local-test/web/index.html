@@ -76,10 +76,7 @@
       element("onboarding").hidden = false;
       showBusy("Starting…");
 
-      let step = await call("", { type: "SIGNUP" });
-      if (step.next === "INITIATE") step = await passChallenge(step);
-
-      show(step);
+      show(await call("", { type: "SIGNUP" }));
     }
 
     function showBusy(text) {
@@ -100,12 +97,13 @@
     }
 
     function showForm(step) {
-      element("title").textContent = step.schema.title ?? step.id;
-      const required = step.schema.required ?? [];
-      const names = new Set([...required, ...Object.keys(step.schema.properties)]);
+      element("title").textContent = step.schema?.title ?? step.id;
+      const properties = step.schema?.properties ?? {};
+      const required = step.schema?.required ?? [];
+      const names = new Set([...required, ...Object.keys(properties)]);
 
       for (const name of names) {
-        const property = step.schema.properties[name];
+        const property = properties[name];
         const label = document.createElement("label");
         label.textContent = property.title ?? name;
 
@@ -152,7 +150,7 @@
 
     function remember(schema, userInput) {
       for (const [name, value] of Object.entries(userInput)) {
-        collected.push({ label: schema.properties[name]?.title ?? name, value });
+        collected.push({ label: schema?.properties?.[name]?.title ?? name, value });
       }
     }
 

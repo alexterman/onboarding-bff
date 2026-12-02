@@ -3,20 +3,30 @@
   "type": "PERSONAL",
   "version": 2,
   "steps": [
-    { "id": "begin", "type": "START" },
     {
       "id": "email",
       "type": "USER_INPUT",
       "schema": {
         "type": "object",
-        "properties": { "email": { "type": "string" } },
-        "required": ["email"]
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ]
       }
     },
-    { "id": "done", "type": "COMPLETE_ONBOARDING" }
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    }
   ],
   "transitions": [
-    { "from": "begin", "to": "email" },
-    { "from": "email", "to": "done" }
+    {
+      "from": "email",
+      "to": "done"
+    }
   ]
 }

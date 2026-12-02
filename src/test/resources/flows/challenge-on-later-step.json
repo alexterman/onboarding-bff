@@ -1,0 +1,43 @@
+{
+  "id": "challenge-on-later-step",
+  "type": "CHALLENGED",
+  "version": 1,
+  "steps": [
+    {
+      "id": "address",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      },
+      "challenge": {
+        "options": [
+          {
+            "type": "CAPTCHA",
+            "provider": "RECAPTCHA_GOOGLE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "address",
+      "to": "phone"
+    },
+    {
+      "from": "phone",
+      "to": "done"
+    }
+  ]
+}

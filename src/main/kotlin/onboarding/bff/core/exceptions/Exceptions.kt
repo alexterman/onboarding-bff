@@ -26,6 +26,10 @@ class InvalidInputException(
     stepId: String,
 ) : RuntimeException("Input for step '$stepId' does not match its schema")
 
+class InputTooLargeException(
+    maximumBytes: Int,
+) : RuntimeException("The first step's input is over $maximumBytes bytes")
+
 class ChallengeNotSupportedException(
     stepId: String,
 ) : RuntimeException("Step '$stepId' has more than one challenge option, which cannot be run yet")

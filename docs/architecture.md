@@ -43,7 +43,7 @@ Internet traffic -> gateway/admission -> authorized onboarding API -> flow engin
 
 Planned; see the [challenge design](challenge-design.md).
 
-1. `begin` (`START`): optionally a CAPTCHA challenge, so nothing is saved for a client that fails it.
+1. `phone` (the first step): a form with an OTP challenge, so nothing is saved for a client that fails it.
 2. `phone` (`USER_INPUT`) with an OTP challenge: the mobile submits the phone number and the step stays `PENDING`.
 3. The app asks to initiate the challenge. The provider sends the code to the number in the saved input, or refuses a different one.
 4. The app confirms with the code, **only through the onboarding API**. The provider checks it and the step completes.
@@ -93,18 +93,18 @@ The engine is for any adopting organization, not banks only. Client applications
 
 ## Entry step and version nomenclature
 
-Every flow has exactly one `START` step. It is the single step with no incoming transition, independent of step array order. Step submission attempts use an incrementing integer `submission_version`, separate from flow definition versions and database migrations.
+The first step of a flow is the single step with no incoming transition, independent of step array order. The onboarding is created when it succeeds. Step submission attempts use an incrementing integer `submission_version`, separate from flow definition versions and database migrations.
 
 ## Single flow controller and challenges
 
 - The **sole flow resolver** reads the configured JSON graph (steps and transitions) and the persisted completed-step history to determine the current and next step, and rejects submissions that break the sequence.
 - Incomplete async execution yields `WAIT`; only a successfully completed step permits forward advancement. Back navigation and resubmission invalidate later completions under the agreed rules.
-- A **challenge** belongs to a `START` or input step. The step completes only after the challenge passes (or passes through on a technical error, if configured). Later provider-token expiry does **not** undo a completion.
+- A **challenge** belongs to an input step. The step completes only after the challenge passes (or passes through on a technical error, if configured). Later provider-token expiry does **not** undo a completion.
 - Rate limits, destination quotas, budget circuit breakers and other abuse controls remain independent safeguards, **not an alternative controller for the journey**.
 - `transitions` live at flow level, separate from step definitions, and are interpreted by the single resolver.
 
 ### Step integration boundary (agreed 2026-11-16)
-`integration` is optional on `START` and the other steps. A step can operate solely on user input; when present, an integration declares `type`, `mapping`, and `connectivity` for an external REST or async-REST connector. The engine must not require a connector for step types that need none.
+`integration` is optional on every step. A step can operate solely on user input; when present, an integration declares `type`, `mapping`, and `connectivity` for an external REST or async-REST connector. The engine must not require a connector for step types that need none.
 
 
 ## Canonical flow baseline — 2026-11-16

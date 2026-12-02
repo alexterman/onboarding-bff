@@ -4,10 +4,6 @@
   "version": 1,
   "steps": [
     {
-      "id": "begin",
-      "type": "START"
-    },
-    {
       "id": "phone",
       "type": "USER_INPUT",
       "schema": {
@@ -28,10 +24,6 @@
     }
   ],
   "transitions": [
-    {
-      "from": "begin",
-      "to": "phone"
-    },
     {
       "from": "phone",
       "to": "done"

@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.Instant
 import java.util.UUID
 
@@ -73,14 +74,15 @@ class OnboardingsResourceShould {
         assertThat(started.extract().path<String>("nextStep.id")).isEqualTo("phone")
         assertThat(started.extract().path<String>("nextStep.type")).isEqualTo("USER_INPUT")
         assertThat(started.extract().path<List<String>>("nextStep.schema.required")).containsExactly("phone")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
+
+        val phoneSubmitted = submit(jwt, "phone", """{"phone": "+37255512345"}""", 200)
+        assertThat(phoneSubmitted.extract().path<String>("nextStep.id")).isEqualTo("address")
         assertThat(
             dataSource.countRows(
                 "SELECT count(*) FROM onboardings WHERE flow_type = 'PERSONAL' AND status = 'IN_PROGRESS'",
             ),
         ).isEqualTo(1)
-
-        val phoneSubmitted = submit(jwt, "phone", """{"phone": "+37255512345"}""", 200)
-        assertThat(phoneSubmitted.extract().path<String>("nextStep.id")).isEqualTo("address")
 
         completeSteps("address")
 
@@ -108,12 +110,43 @@ class OnboardingsResourceShould {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = ["{}", "{\"phone\": 123}"])
+    fun `create nothing when the first step input does not match its schema`(userInput: String) {
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+
+        val response = submit(jwt, "phone", userInput, 400)
+
+        assertThat(response.errorCode()).isEqualTo("INVALID_INPUT")
+        assertThat(response.asMap()).doesNotContainKey("nextStep")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
+    }
+
+    @Test
+    fun `answer the first step again from the session alone and create nothing`() {
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+
+        val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
+
+        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("phone")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
+    }
+
+    @Test
+    fun `refuse a step other than the first before the onboarding exists`() {
+        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+
+        val response = submit(jwt, "pin", """{"code": "1234"}""", 409)
+
+        assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
+    }
+
+    @ParameterizedTest
     @CsvSource(
-        "phone | - | {}",
-        "phone | - | {\"phone\": 123}",
         "pin | phone address | {}",
         "pin | phone address | {\"code\": \"12\"}",
         "pin | phone address | {\"code\": \"12345\"}",
+        "address | phone | {}",
         delimiter = '|',
     )
     fun `reject submitting input that does not match the step schema`(
@@ -121,17 +154,14 @@ class OnboardingsResourceShould {
         completedBefore: String,
         userInput: String,
     ) {
-        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
-        val completedStepIds = completedBefore.trim().split(" ").filter { it != "-" }
-        completeSteps(*completedStepIds.toTypedArray())
+        val completedStepIds = completedBefore.trim().split(" ")
+        val jwt = onboardingWith(*completedStepIds.toTypedArray())
 
         val response = submit(jwt, stepId.trim(), userInput.trim(), 400)
 
         assertThat(response.errorCode()).isEqualTo("INVALID_INPUT")
         assertThat(response.asMap()).doesNotContainKey("nextStep")
-        assertThat(
-            dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id <> 'begin'"),
-        ).isEqualTo(completedStepIds.size)
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(completedStepIds.size)
     }
 
     @Test
@@ -166,8 +196,7 @@ class OnboardingsResourceShould {
     @Test
     fun `reject submitting a step cancelled by resubmitting an earlier one`() {
         // Given
-        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
-        completeSteps("phone", "address", "pin")
+        val jwt = onboardingWith("phone", "address", "pin")
         submit(jwt, "phone", """{"phone": "+37255599999"}""", 200)
 
         // When
@@ -175,21 +204,21 @@ class OnboardingsResourceShould {
 
         // Then
         assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id <> 'begin'")).isEqualTo(4)
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(4)
     }
 
     @Test
     fun `reject submitting a step that is not the next step`() {
-        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+        val jwt = onboardingWith("phone")
 
         val response = submit(jwt, "pin", """{"code": "1234"}""", 409)
 
         assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id <> 'begin'")).isZero()
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(1)
     }
 
     @Test
-    fun `keep an onboarding on its flow version after a newer one is added`() {
+    fun `keep an onboarding on the flow version its session started with after a newer one is added`() {
         // Given
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
         dataSource.insertFlow("customer-onboarding-v2.json")
@@ -232,8 +261,7 @@ class OnboardingsResourceShould {
         completedStepHistory: String,
         expectedNextStepId: String,
     ) {
-        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
-        completeSteps(*completedStepHistory.trim().split(" ").toTypedArray())
+        val jwt = onboardingWith(*completedStepHistory.trim().split(" ").toTypedArray())
 
         val response = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
 
@@ -243,8 +271,7 @@ class OnboardingsResourceShould {
     @Test
     fun `answer next step with the rejection step and its payload`() {
         dataSource.insertFlow("rejected-onboarding.json")
-        val jwt = post("", """{"type": "REJECTED"}""", 200).extract().path<String>("session.jwt")
-        completeSteps("phone")
+        val jwt = onboardingWith("phone", flowType = "REJECTED")
 
         val response = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
 
@@ -270,9 +297,13 @@ class OnboardingsResourceShould {
     ) {
         // Given
         dataSource.insertFlow("rejected-onboarding.json")
-        val jwt = post("", """{"type": "${flowType.trim()}"}""", 200).extract().path<String>("session.jwt")
         val completedStepIds = completedBefore.trim().split(" ").filter { it != "-" }
-        completeSteps(*completedStepIds.toTypedArray())
+        val jwt =
+            if (completedStepIds.isEmpty()) {
+                post("", """{"type": "${flowType.trim()}"}""", 200).extract().path("session.jwt")
+            } else {
+                onboardingWith(*completedStepIds.toTypedArray(), flowType = flowType.trim())
+            }
         submit(jwt, lastStepId.trim(), lastUserInput.trim(), 200)
 
         // When
@@ -288,33 +319,8 @@ class OnboardingsResourceShould {
         assertThat(
             dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = '${expectedStatus.trim()}'"),
         ).isEqualTo(1)
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id <> 'begin'"))
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions"))
             .isEqualTo(completedStepIds.size + 1)
-    }
-
-    @Test
-    fun `complete the START step while starting an onboarding`() {
-        dataSource.insertFlow("start-only.json")
-
-        val started = post("", """{"type": "START_ONLY"}""", 200)
-
-        assertThat(started.extract().path<String>("nextStep.id")).isEqualTo("done")
-        assertThat(
-            dataSource.countRows(
-                "SELECT count(*) FROM step_submissions WHERE step_id = 'begin' AND status = 'COMPLETED'",
-            ),
-        ).isEqualTo(1)
-        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'COMPLETED'")).isEqualTo(1)
-    }
-
-    @Test
-    fun `reject resubmitting the START step`() {
-        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
-
-        val response = submit(jwt, "begin", "{}", 409)
-
-        assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
-        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(1)
     }
 
     @Test
@@ -327,7 +333,7 @@ class OnboardingsResourceShould {
 
     @Test
     fun `reject next step when the onboarding no longer exists`() {
-        val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
+        val jwt = onboardingWith("phone")
         dataSource.runSql("DELETE FROM onboardings")
 
         post("/next-step", """{"session": {"jwt": "$jwt"}}""", 404).errorCode().let {
@@ -357,6 +363,26 @@ class OnboardingsResourceShould {
         val response = post("", """{"type": """, 400)
 
         assertThat(response.errorCode()).isEqualTo("INVALID_REQUEST")
+    }
+
+    private fun onboardingWith(
+        vararg completedStepIds: String,
+        flowType: String = "PERSONAL",
+    ): String {
+        val onboardingId = UUID.randomUUID()
+        dataSource.runSql(
+            "INSERT INTO onboardings (id, flow_type, flow_version, expires_at) " +
+                "VALUES ('$onboardingId', '$flowType', 1, now() + interval '1 hour')",
+        )
+        completedStepIds.forEachIndexed { index, stepId ->
+            val version = completedStepIds.take(index).count { it == stepId } + 1
+            dataSource.runSql(
+                "INSERT INTO step_submissions (onboarding_id, step_id, submission_version, input, status) " +
+                    "VALUES ('$onboardingId', '$stepId', $version, '{}', 'COMPLETED')",
+            )
+        }
+
+        return sessionJwtCodec.issue(OnboardingSession(onboardingId, Instant.now().plusSeconds(3600)))
     }
 
     private fun completeSteps(vararg stepIds: String) {

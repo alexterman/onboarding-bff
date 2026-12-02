@@ -4,8 +4,8 @@
   "version": 1,
   "steps": [
     {
-      "id": "begin",
-      "type": "START",
+      "id": "welcome",
+      "type": "USER_INPUT",
       "challenge": {
         "options": [
           {
@@ -112,7 +112,7 @@
   ],
   "transitions": [
     {
-      "from": "begin",
+      "from": "welcome",
       "to": "phone"
     },
     {

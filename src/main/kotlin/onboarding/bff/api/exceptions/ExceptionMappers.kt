@@ -12,6 +12,7 @@ import onboarding.bff.api.generated.model.ErrorResponseError
 import onboarding.bff.core.exceptions.ChallengeFailedException
 import onboarding.bff.core.exceptions.ChallengeNotFoundException
 import onboarding.bff.core.exceptions.ChallengeNotSupportedException
+import onboarding.bff.core.exceptions.InputTooLargeException
 import onboarding.bff.core.exceptions.InvalidInputException
 import onboarding.bff.core.exceptions.InvalidSessionException
 import onboarding.bff.core.exceptions.OnboardingEndedException
@@ -56,6 +57,12 @@ class ExceptionMappers {
             return exception.response
         }
         logger.debug { "Bad request: ${exception.message}" }
+        return invalidRequest()
+    }
+
+    @ServerExceptionMapper
+    fun mapInputTooLarge(exception: InputTooLargeException): Response {
+        logger.debug { exception.message }
         return invalidRequest()
     }
 

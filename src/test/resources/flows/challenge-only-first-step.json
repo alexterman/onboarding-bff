@@ -1,18 +1,11 @@
 {
-  "id": "challenge-on-input-step",
-  "type": "CHALLENGED",
+  "id": "challenge-only-first-step",
+  "type": "CHALLENGE_ONLY",
   "version": 1,
   "steps": [
     {
-      "id": "begin",
-      "type": "START"
-    },
-    {
-      "id": "phone",
+      "id": "human",
       "type": "USER_INPUT",
-      "schema": {
-        "type": "object"
-      },
       "challenge": {
         "options": [
           {
@@ -29,11 +22,7 @@
   ],
   "transitions": [
     {
-      "from": "begin",
-      "to": "phone"
-    },
-    {
-      "from": "phone",
+      "from": "human",
       "to": "done"
     }
   ]

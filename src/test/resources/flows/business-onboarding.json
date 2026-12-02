@@ -3,20 +3,30 @@
   "type": "BUSINESS",
   "version": 1,
   "steps": [
-    { "id": "begin", "type": "START" },
     {
       "id": "company",
       "type": "USER_INPUT",
       "schema": {
         "type": "object",
-        "properties": { "name": { "type": "string" } },
-        "required": ["name"]
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
       }
     },
-    { "id": "done", "type": "COMPLETE_ONBOARDING" }
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    }
   ],
   "transitions": [
-    { "from": "begin", "to": "company" },
-    { "from": "company", "to": "done" }
+    {
+      "from": "company",
+      "to": "done"
+    }
   ]
 }
