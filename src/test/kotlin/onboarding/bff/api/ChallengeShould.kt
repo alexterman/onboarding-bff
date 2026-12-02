@@ -233,6 +233,25 @@ class ChallengeShould {
     }
 
     @Test
+    fun `refuse the challenge of a first step submitted twice once the other one created the onboarding`() {
+        // Given
+        val jwt = post("", """{"type": "CHALLENGED_FIRST"}""", 200).extract().path<String>("session.jwt")
+        val first = submitFirst(jwt, "{}", 200)
+        val second = submitFirst(jwt, "{}", 200)
+        confirm(first.jwt(), first.challengeId(), 200)
+
+        // When
+        val initiated = initiate(second.jwt(), second.challengeId(), 404)
+        val confirmed = confirm(second.jwt(), second.challengeId(), 404)
+
+        // Then
+        assertThat(initiated.errorCode()).isEqualTo("CHALLENGE_NOT_FOUND")
+        assertThat(confirmed.errorCode()).isEqualTo("CHALLENGE_NOT_FOUND")
+        assertThat(google.requests).hasSize(1)
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isEqualTo(1)
+    }
+
+    @Test
     fun `refuse a first step input that is too large to wait in the session`() {
         val jwt = post("", """{"type": "CHALLENGED_FIRST"}""", 200).extract().path<String>("session.jwt")
         val tooLarge = "a".repeat(4096)

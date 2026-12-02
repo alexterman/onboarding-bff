@@ -257,6 +257,7 @@ class OnboardingService(
         challengeId: UUID,
         challengeType: String,
     ): OnboardingNextStep {
+        checkOnboardingDoesNotExist(session.onboardingId, challengeId)
         val flow = flowRegistry.getFlow(firstStepState.flowType, firstStepState.flowVersion)
         val option = checkNotNull(flow.entryStep.challenge).options.single()
         val challenge = toInitiatedChallenge(flow.entryStep, option, challengeId, challengeType)
@@ -271,6 +272,7 @@ class OnboardingService(
         challengeId: UUID,
         proof: ObjectNode,
     ): OnboardingNextStep {
+        checkOnboardingDoesNotExist(onboardingId, challengeId)
         val flow = flowRegistry.getFlow(firstStepState.flowType, firstStepState.flowVersion)
         val option = checkNotNull(flow.entryStep.challenge).options.single()
         val result = verifyProof(option, challengeId, proof)
@@ -387,6 +389,13 @@ class OnboardingService(
         val option = checkNotNull(step.challenge).options.single()
 
         return PendingStepChallenge(onboarding, flow, step, option)
+    }
+
+    private fun checkOnboardingDoesNotExist(
+        onboardingId: UUID,
+        challengeId: UUID,
+    ) {
+        if (onboardingRepository.findById(onboardingId) != null) throw ChallengeNotFoundException(challengeId)
     }
 
     private fun checkInputFitsSession(input: ObjectNode) {

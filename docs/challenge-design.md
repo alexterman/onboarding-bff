@@ -308,7 +308,7 @@ Initiate and confirm of a challenge that has already passed, on the first step o
 - Submitting the first step again replaces the waiting input and creates a new `challengeId`.
 - Without a challenge, submitting the first step creates the onboarding in the same transaction as its row.
 - `EXHAUSTED` or `NOT_FOUND` saves nothing: the app starts again.
-- Once the onboarding exists, the first step is an ordinary step: submitting it again is a resubmission.
+- Once the onboarding exists, the first step is an ordinary step: submitting it again is a resubmission. A challenge of the first step that was replaced by another submit and never passed answers 404 `CHALLENGE_NOT_FOUND`, without calling the provider.
 - If two confirms arrive together and both pass, the onboarding primary key allows one insert; the other gets a 500 and succeeds when repeated.
 - Any other step submitted before the onboarding exists answers 409 `STEP_NOT_ALLOWED`.
 
