@@ -141,6 +141,7 @@ class OnboardingsResource(
             challengeId = challenge.challengeId,
             challengeTypes = challenge.challengeTypes,
             data = challenge.data?.let { mapper.convertValue<Map<String, Any>>(it) },
+            payload = step.payload?.let { mapper.convertValue<Map<String, Any>>(it) },
         )
 
     private fun toResponseStep(nextStep: StepDefinition): Any =
@@ -150,6 +151,7 @@ class OnboardingsResource(
                     id = nextStep.id,
                     type = InputStep.Type.valueOf(nextStep.type),
                     schema = nextStep.schema?.let { mapper.convertValue<Map<String, Any>>(it) },
+                    payload = nextStep.payload?.let { mapper.convertValue<Map<String, Any>>(it) },
                 )
             }
 

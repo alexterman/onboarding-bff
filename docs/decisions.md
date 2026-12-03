@@ -246,3 +246,7 @@ An integration separates how it is called from what it exchanges: `connectivity`
 ### Decision — one HTTP client per host (2026-12-03)
 
 Integration calls use one client per host and timeout, each with its own connection pool of `INTEGRATION_HTTP_POOL_SIZE` connections (required, no default), so a slow third party cannot exhaust another's connections. Calls per pod, not across pods.
+
+### Decision — integrations on any step but the first (2026-12-03)
+
+An integration runs whenever its step is returned, whatever the step type, and the mapped values reach the app in the step's `payload`, now also on input and challenge steps. The first step cannot have one (no onboarding exists yet), and a flow that gives it one is refused at load.

@@ -109,6 +109,7 @@ class FlowRegistryShould {
         "integration-response-body-without-path.json, a body source needs a path",
         "integration-response-bad-template.json, is not a valid JSONPath",
         "integration-response-unknown-key.json, has an unknown key",
+        "integration-on-first-step.json, is the first step, which cannot have an integration",
         "challenge-without-pass-through.json, passThroughOnTechnicalError",
         "terminal-first-step.json, the first step 'done' must be a USER_INPUT step, not COMPLETE_ONBOARDING",
         "internal-first-step.json, the first step 'risk' must be a USER_INPUT step, not INTERNAL",

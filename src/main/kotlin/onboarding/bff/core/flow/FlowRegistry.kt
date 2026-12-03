@@ -74,7 +74,13 @@ class FlowRegistry(
         flow: Flow,
         flowDocument: FlowDocument,
     ) {
-        val problems = flow.steps.flatMap { integrationExecutor.findProblems(it) }.map { "${flowDocument.name}: $it" }
+        val firstStepProblem =
+            flow.entryStep.takeIf { it.integration != null }?.let {
+                "step '${it.id}' is the first step, which cannot have an integration: no onboarding exists yet"
+            }
+        val problems =
+            (listOfNotNull(firstStepProblem) + flow.steps.flatMap { integrationExecutor.findProblems(it) })
+                .map { "${flowDocument.name}: $it" }
         if (problems.isNotEmpty()) throw InvalidFlowException(problems)
     }
 

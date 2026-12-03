@@ -23,7 +23,6 @@ import onboarding.bff.core.flow.FlowRegistry
 import onboarding.bff.core.flow.FlowResolver
 import onboarding.bff.core.flow.REJECT_ONBOARDING
 import onboarding.bff.core.flow.StepDefinition
-import onboarding.bff.core.flow.TERMINAL_STEP_TYPES
 import onboarding.bff.core.integrations.IntegrationContext
 import onboarding.bff.core.integrations.IntegrationExecutor
 import onboarding.bff.core.steps.StepHandler
@@ -314,7 +313,7 @@ class OnboardingService(
         val context = IntegrationContext(onboardingId, flow.type, flow.version)
         logger.debug { "createOnboarding returns [nextStep: ${nextStep.id}]" }
 
-        return OnboardingNextStep(onboardingId, sessionJwt, completeWithIntegration(nextStep, context))
+        return OnboardingNextStep(onboardingId, sessionJwt, integrationExecutor.invoke(nextStep, context))
     }
 
     private fun toFirstStep(
@@ -464,13 +463,8 @@ class OnboardingService(
         return OnboardingNextStep(
             onboarding.onboardingId,
             sessionJwtCodec.issue(OnboardingSession(onboarding.onboardingId, onboarding.expiresAt)),
-            completeWithIntegration(nextStep, context),
+            integrationExecutor.invoke(nextStep, context),
             challenge,
         )
     }
-
-    private fun completeWithIntegration(
-        step: StepDefinition,
-        context: IntegrationContext,
-    ): StepDefinition = if (step.type in TERMINAL_STEP_TYPES) integrationExecutor.invoke(step, context) else step
 }

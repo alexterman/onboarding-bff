@@ -1,10 +1,10 @@
 # Integrations
 
-**Status:** the post-onboarding hook is implemented (M021): a `sync-rest` integration on a terminal step. Integrations on other steps, `async-rest`, `${input...}` values and the `REST` challenge provider (M007) are not.
+**Status:** the post-onboarding hook is implemented (M021): a `sync-rest` integration on any step but the first. `async-rest`, `${input...}` values and the `REST` challenge provider (M007) are not.
 
 ## What it is
 
-A step can call a third party over REST and use its answer in the flow. The first use is the **post-onboarding hook**: when the engine returns a `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING` step, it calls the hook and puts what the hook answers into the step's `payload`.
+A step can call a third party over REST and use its answer in the flow. Any step except the first can have one: when the engine returns that step, it calls the third party and puts what it answers into the step's `payload`. The first use is the **post-onboarding hook** on a `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING` step. The first step cannot have one, because no onboarding exists yet when it is shown; a flow that gives it one is refused when it loads.
 
 ## Flow format
 
@@ -88,7 +88,7 @@ A flow using any other name, or an `env.` name that is not set, is refused when 
 
 ## What the app sees
 
-The app never sees the third party's answer. It gets the step's `payload` with only the mapped fields, so a field that no rule maps never reaches it. The documented terminal `payload` fields are:
+The app never sees the third party's answer. It gets the step's `payload` with only the mapped fields, so a field that no rule maps never reaches it. A `USER_INPUT` step returns it as `payload` too. The documented terminal `payload` fields are:
 
 | Field | Meaning |
 |---|---|
@@ -98,7 +98,7 @@ The app never sees the third party's answer. It gets the step's `payload` with o
 
 ## When it is called
 
-Every time the engine returns that terminal step: when the last step completes, and on later next-step calls. Nothing from the answer is saved, and the hook must be safe to call again; the `Idempotency-Key` stays the same for one onboarding and step.
+Every time the engine returns that step: when the step before it completes, and on later next-step calls, so a step the user comes back to calls again. Nothing from the answer is saved, and the hook must be safe to call again; the `Idempotency-Key` stays the same for one onboarding and step.
 
 ## Failures
 

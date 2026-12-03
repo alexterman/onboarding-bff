@@ -101,6 +101,30 @@ class PostOnboardingHookShould {
     }
 
     @Test
+    fun `call the third party when a step in the middle of the flow is returned`() {
+        dataSource.insertFlow("integration-on-middle-step.json")
+        hook.stubFor(
+            post(urlEqualTo(HOOK_PATH)).willReturn(
+                aResponse().withBody("""{"link": "/account", "accessId": "acc-5"}"""),
+            ),
+        )
+        val jwt = post("", """{"type": "MIDDLE"}""", 200).extract().path<String>("session.jwt")
+
+        val details =
+            post(
+                "/steps",
+                """{"stepId": "email", "session": {"jwt": "$jwt"}, "userInput": {}}""",
+                200,
+            )
+
+        assertThat(details.extract().path<String>("nextStep.id")).isEqualTo("details")
+        assertThat(details.extract().path<Map<String, Any>>("nextStep.payload"))
+            .containsEntry("message", "Tell us more")
+            .containsEntry("accessCode", "acc-5")
+        hook.verify(1, postRequestedFor(urlEqualTo(HOOK_PATH)))
+    }
+
+    @Test
     fun `use the optional and default values the answer provides`() {
         hook.stubFor(
             post(urlEqualTo(HOOK_PATH)).willReturn(
