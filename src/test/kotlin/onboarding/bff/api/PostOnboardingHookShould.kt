@@ -125,6 +125,35 @@ class PostOnboardingHookShould {
     }
 
     @Test
+    fun `return the payload of a step that asks for a challenge`() {
+        dataSource.insertFlow("integration-on-challenge-step.json")
+        hook.stubFor(
+            post(urlEqualTo(HOOK_PATH)).willReturn(
+                aResponse().withBody("""{"link": "/account", "accessId": "acc-6"}"""),
+            ),
+        )
+        val jwt = post("", """{"type": "HOOKCHALLENGE"}""", 200).extract().path<String>("session.jwt")
+        post("/steps", """{"stepId": "email", "session": {"jwt": "$jwt"}, "userInput": {}}""", 200)
+
+        val challenge = post("/steps", """{"stepId": "details", "session": {"jwt": "$jwt"}, "userInput": {}}""", 200)
+
+        assertThat(challenge.extract().path<String>("nextStep.next")).isEqualTo("INITIATE")
+        assertThat(challenge.extract().path<Map<String, Any>>("nextStep.payload"))
+            .containsEntry("message", "Tell us more")
+            .containsEntry("accessCode", "acc-6")
+    }
+
+    @Test
+    fun `refuse to start a flow that gives its first step an integration, and call nobody`() {
+        dataSource.insertFlow("invalid/integration-on-first-step.json")
+
+        post("", """{"type": "PERSONAL"}""", 500)
+
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
+        hook.verify(0, postRequestedFor(urlEqualTo(HOOK_PATH)))
+    }
+
+    @Test
     fun `use the optional and default values the answer provides`() {
         hook.stubFor(
             post(urlEqualTo(HOOK_PATH)).willReturn(
