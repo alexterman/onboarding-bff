@@ -82,7 +82,7 @@ Failures return a separate body with no `nextStep`:
 { "error": { "code": "INVALID_SESSION", "message": "The session is not valid." } }
 ```
 
-Current codes are listed in the [README](../../../README.md#endpoints), planned challenge codes in the [challenge design](../../../docs/challenge-design.md). Error details must not expose sensitive internal decisions.
+Current codes are listed in the [API doc](../../../docs/api.md), planned challenge codes in the [challenge design](../../../docs/challenge-design.md). Error details must not expose sensitive internal decisions.
 
 ## Internal integration mappings (not sent to the app)
 
