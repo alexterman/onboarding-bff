@@ -2,7 +2,7 @@
 
 A configurable, industry-agnostic onboarding engine. A client app (mobile or web) talks to one generic API; the server decides which step comes next, based on a flow defined in JSON. A step can require a challenge (such as CAPTCHA or a one-time code) and can call external REST services (such as risk checks). Both are declared per step in the flow; in-house challenge providers read their settings from the application config.
 
-**Status:** the flow engine is in progress. An onboarding can be started and resumed. Start creates nothing: the onboarding is created when the first step succeeds, and until then the first step is answered from the encrypted session. `USER_INPUT` steps can be submitted and resubmitted, and reaching a terminal step marks the onboarding `COMPLETED` or `REJECTED`, after which no step can be submitted. A step with one CAPTCHA challenge completes through initiate and confirm calls. Steps of another type, or offering more than one challenge, answer `501 Not Implemented`. Integrations cannot be run yet.
+**Status:** the flow engine is in progress. An onboarding can be started and resumed. Start creates nothing: the onboarding is created when the first step succeeds, and until then the first step is answered from the encrypted session. `USER_INPUT` steps can be submitted and resubmitted, and reaching a terminal step marks the onboarding `COMPLETED` or `REJECTED`, after which no step can be submitted. A step with one CAPTCHA challenge completes through initiate and confirm calls. Steps of another type, or offering more than one challenge, answer `501 Not Implemented`. The final step can call a third party ([integrations](docs/integrations.md)); other integrations cannot be run yet.
 
 Flows are rows in the `flow_definitions` table, one per type and `version`. A new onboarding uses the highest version of its type; that choice is cached for 10 minutes (`FLOW_CACHE_LIFETIME`). An onboarding stores the type and version it started with and stays on them. To change a flow, insert a row with a higher version; never edit a stored one. A flow is validated when loaded: an invalid newest version is skipped, with an error log, in favor of the previous one. If no version is valid, starting that type fails with HTTP 500.
 
@@ -38,6 +38,7 @@ An onboarding that has ended (`COMPLETED` or `REJECTED`) accepts no changes: sub
 
 Initiating or confirming a challenge that has already passed answers 200 with the current step, without calling the provider or changing anything, so a lost response can be repeated.
 | `NOT_IMPLEMENTED` | 501 | The step cannot be submitted yet |
+| `INTEGRATION_UNAVAILABLE` | 500 | A third party called by the final step did not answer well; try again |
 
 ### Known gaps
 
@@ -54,8 +55,8 @@ Under `src/main/kotlin/onboarding/bff`:
 | `core/onboarding` | `OnboardingService` |
 | `core/flow` | `Flow`, parser, validator, resolver, registry |
 | `core/steps` | Step handlers |
-| `core/challenges` | Challenge provider interface |
-| `integrations/recaptcha` | Google reCAPTCHA provider |
+| `core/challenges`, `core/integrations` | Challenge provider interface, integration executor |
+| `integrations/recaptcha`, `integrations/rest` | Google reCAPTCHA provider, REST client for integrations |
 | `core/exceptions` | Business exceptions |
 | `persistence` | `FlowRepository`, `OnboardingRepository` |
 | `security` | Encrypted session |
@@ -120,6 +121,7 @@ Local builds format the code automatically. In CI, `./gradlew build` only checks
 
 The [first-step lifecycle and two-phase challenge flow](docs/challenge-design.md) are implemented for one CAPTCHA option per step.
 
+- [`docs/integrations.md`](docs/integrations.md): calling a third party from the final step.
 - [`docs/`](docs/): product requirements, architecture, security requirements, decisions, and [open questions and limits to revisit](docs/open-questions.md).
 - [`specs/001-scaffold/`](specs/001-scaffold/): the scaffold feature (tasks and acceptance results).
 - [`specs/002-flow-engine-mvp/`](specs/002-flow-engine-mvp/): the flow engine feature.

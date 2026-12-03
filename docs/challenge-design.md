@@ -7,7 +7,7 @@
 - A flow has no special first step type. The first step is the one with no incoming transition, and it must be a `USER_INPUT` step: a terminal or `INTERNAL` first step is refused when the flow loads, because start writes nothing and could not record the ending.
 - The onboarding does not exist until the first step succeeds. The orchestration, not the step, keeps what the first step needs in the encrypted session until then, so users configure steps only.
 - A `challenge` exists only inside a step (`USER_INPUT`). The `CHALLENGE` and `START` step types are removed.
-- A `challenge` block lists the options the user can choose from, and one `passThroughOnTechnicalError` setting (default `false`).
+- A `challenge` block lists the options the user can choose from, and a required `passThroughOnTechnicalError` setting, so the operator decides explicitly whether a technical error lets the user through.
 - A `USER_INPUT` step needs a `schema` or a `challenge`. With only a challenge it asks for nothing: the app shows a Continue button and submits an empty input.
 - When a step has both a challenge and an integration, the challenge comes first.
 
@@ -72,7 +72,7 @@ sequenceDiagram
     participant Engine
     participant Provider
     participant DB
-    App->>Engine: start (type)
+    App->>Engine: start onboarding (type)
     Engine-->>App: session with onboardingId, the first step
     App->>Engine: submit (session, stepId, userInput)
     Engine->>Engine: validate, keep the input and a new challengeId in the session
@@ -287,7 +287,7 @@ Confirm:
 | `REFUSED` (initiate only) | Returns `CHALLENGE_REFUSED` | `PENDING` |
 | `EXHAUSTED` | Returns `CHALLENGE_EXPIRED` and fails the step, the user submits it again | `FAILED` |
 | `NOT_FOUND` | Returns `CHALLENGE_EXPIRED` and fails the step, the user submits it again | `FAILED` |
-| `ERROR` | Returns `CHALLENGE_UNAVAILABLE` | `PENDING` |
+| `ERROR` | Returns 500 `CHALLENGE_UNAVAILABLE` | `PENDING` |
 | `ERROR`, pass-through on | Completes the step | `PASSED_THROUGH` |
 
 An `ERROR` at **initiate** with pass-through on also completes the step as `PASSED_THROUGH`, because the user could never reach confirm.
@@ -319,7 +319,7 @@ Initiate and confirm of a challenge that has already passed, on the first step o
 | The provider answers `FAILED` | 400 | `CHALLENGE_FAILED` | Tries again |
 | The provider answers `EXHAUSTED` or `NOT_FOUND` | 400 | `CHALLENGE_EXPIRED` | Submits the step again, or starts again |
 | The provider answers `REFUSED` at initiate | 400 | `CHALLENGE_REFUSED` | Corrects the data or waits; the step stays pending |
-| The provider answers `ERROR` without pass-through | 503 | `CHALLENGE_UNAVAILABLE` | Tries again |
+| The provider answers `ERROR` without pass-through | 500 | `CHALLENGE_UNAVAILABLE` | Tries again |
 | Unknown or replaced `challengeId` | 404 | `CHALLENGE_NOT_FOUND` | Never retries it; continues with its latest response |
 | The onboarding has ended, and the challenge has not passed | 409 | `STEP_NOT_ALLOWED` | Nothing more can change |
 | `challengeType` is not one of the step's options | 400 | `INVALID_REQUEST` | |

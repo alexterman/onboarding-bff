@@ -81,3 +81,5 @@ The start endpoint returns a polling ID. Subsequent polls must distinguish pendi
 | `DEBUG` logging is on by default and the REST layer logs everything | Logs hold session tokens and personal data |
 | Local and test Postgres is older than the jOOQ dialect supports | A warning at runtime |
 | A wrong `challengeId` before the first step succeeds | 404 `ONBOARDING_NOT_FOUND` instead of `CHALLENGE_NOT_FOUND` |
+| Integrations support only `sync-rest` | `async-rest`, entered values and the `REST` challenge provider come later (M007) |
+| The REST client brings no metrics | No `http_client_*` metrics for integrations |

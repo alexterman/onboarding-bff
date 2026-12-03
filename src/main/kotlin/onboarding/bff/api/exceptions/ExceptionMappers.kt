@@ -13,6 +13,8 @@ import onboarding.bff.core.exceptions.ChallengeFailedException
 import onboarding.bff.core.exceptions.ChallengeNotFoundException
 import onboarding.bff.core.exceptions.ChallengeNotSupportedException
 import onboarding.bff.core.exceptions.InputTooLargeException
+import onboarding.bff.core.exceptions.IntegrationNotSupportedException
+import onboarding.bff.core.exceptions.IntegrationUnavailableException
 import onboarding.bff.core.exceptions.InvalidInputException
 import onboarding.bff.core.exceptions.InvalidSessionException
 import onboarding.bff.core.exceptions.OnboardingEndedException
@@ -112,6 +114,22 @@ class ExceptionMappers {
     fun mapChallengeFailed(exception: ChallengeFailedException): Response {
         logger.debug { exception.message }
         return errorResponse(Response.Status.BAD_REQUEST, "CHALLENGE_FAILED", "The challenge was not passed.")
+    }
+
+    @ServerExceptionMapper
+    fun mapIntegrationUnavailable(exception: IntegrationUnavailableException): Response {
+        logger.error { exception.message }
+        return errorResponse(
+            Response.Status.INTERNAL_SERVER_ERROR,
+            "INTEGRATION_UNAVAILABLE",
+            "The step could not be completed. Try again.",
+        )
+    }
+
+    @ServerExceptionMapper
+    fun mapIntegrationNotSupported(exception: IntegrationNotSupportedException): Response {
+        logger.debug { exception.message }
+        return notImplemented()
     }
 
     @ServerExceptionMapper

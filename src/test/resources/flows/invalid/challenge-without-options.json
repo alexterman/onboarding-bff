@@ -10,7 +10,8 @@
         "type": "object"
       },
       "challenge": {
-        "options": []
+        "options": [],
+        "passThroughOnTechnicalError": false
       }
     },
     {

@@ -14,7 +14,8 @@
           {
             "type": "OTP_SMS"
           }
-        ]
+        ],
+        "passThroughOnTechnicalError": false
       }
     },
     {

@@ -29,6 +29,8 @@ paths:
           $ref: '#/components/responses/NextStepResponse'
         '400':
           $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
         '501':
           $ref: '#/components/responses/Error'
   /api/v1/onboardings/next-step:
@@ -46,6 +48,8 @@ paths:
         '200':
           $ref: '#/components/responses/NextStepResponse'
         '400':
+          $ref: '#/components/responses/Error'
+        '500':
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
@@ -68,6 +72,8 @@ paths:
         '200':
           $ref: '#/components/responses/NextStepResponse'
         '400':
+          $ref: '#/components/responses/Error'
+        '500':
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
@@ -95,6 +101,8 @@ paths:
           $ref: '#/components/responses/NextStepResponse'
         '400':
           $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '404':
@@ -116,6 +124,8 @@ paths:
         '200':
           $ref: '#/components/responses/NextStepResponse'
         '400':
+          $ref: '#/components/responses/Error'
+        '500':
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
@@ -229,6 +239,10 @@ components:
           allOf:
             - $ref: '#/components/schemas/JsonObject'
           description: Complete JSON Schema for the step input (not a field list or a reference). Absent when the step asks for nothing, for example a challenge only. Dialect is still open.
+        payload:
+          allOf:
+            - $ref: '#/components/schemas/JsonObject'
+          description: Flow-defined content for the app, filled from the step's integration when it has one. Absent when the step has none.
     ChallengeStep:
       type: object
       required: [id, type, next, challengeId]
@@ -254,6 +268,10 @@ components:
           allOf:
             - $ref: '#/components/schemas/JsonObject'
           description: Returned with `CONFIRM`; what the app needs to collect the proof.
+        payload:
+          allOf:
+            - $ref: '#/components/schemas/JsonObject'
+          description: Flow-defined content for the app, filled from the step's integration when it has one. Absent when the step has none.
     WaitStep:
       type: object
       required: [type]
@@ -277,7 +295,9 @@ components:
         payload:
           allOf:
             - $ref: '#/components/schemas/JsonObject'
-          description: Flow-defined content telling the app what to do next, for example the call to make or a new token.
+          description: |
+            Flow-defined content telling the app what to do next. The documented fields are `message` (text to show),
+            `call` (`method` and `url` the app makes next) and `accessCode` (what the app exchanges for a token).
     RejectOnboardingStep:
       type: object
       required: [id, type]
