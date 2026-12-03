@@ -19,7 +19,8 @@
             "type": "OTP_SMS",
             "provider": "RECAPTCHA_GOOGLE"
           }
-        ]
+        ],
+        "passThroughOnTechnicalError": false
       }
     },
     {

@@ -74,7 +74,7 @@ The app polls the next-step endpoint; `retryAfterSeconds` is optional advice. `W
 }
 ```
 
-The ending is a terminal step, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`, returned as HTTP 200 with a generic flow-defined `payload` that the engine does not interpret. Business rejection is not an error.
+The ending is a terminal step, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`, returned as HTTP 200 with a flow-defined `payload`. Its documented fields are `message` (text to show), `call` (`method` and `url` the app makes next) and `accessCode` (what the app exchanges for a token); a third party can fill them, see [integrations](../../../docs/integrations.md). Business rejection is not an error.
 
 ## Errors
 
@@ -87,6 +87,8 @@ Failures return a separate body with no `nextStep`:
 Current codes are listed in the [README](../../../README.md#endpoints), planned challenge codes in the [challenge design](../../../docs/challenge-design.md). Error details must not expose sensitive internal decisions.
 
 ## Internal integration mappings (not sent to the app)
+
+Implemented for terminal steps only; see [integrations](../../../docs/integrations.md).
 
 The **flow JSON** declares which REST endpoint or async REST connector a step invokes, which allowlisted fields of the input, stored data, session context and additional attributes are forwarded, and how outputs are used: `integration: { type: "sync-rest" | "async-rest", mapping, connectivity }`. A step may have none. Never blindly forward request headers, secrets or provider payloads. Not implemented yet.
 

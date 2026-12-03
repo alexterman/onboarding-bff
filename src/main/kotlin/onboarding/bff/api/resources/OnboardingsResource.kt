@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import com.fasterxml.jackson.module.kotlin.convertValue
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.github.oshai.kotlinlogging.KotlinLogging
-import io.micrometer.core.annotation.Counted
 import io.micrometer.core.annotation.Timed
 import io.smallrye.common.annotation.RunOnVirtualThread
 import jakarta.ws.rs.core.Response
@@ -38,7 +37,6 @@ class OnboardingsResource(
     private val sessionJwtCodec: SessionJwtCodec,
 ) : OnboardingsApi {
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
-    @Counted
     override fun startOnboarding(startOnboardingRequest: StartOnboardingRequest): Response {
         val onboardingId = UUID.randomUUID()
         addToLogContext(onboardingId)
@@ -51,7 +49,6 @@ class OnboardingsResource(
     }
 
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
-    @Counted
     override fun getNextStep(nextStepRequest: NextStepRequest): Response {
         val session = readSession(nextStepRequest.session.jwt)
         logger.debug { "Request next step $nextStepRequest" }
@@ -63,7 +60,6 @@ class OnboardingsResource(
     }
 
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
-    @Counted
     override fun submitStep(submitStepRequest: SubmitStepRequest): Response {
         val session = readSession(submitStepRequest.session.jwt)
         logger.debug { "Request submit step $submitStepRequest" }
@@ -80,7 +76,6 @@ class OnboardingsResource(
     }
 
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
-    @Counted
     override fun initiateChallenge(initiateChallengeRequest: InitiateChallengeRequest): Response {
         val session = readSession(initiateChallengeRequest.session.jwt)
         logger.debug { "Request initiate challenge $initiateChallengeRequest" }
@@ -97,7 +92,6 @@ class OnboardingsResource(
     }
 
     @Timed(percentiles = [0.50, 0.75, 0.95, 0.99], histogram = true)
-    @Counted
     override fun confirmChallenge(confirmChallengeRequest: ConfirmChallengeRequest): Response {
         val session = readSession(confirmChallengeRequest.session.jwt)
         logger.debug { "Request confirm challenge $confirmChallengeRequest" }
@@ -147,6 +141,7 @@ class OnboardingsResource(
             challengeId = challenge.challengeId,
             challengeTypes = challenge.challengeTypes,
             data = challenge.data?.let { mapper.convertValue<Map<String, Any>>(it) },
+            payload = step.payload?.let { mapper.convertValue<Map<String, Any>>(it) },
         )
 
     private fun toResponseStep(nextStep: StepDefinition): Any =
@@ -156,6 +151,7 @@ class OnboardingsResource(
                     id = nextStep.id,
                     type = InputStep.Type.valueOf(nextStep.type),
                     schema = nextStep.schema?.let { mapper.convertValue<Map<String, Any>>(it) },
+                    payload = nextStep.payload?.let { mapper.convertValue<Map<String, Any>>(it) },
                 )
             }
 

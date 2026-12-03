@@ -194,7 +194,7 @@ An onboarding stores the flow `type` and `version` and keeps using them. The dat
 
 ### Decision — local configuration (2026-11-28)
 
-The default HTTP port is `8099`. `.env` holds only settings without a default (`DB_PASSWORD`, `SESSION_JWT_SECRET`); every other setting has its default in `application.yml` and can still be overridden by an environment variable. Revises the port in "Port and configuration style" (2026-11-17).
+The default HTTP port is `8099`. `.env` holds only settings without a default (`DB_PASSWORD`, `SESSION_JWT_SECRET`, and since 2026-12-02 `SESSION_LIFETIME` and `SESSION_START_LIFETIME`); every other setting has its default in `application.yml` and can still be overridden by an environment variable. Revises the port in "Port and configuration style" (2026-11-17).
 
 ### Decision — START step and two-phase challenges (2026-11-29)
 
@@ -226,3 +226,27 @@ Calls are idempotent where a repeat can be recognised. Initiate and confirm of a
 ### Decision — the onboarding is created when its first step succeeds (2026-12-02)
 
 ADR-055 supersedes ADR-051 and the `START` part of ADR-052. There is no `START` step type: the first step is the step with no incoming transition, and the orchestration alone decides that the onboarding is created when it succeeds, so users only configure steps. Start returns the first step and an encrypted session (flow, version, onboarding id) and writes nothing. A submit with a challenge keeps the validated input (at most 4 KB) and the `challengeId` in the session; without one it creates the onboarding and its first row at once. Next step before then is answered from the session. Once the onboarding exists the first step is an ordinary, resubmittable step. A `USER_INPUT` step needs a `schema` or a `challenge`. `USER_INPUT` keeps its name.
+
+### Decision — integrations and the terminal payload (2026-12-02)
+
+A step can have a `sync-rest` integration, first used as the post-onboarding hook on a terminal step. The engine calls it whenever it returns that step, sends `Idempotency-Key` (`<onboardingId>:<stepId>`) and `X-Onboarding-ID`, and copies mapped fields of the answer into the step's `payload`, so the app never sees a third party's format. The documented terminal `payload` fields are `message`, `call` and `accessCode`. Values in the flow are `${onboardingId}`, `${flowType}`, `${flowVersion}` and `${env.NAME}`; other names refuse the flow. Timeouts and 5xx answers are retried as many times as the integration's `retries` says. Failures answer 500 `INTEGRATION_UNAVAILABLE`, and we never answer 502, 503 or 504. The call uses the Quarkus REST client through the JAX-RS client API; it brought no automatic client metrics.
+
+### Decision — explicit configuration, no risky defaults (2026-12-02)
+
+Where a default could make the system behave wrongly, the operator must say what they want. In flows: an integration's `connectivity.method`, `retries` and `timeoutSeconds` and its `dataContract.response` mapping, and a challenge's `passThroughOnTechnicalError`, are required. In configuration: `SESSION_LIFETIME` and `SESSION_START_LIFETIME` have no default, and the application defaults for integration retries and timeout are removed. A missing value refuses the flow when it loads, or stops the service at startup. Left as they are: values where absence plainly means none (`headers`, `payload`) and infrastructure settings such as ports and the database host.
+
+### Decision — an integration's data contract (2026-12-02)
+
+An integration separates how it is called from what it exchanges: `connectivity` holds `url`, `method`, `retries` and `timeoutSeconds`, and `dataContract` holds the `request` (`headers`, `payload`) and the `response` mapping. This replaces the earlier layout with `headers` and `payload` inside `connectivity` and `response` beside it.
+
+### Decision — response rules per status (2026-12-03)
+
+`dataContract.response` is a list of rules, each with the statuses it covers (codes or classes) and a `map`. Values come from the body (Jayway JSONPath, compiled at load), a header, the status, the raw text or a template mixing them, and may be `optional` or have a `default`. A status no rule covers is an error; a covered status is never retried. This replaces the single `$.field` mapping, which handled only flat JSON answers of a 2xx call.
+
+### Decision — one HTTP client per host (2026-12-03)
+
+Integration calls use one client per host and timeout, each with its own connection pool of `INTEGRATION_HTTP_POOL_SIZE` connections (required, no default), so a slow third party cannot exhaust another's connections. Calls per pod, not across pods.
+
+### Decision — integrations on any step but the first (2026-12-03)
+
+An integration runs whenever its step is returned, whatever the step type, and the mapped values reach the app in the step's `payload`, now also on input and challenge steps. The first step cannot have one (no onboarding exists yet), and a flow that gives it one is refused at load.

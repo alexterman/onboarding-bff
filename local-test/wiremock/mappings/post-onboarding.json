@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/post-onboarding"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "link": "/account.html",
+      "accessId": "acc-{{randomValue length=10 type='ALPHANUMERIC'}}",
+      "internalReference": "not-for-the-app"
+    },
+    "transformers": [
+      "response-template"
+    ]
+  }
+}

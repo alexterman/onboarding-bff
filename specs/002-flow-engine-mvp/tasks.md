@@ -13,7 +13,8 @@
 - [x] **M004** Save attempts that reach a provider in `step_submissions` with a `status` (see the CAPTCHA plan below). Input rejected by schema validation is not recorded.
 - [x] **M005** Add the `CHALLENGE` step handler and the challenge provider interface (see the CAPTCHA plan below).
 - [x] **M006** Verify CAPTCHA with Google reCAPTCHA and return its public settings to the app (see the CAPTCHA plan below).
-- [ ] **M007** Add the generic `REST` challenge provider and sync REST executor, following the [provider contract](../../docs/challenge-provider-contract.md), including integrations on steps; include safe secret lookup and `X-Onboarding-ID`. Its mapping and response rules still need design.
+- [ ] **M007** Add the generic `REST` challenge provider, following the [provider contract](../../docs/challenge-provider-contract.md), on the REST client built in M021. Integrations on other steps, `async-rest`, entered values and secrets in the call are still to design.
+- [x] **M021** Post-onboarding hook: a `sync-rest` integration on a terminal step, called whenever the step is returned, its answer mapped into the step's `payload` (`message`, `call`, `accessCode`); `${}` values, secrets from the environment, retries on timeouts and 5xx set in the flow, 500 `INTEGRATION_UNAVAILABLE`, and a WireMock third party in the demo. See [integrations](../../docs/integrations.md).
 - [ ] **M008** Enforce CAPTCHA-before-SMS flow progression plus destination/global rate limits and cost controls.
 - [ ] **M009** Consistent error envelopes for challenge outcomes. Retry and attempt limits belong to the challenge providers (see the [provider contract](../../docs/challenge-provider-contract.md)).
 - [ ] **M010** Implement bounded sliding session JWT refresh, expiry and secure data cleanup.
@@ -21,10 +22,12 @@
 - [ ] **M013** Harden CAPTCHA (later): send the user's IP address and user agent with the assessment, reject tokens created before the challenge was initiated, and check the token's website host name.
 - [x] **M014** Flow format: add the `challenge` block (`options` with `type` and `provider`, `passThroughOnTechnicalError`) to input steps; remove the `CHALLENGE` step type; update the flow schema, validation, examples and fixtures. The `START` step type this task introduced was removed by M022.
 - [x] **M016** CAPTCHA on an input step, end to end: `PENDING` steps with `challenge_id` on `step_submissions`, initiate and confirm endpoints, the Google provider moved to them, failed attempts no longer stored, and a local web page. Any answer other than passed is 400 `CHALLENGE_FAILED`, an unknown or replaced challenge 404 `CHALLENGE_NOT_FOUND`; a step with more than one option answers 501.
-- [ ] **M019** Other challenge outcomes: 503 on technical errors, pass-through, expired, refused, wrong type, several options (decide how confirm finds the chosen provider), resuming a pending challenge, and passing step input and initiate data to providers.
+- [ ] **M019** Other challenge outcomes: 500 on technical errors (never 503), pass-through, expired, refused, wrong type, several options (decide how confirm finds the chosen provider), resuming a pending challenge, and passing step input and initiate data to providers.
 - [x] **M017** CAPTCHA before anything is saved: state in an encrypted session (JWE, AES-256-GCM), 10 minutes to complete it, initiate and confirm of any passed challenge return the current step. Built on a `START` step, replaced by M022. Includes the former M015 and M020.
 - [x] **M022** First-step lifecycle: the `START` type is removed; start creates nothing and returns the first step with an encrypted session; the first step, with its challenge, input (at most 4 KB) and later its integration, is run by the orchestration, and the onboarding and the step row are created when it succeeds. A `USER_INPUT` step may have no `schema` when it has a `challenge`. See the [challenge design](../../docs/challenge-design.md).
 - [ ] **M023** Accepted screens (terms and conditions, "I am over 18"): a step the user only confirms, saving what the step's config says (for example the terms version shown), not what the client sends, so there is a trustworthy consent record. Needs a `persist` section in the step config.
+- [ ] **M024** Rich onboarding model, in small steps with the API tests as the safety net: (1) `Flow` takes over the behaviour of `FlowResolver` (`nextStep`, `effectiveHistory`, `canSubmit`); (2) a `StartedOnboarding` object loaded by a repository holds the rules for an existing onboarding (ended never changes, replaced challenge 404, passed challenge returns the current step) and the service only loads, calls and saves; (3) an `UnstartedOnboarding` object, working from the session, holds the first-step rules and hands over a `StartedOnboarding`. Do after the integrations are merged.
+- [ ] **M025** Flow validation as one load-time pipeline: a `FlowLoader` runs the schema, the graph checks and `FlowCheck` beans (providers, integration placeholders and environment variables, integration `url`, `response` paths, supported type, terminal steps only), collects every problem, and also checks the newest flow of each type at startup.
 - [ ] **M018** Future: `additionalAttributes` for all steps, including `START`, and their challenges and integrations, travelling back to the app. Design it first; see [additional attributes](../../docs/additional-attributes.md).
 
 ## First step and two-phase challenges (M014 to M019)
@@ -40,7 +43,7 @@ Agreed 2026-11-29. Replaces the earlier Turnstile choice (ADR-012) and, for in-h
 ### Flow
 
 - Every `CHALLENGE` step requires `challengeType` and `provider`.
-- Optional `passThroughOnTechnicalError`, default `false`.
+- Required `passThroughOnTechnicalError` (no default).
 - An unknown provider makes the flow invalid.
 - Remove the `initiate-otp` challenge from the example and test flows; OTP is not defined yet.
 
@@ -63,7 +66,7 @@ Agreed 2026-11-29. Replaces the earlier Turnstile choice (ADR-012) and, for in-h
 |---|---|---|---|
 | Passed | Next step | `COMPLETED` | Yes |
 | Invalid token, wrong action or low score | 400 `CHALLENGE_FAILED` | `FAILED` | No |
-| Technical error, blocking | 503 `CHALLENGE_UNAVAILABLE` | `ERROR` | No |
+| Technical error, blocking | 500 `CHALLENGE_UNAVAILABLE` | `ERROR` | No |
 | Technical error, pass-through | Next step | `PASSED_THROUGH` | Yes |
 
 - Technical errors: timeout, network failure, Google server error, used-up quota, rejected credentials. All are logged as errors.

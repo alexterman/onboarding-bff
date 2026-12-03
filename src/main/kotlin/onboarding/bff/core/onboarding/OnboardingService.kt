@@ -23,6 +23,8 @@ import onboarding.bff.core.flow.FlowRegistry
 import onboarding.bff.core.flow.FlowResolver
 import onboarding.bff.core.flow.REJECT_ONBOARDING
 import onboarding.bff.core.flow.StepDefinition
+import onboarding.bff.core.integrations.IntegrationContext
+import onboarding.bff.core.integrations.IntegrationExecutor
 import onboarding.bff.core.steps.StepHandler
 import onboarding.bff.persistence.Onboarding
 import onboarding.bff.persistence.OnboardingRepository
@@ -75,6 +77,7 @@ class OnboardingService(
     private val flowResolver: FlowResolver,
     private val stepHandlers: Instance<StepHandler>,
     private val challengeProviders: ChallengeProviders,
+    private val integrationExecutor: IntegrationExecutor,
 ) {
     fun startOnboarding(
         onboardingId: UUID,
@@ -307,9 +310,10 @@ class OnboardingService(
         )
 
         val sessionJwt = sessionJwtCodec.issue(OnboardingSession(onboardingId, expiresAt))
+        val context = IntegrationContext(onboardingId, flow.type, flow.version)
         logger.debug { "createOnboarding returns [nextStep: ${nextStep.id}]" }
 
-        return OnboardingNextStep(onboardingId, sessionJwt, nextStep)
+        return OnboardingNextStep(onboardingId, sessionJwt, integrationExecutor.invoke(nextStep, context))
     }
 
     private fun toFirstStep(
@@ -453,11 +457,14 @@ class OnboardingService(
         onboarding: Onboarding,
         nextStep: StepDefinition,
         challenge: StepChallenge? = null,
-    ): OnboardingNextStep =
-        OnboardingNextStep(
+    ): OnboardingNextStep {
+        val context = IntegrationContext(onboarding.onboardingId, onboarding.flowType, onboarding.flowVersion)
+
+        return OnboardingNextStep(
             onboarding.onboardingId,
             sessionJwtCodec.issue(OnboardingSession(onboarding.onboardingId, onboarding.expiresAt)),
-            nextStep,
+            integrationExecutor.invoke(nextStep, context),
             challenge,
         )
+    }
 }

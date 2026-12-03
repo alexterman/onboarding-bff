@@ -160,13 +160,17 @@
       element("title").textContent = step.payload?.message ?? step.type;
       element("content").classList.toggle("centered", isCompleted);
 
-      const redirect = step.payload?.redirect;
-      if (!isCompleted || !redirect?.startsWith("/") || redirect.startsWith("//")) return;
+      const call = step.payload?.call;
+      const isLocalLink = call?.url?.startsWith("/") && !call.url.startsWith("//");
+      if (!isCompleted || call?.method !== "GET" || !isLocalLink) return;
 
       element("subtitle").textContent = "Taking you to your account…";
       element("restart").hidden = true;
-      sessionStorage.setItem("account", JSON.stringify(collected));
-      setTimeout(() => location.assign(redirect), 2500);
+      const details = step.payload.accessCode
+        ? [...collected, { label: "Access code", value: step.payload.accessCode }]
+        : collected;
+      sessionStorage.setItem("account", JSON.stringify(details));
+      setTimeout(() => location.assign(call.url), 2500);
     }
 
     async function passChallenge(step) {

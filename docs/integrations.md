@@ -1,0 +1,119 @@
+# Integrations
+
+**Status:** the post-onboarding hook is implemented (M021): a `sync-rest` integration on any step but the first. `async-rest`, `${input...}` values and the `REST` challenge provider (M007) are not.
+
+## What it is
+
+A step can call a third party over REST and use its answer in the flow. Any step except the first can have one: when the engine returns that step, it calls the third party and puts what it answers into the step's `payload`. The first use is the **post-onboarding hook** on a `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING` step. The first step cannot have one, because no onboarding exists yet when it is shown; a flow that gives it one is refused when it loads.
+
+## Flow format
+
+```json
+{
+  "id": "completed",
+  "type": "COMPLETE_ONBOARDING",
+  "payload": { "message": "Your account is ready" },
+  "integration": {
+    "type": "sync-rest",
+    "connectivity": {
+      "url": "http://hooks.example.com/post-onboarding",
+      "method": "POST",
+      "timeoutSeconds": 5,
+      "retries": 3
+    },
+    "dataContract": {
+      "request": {
+        "headers": { "Authorization": "Bearer ${env.HOOK_TOKEN}" },
+        "payload": { "onboardingId": "${onboardingId}", "flowType": "${flowType}" }
+      },
+      "response": [
+        {
+          "status": [200, 201],
+          "map": {
+            "call": { "method": "GET", "url": { "from": "body", "path": "$.link" } },
+            "accessCode": { "from": "body", "path": "$.accessId" },
+            "tier": { "from": "body", "path": "$.tier", "default": "basic" }
+          }
+        },
+        {
+          "status": [400, 404],
+          "map": {
+            "code": { "from": "body", "path": "$.code", "optional": true },
+            "requestId": { "from": "header", "name": "X-Request-Id" }
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `connectivity.url`, `method` | Where the call goes; `method` is one of GET, POST, PUT, PATCH, DELETE |
+| `connectivity.retries` | Retries after a timeout or a 5xx answer |
+| `connectivity.timeoutSeconds` | Timeout of each attempt |
+| `dataContract.request.headers` | Extra headers; the engine always adds `Idempotency-Key: <onboardingId>:<stepId>` and `X-Onboarding-ID` |
+| `dataContract.request.payload` | The request body; sent for `POST`, `PUT` and `PATCH` |
+| `dataContract.response` | A list of rules: each says which statuses it covers and how that answer fills the step's `payload` (see below) |
+
+`connectivity` says how to call (where, how often, how long); `dataContract` says what is sent and what is used from the answer. `url`, `method`, `retries`, `timeoutSeconds` and `dataContract.response` are required: nothing is assumed for the operator. `dataContract.request`, with its `headers` and `payload`, may be left out, which means none.
+
+## Response rules
+
+Each rule has `status` (exact codes and/or classes such as `"4xx"`) and `map`, an object that becomes part of the step's `payload`. The answer's status picks the rule: an exact code beats a class. A status no rule covers is an error. A status may appear in one rule only, and the list may not be empty.
+
+A value in `map` is copied as written, unless it is an object with `from`:
+
+| `from` | Gives | Needs |
+|---|---|---|
+| `body` | A value of the JSON body, found with a JSONPath (brackets, filters, wildcards and `..` all work) | `path`, starting with `$` |
+| `header` | A response header, name in any case | `name` |
+| `status` | The status code as a number | |
+| `text` | The raw body, whatever it is | |
+| `template` | Text mixing values, such as `/accounts/${body:$.id}?r=${header:X-Region}` | `value`; references are `${body:<path>}`, `${header:<name>}`, `${status}`, `${text}` |
+
+A value that is missing, or JSON `null`, fails the call, unless it has `"optional": true` (the field is left out) or `"default": <value>` (used instead). A body that is not JSON counts as missing for `body`, while `text` and `header` still work, so a `204` with only a `Location` header can be mapped. Redirects are not followed, so a `3xx` is an answer like any other. Paths, sources and statuses are checked when the flow loads.
+
+## Values inside `${...}` in the request
+
+Only these names work in the URL and in `dataContract.request`:
+
+| Name | Value |
+|---|---|
+| `onboardingId`, `flowType`, `flowVersion` | From the onboarding |
+| `env.NAME` | The environment variable or setting `NAME`, so secrets never live in a flow |
+
+A flow using any other name, or an `env.` name that is not set, is refused when it loads.
+
+## What the app sees
+
+The app never sees the third party's answer. It gets the step's `payload` with only the mapped fields, so a field that no rule maps never reaches it. A `USER_INPUT` step returns it as `payload` too. The documented terminal `payload` fields are:
+
+| Field | Meaning |
+|---|---|
+| `message` | Text to show |
+| `call` | `method` and `url` the app makes next |
+| `accessCode` | What the app exchanges for a token |
+
+## When it is called
+
+Every time the engine returns that step: when the step before it completes, and on later next-step calls, so a step the user comes back to calls again. Nothing from the answer is saved, and the hook must be safe to call again; the `Idempotency-Key` stays the same for one onboarding and step.
+
+## Failures
+
+| Situation | Result |
+|---|---|
+| Timeout, or a 5xx no rule covers | Retried, up to `retries` times, without a pause |
+| Any other status no rule covers, or a required value missing | Not retried |
+| A status a rule covers, even 4xx or 5xx | An answer, not retried |
+| Still failing | 500 `INTEGRATION_UNAVAILABLE`; the onboarding stays `COMPLETED`, and the app repeats next step |
+| `async-rest` type | 501, not supported yet |
+
+We never answer with 502, 503 or 504, so they cannot be mistaken for infrastructure errors.
+
+## Technical notes
+
+- The call uses the Quarkus REST client through the JAX-RS client API, with our own retry loop. One client is kept per host (scheme, host and port) and timeout and reused, so each third party has its own connection pool and a slow one cannot use up another's. `INTEGRATION_HTTP_POOL_SIZE` (required, no default) sets how many connections each host may use at once, per pod.
+- It did not give the free Micrometer metrics we expected: no `http_client_*` metrics appeared.
+- Tests use WireMock inside the test run; the demo uses a WireMock container in `docker-compose.yml`.

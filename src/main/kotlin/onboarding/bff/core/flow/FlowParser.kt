@@ -6,8 +6,10 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.treeToValue
 import com.networknt.schema.SchemaRegistry
 import com.networknt.schema.SpecificationVersion
+import jakarta.enterprise.context.ApplicationScoped
 import onboarding.bff.core.exceptions.InvalidFlowException
 
+@ApplicationScoped
 class FlowParser {
     private val mapper = jacksonObjectMapper()
     private val flowSchema =

@@ -3,6 +3,10 @@
 onboarding:
   session:
     jwt-secret: test-only-secret-test-only-secret-1234
+    lifetime: PT1H
+    start-lifetime: PT10M
+  integration:
+    http-pool-size: 5
 
 quarkus:
   datasource:
