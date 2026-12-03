@@ -1,0 +1,31 @@
+{
+  "template": {
+    "a": "${name}",
+    "b": [
+      {
+        "c": "x-${name}"
+      },
+      1,
+      true,
+      null
+    ]
+  },
+  "values": {
+    "name": "Alex"
+  },
+  "names": [
+    "name",
+    "name"
+  ],
+  "rendered": {
+    "a": "Alex",
+    "b": [
+      {
+        "c": "x-Alex"
+      },
+      1,
+      true,
+      null
+    ]
+  }
+}

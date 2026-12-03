@@ -1,0 +1,27 @@
+{
+  "answer": {
+    "status": 200,
+    "headers": {
+      "x-code": "C42"
+    },
+    "text": "<html>down</html>"
+  },
+  "map": {
+    "a": {
+      "from": "body",
+      "path": "$.id",
+      "optional": true
+    },
+    "t": {
+      "from": "text"
+    },
+    "c": {
+      "from": "header",
+      "name": "x-code"
+    }
+  },
+  "expected": {
+    "t": "<html>down</html>",
+    "c": "C42"
+  }
+}

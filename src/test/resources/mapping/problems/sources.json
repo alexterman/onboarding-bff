@@ -1,0 +1,56 @@
+{
+  "rules": [
+    {
+      "status": [
+        "200"
+      ],
+      "map": {
+        "a": {
+          "from": "cookie"
+        },
+        "b": {
+          "from": "body"
+        },
+        "c": {
+          "from": "body",
+          "path": "$.x[?("
+        },
+        "d": {
+          "from": "header"
+        },
+        "e": {
+          "from": "template"
+        },
+        "f": {
+          "from": "status",
+          "colour": "red"
+        },
+        "g": {
+          "from": "status",
+          "optional": "yes"
+        },
+        "nested": {
+          "h": {
+            "from": "body",
+            "path": "$.x[?("
+          }
+        },
+        "ok": {
+          "from": "body",
+          "path": "$.items[?(@.on)].id"
+        }
+      }
+    }
+  ],
+  "count": 8,
+  "contains": [
+    "'cookie' is not one of",
+    "'b': a body source needs a path",
+    "'c': '$.x[?(' is not a valid JSONPath",
+    "'d': a header source needs a name",
+    "'e': a template source needs a value",
+    "'f' has an unknown key 'colour'",
+    "'g': optional must be true or false",
+    "'h': '$.x[?('"
+  ]
+}

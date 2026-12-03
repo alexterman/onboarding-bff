@@ -1,0 +1,13 @@
+{
+  "template": "${name} and ${env.TOKEN} and ${name}",
+  "values": {
+    "name": "Alex",
+    "env.TOKEN": "secret"
+  },
+  "names": [
+    "name",
+    "env.TOKEN",
+    "name"
+  ],
+  "rendered": "Alex and secret and Alex"
+}

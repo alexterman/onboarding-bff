@@ -1,0 +1,22 @@
+{
+  "rules": [
+    {
+      "status": [
+        "200",
+        "2xx",
+        "ok"
+      ],
+      "map": {}
+    },
+    {
+      "status": [
+        "200"
+      ],
+      "map": {}
+    }
+  ],
+  "problems": [
+    "step 'done': 'ok' is not a status code or a class such as 4xx",
+    "step 'done': status '200' is in more than one response rule"
+  ]
+}

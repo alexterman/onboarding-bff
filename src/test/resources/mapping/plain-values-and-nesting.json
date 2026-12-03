@@ -1,0 +1,53 @@
+{
+  "answer": {
+    "status": 200,
+    "headers": {
+      "x-code": "C42"
+    },
+    "body": {
+      "id": 42,
+      "user": {
+        "name": "Alex",
+        "nick": null
+      },
+      "items": [
+        {
+          "id": "a",
+          "on": false
+        },
+        {
+          "id": "b",
+          "on": true
+        }
+      ]
+    }
+  },
+  "map": {
+    "call": {
+      "method": "GET",
+      "url": {
+        "from": "body",
+        "path": "$.user.name"
+      }
+    },
+    "count": 3,
+    "list": [
+      "fixed",
+      {
+        "from": "body",
+        "path": "$.id"
+      }
+    ]
+  },
+  "expected": {
+    "call": {
+      "method": "GET",
+      "url": "Alex"
+    },
+    "count": 3,
+    "list": [
+      "fixed",
+      42
+    ]
+  }
+}
