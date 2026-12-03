@@ -19,7 +19,8 @@
             "type": "CAPTCHA_VOICE",
             "provider": "RECAPTCHA_GOOGLE"
           }
-        ]
+        ],
+        "passThroughOnTechnicalError": false
       }
     },
     {

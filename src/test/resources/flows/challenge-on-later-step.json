@@ -22,7 +22,8 @@
             "type": "CAPTCHA",
             "provider": "RECAPTCHA_GOOGLE"
           }
-        ]
+        ],
+        "passThroughOnTechnicalError": false
       }
     },
     {

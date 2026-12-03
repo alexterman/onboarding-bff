@@ -29,6 +29,8 @@ paths:
           $ref: '#/components/responses/NextStepResponse'
         '400':
           $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
         '501':
           $ref: '#/components/responses/Error'
   /api/v1/onboardings/next-step:
@@ -46,6 +48,8 @@ paths:
         '200':
           $ref: '#/components/responses/NextStepResponse'
         '400':
+          $ref: '#/components/responses/Error'
+        '500':
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
@@ -68,6 +72,8 @@ paths:
         '200':
           $ref: '#/components/responses/NextStepResponse'
         '400':
+          $ref: '#/components/responses/Error'
+        '500':
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
@@ -95,6 +101,8 @@ paths:
           $ref: '#/components/responses/NextStepResponse'
         '400':
           $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '404':
@@ -116,6 +124,8 @@ paths:
         '200':
           $ref: '#/components/responses/NextStepResponse'
         '400':
+          $ref: '#/components/responses/Error'
+        '500':
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
@@ -289,7 +299,9 @@ components:
         payload:
           allOf:
             - $ref: '#/components/schemas/JsonObject'
-          description: Flow-defined content telling the app what to do next, for example the call to make or a new token.
+          description: |
+            Flow-defined content telling the app what to do next. The documented fields are `message` (text to show),
+            `call` (`method` and `url` the app makes next) and `accessCode` (what the app exchanges for a token).
     RejectOnboardingStep:
       type: object
       required: [id, type]

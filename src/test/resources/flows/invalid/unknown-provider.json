@@ -15,7 +15,8 @@
             "type": "OTP_SMS",
             "provider": "NOBODY"
           }
-        ]
+        ],
+        "passThroughOnTechnicalError": false
       }
     },
     {

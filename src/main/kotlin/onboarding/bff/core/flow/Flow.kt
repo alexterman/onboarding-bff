@@ -1,5 +1,7 @@
 package onboarding.bff.core.flow
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import com.fasterxml.jackson.databind.node.ObjectNode
 import onboarding.bff.core.exceptions.InvalidFlowException
 
@@ -23,16 +25,43 @@ data class StepDefinition(
     val id: String,
     val type: String,
     val schema: ObjectNode? = null,
-    val integration: ObjectNode? = null,
+    val integration: Integration? = null,
     val challenge: Challenge? = null,
     val payload: ObjectNode? = null,
-    val maxAttempts: Int? = null,
-    val timeoutSeconds: Int? = null,
+)
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+data class Integration(
+    val type: String,
+    val connectivity: Connectivity,
+    val dataContract: DataContract,
+)
+
+data class Connectivity(
+    val url: String,
+    val method: String,
+    val retries: Int,
+    val timeoutSeconds: Int,
+)
+
+data class DataContract(
+    val response: List<ResponseRule>,
+    val request: RequestContract = RequestContract(),
+)
+
+data class ResponseRule(
+    val status: List<String>,
+    val map: ObjectNode,
+)
+
+data class RequestContract(
+    val headers: Map<String, String> = emptyMap(),
+    val payload: ObjectNode = JsonNodeFactory.instance.objectNode(),
 )
 
 data class Challenge(
     val options: List<ChallengeOption>,
-    val passThroughOnTechnicalError: Boolean = false,
+    val passThroughOnTechnicalError: Boolean,
 )
 
 data class ChallengeOption(

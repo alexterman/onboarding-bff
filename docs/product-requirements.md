@@ -125,7 +125,7 @@ Details, errors and limits are in the [challenge design](challenge-design.md).
 - The app initiates the challenge with one of the offered types. The provider sends only to the number in the saved input, subject to its send limits and SMS budgets.
 - The app confirms with the proof through the onboarding API. When it passes, the step completes and the flow advances.
 - A wrong proof answers 400 `CHALLENGE_FAILED` and the step stays pending. The provider owns attempt limits; when they run out the step fails with 400 `CHALLENGE_EXPIRED`. Avoid exploitable blanket phone-number lockouts.
-- A technical error answers 503 `CHALLENGE_UNAVAILABLE`, or passes the step through when the flow sets `passThroughOnTechnicalError`.
+- A technical error answers 500 `CHALLENGE_UNAVAILABLE`, or passes the step through when the flow sets `passThroughOnTechnicalError`. We never answer with 502, 503 or 504.
 - Do not blindly forward request headers or arbitrary external response fields to the client. Outbound inputs, headers, credentials and exposed output attributes are allowlisted or mapped; never expose secrets.
 
 ### Agreed step action model (2026-11-15)

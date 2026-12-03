@@ -44,6 +44,8 @@ A demo bank: sign up with your address and email, then a fake account page. The 
 
 Click **Sign up**. The account page shows what the browser collected; the engine does not return it. Log in is not part of the demo. The calls are listed under the page. `WEB_PORT` and `ENGINE_URL` change the defaults. After inserting a new flow version, restart the service or wait 10 minutes.
 
+The demo flow ends with a call to a third party (the post-onboarding hook): `podman compose up -d` also starts a WireMock container, `bank-hooks`, on port 9091 (`HOOKS_PORT`), whose stub is in `local-test/wiremock/mappings`. The engine sends the onboarding id, and what the hook returns becomes the final step's `link` and access code. The account page shows the access code.
+
 ## Check the database
 
 ```sh

@@ -12,7 +12,8 @@
             "type": "CAPTCHA",
             "provider": "RECAPTCHA_GOOGLE"
           }
-        ]
+        ],
+        "passThroughOnTechnicalError": false
       }
     },
     {
@@ -35,7 +36,8 @@
             "type": "OTP_SMS",
             "provider": "REST"
           }
-        ]
+        ],
+        "passThroughOnTechnicalError": false
       }
     },
     {
@@ -74,18 +76,21 @@
           "url": "${risk.url}",
           "path": "/assess",
           "method": "POST",
-          "headers": {
-            "X-Onboarding-ID": "${onboardingId}"
-          },
-          "payload": {
-            "phone": "${phone}",
-            "address": "${address}"
-          },
           "pollPath": "/assess/{pollingId}",
           "pollIntervalSeconds": 5
+        },
+        "dataContract": {
+          "request": {
+            "headers": {
+              "X-Onboarding-ID": "${onboardingId}"
+            },
+            "payload": {
+              "phone": "${phone}",
+              "address": "${address}"
+            }
+          }
         }
-      },
-      "timeoutSeconds": 300
+      }
     },
     {
       "id": "onboarding-completed",

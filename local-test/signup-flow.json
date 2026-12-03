@@ -1,7 +1,7 @@
 {
   "id": "signup-onboarding",
   "type": "SIGNUP",
-  "version": 7,
+  "version": 10,
   "steps": [
     {
       "id": "address",
@@ -63,8 +63,44 @@
       "id": "completed",
       "type": "COMPLETE_ONBOARDING",
       "payload": {
-        "message": "Your account is ready",
-        "redirect": "/account.html"
+        "message": "Your account is ready"
+      },
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:9091/post-onboarding",
+          "method": "POST",
+          "retries": 3,
+          "timeoutSeconds": 5
+        },
+        "dataContract": {
+          "request": {
+            "payload": {
+              "onboardingId": "${onboardingId}",
+              "flowType": "${flowType}"
+            }
+          },
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "call": {
+                  "method": "GET",
+                  "url": {
+                    "from": "body",
+                    "path": "$.link"
+                  }
+                },
+                "accessCode": {
+                  "from": "body",
+                  "path": "$.accessId"
+                }
+              }
+            }
+          ]
+        }
       }
     }
   ],

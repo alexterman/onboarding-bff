@@ -1,0 +1,56 @@
+{
+  "id": "hook-flow",
+  "type": "PERSONAL",
+  "version": 1,
+  "steps": [
+    {
+      "id": "email",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "completed",
+      "type": "COMPLETE_ONBOARDING",
+      "payload": {
+        "message": "Your account is ready"
+      },
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:18101/x",
+          "method": "POST",
+          "retries": 1,
+          "timeoutSeconds": 1
+        },
+        "dataContract": {
+          "request": {
+            "headers": {
+              "Authorization": "${env.NOT_SET_ANYWHERE}"
+            }
+          },
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "accessCode": {
+                  "from": "body",
+                  "path": "$.accessId"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "email",
+      "to": "completed"
+    }
+  ]
+}

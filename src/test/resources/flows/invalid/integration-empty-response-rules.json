@@ -1,0 +1,50 @@
+{
+  "id": "hook-flow",
+  "type": "PERSONAL",
+  "version": 1,
+  "steps": [
+    {
+      "id": "email",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "completed",
+      "type": "COMPLETE_ONBOARDING",
+      "payload": {
+        "message": "Your account is ready"
+      },
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:18101/post-onboarding",
+          "method": "POST",
+          "retries": 2,
+          "timeoutSeconds": 1
+        },
+        "dataContract": {
+          "request": {
+            "headers": {
+              "Authorization": "Bearer ${env.HOOK_TOKEN}",
+              "X-Flow": "${flowType}"
+            },
+            "payload": {
+              "onboardingId": "${onboardingId}",
+              "flowType": "${flowType}",
+              "flowVersion": "${flowVersion}"
+            }
+          },
+          "response": []
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "email",
+      "to": "completed"
+    }
+  ]
+}

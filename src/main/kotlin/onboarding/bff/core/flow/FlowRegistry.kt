@@ -7,6 +7,7 @@ import jakarta.enterprise.context.ApplicationScoped
 import onboarding.bff.core.challenges.ChallengeProviders
 import onboarding.bff.core.exceptions.InvalidFlowException
 import onboarding.bff.core.exceptions.UnknownFlowTypeException
+import onboarding.bff.core.integrations.IntegrationExecutor
 import onboarding.bff.persistence.FlowRepository
 
 private val logger = KotlinLogging.logger {}
@@ -15,6 +16,8 @@ private val logger = KotlinLogging.logger {}
 class FlowRegistry(
     private val flowRepository: FlowRepository,
     private val challengeProviders: ChallengeProviders,
+    private val integrationExecutor: IntegrationExecutor,
+    private val flowParser: FlowParser,
 ) {
     @CacheResult(cacheName = "newest-flows")
     fun getNewestFlow(
@@ -60,10 +63,19 @@ class FlowRegistry(
     }
 
     private fun parse(flowDocument: FlowDocument): Flow {
-        val flow = FlowParser().parseFlow(flowDocument)
+        val flow = flowParser.parseFlow(flowDocument)
         checkProvidersAreAvailable(flow, flowDocument)
+        checkIntegrationsAreUsable(flow, flowDocument)
         logger.debug { "Loaded ${flowDocument.name} [type: ${flow.type}, version: ${flow.version}]" }
         return flow
+    }
+
+    private fun checkIntegrationsAreUsable(
+        flow: Flow,
+        flowDocument: FlowDocument,
+    ) {
+        val problems = flow.steps.flatMap { integrationExecutor.findProblems(it) }.map { "${flowDocument.name}: $it" }
+        if (problems.isNotEmpty()) throw InvalidFlowException(problems)
     }
 
     private fun checkProvidersAreAvailable(
