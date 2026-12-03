@@ -1,12 +1,8 @@
 {
   "id": "signup-onboarding",
   "type": "SIGNUP",
-  "version": 5,
+  "version": 7,
   "steps": [
-    {
-      "id": "begin",
-      "type": "START"
-    },
     {
       "id": "address",
       "type": "USER_INPUT",
@@ -73,10 +69,6 @@
     }
   ],
   "transitions": [
-    {
-      "from": "begin",
-      "to": "address"
-    },
     {
       "from": "address",
       "to": "email"

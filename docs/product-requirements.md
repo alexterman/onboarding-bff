@@ -216,19 +216,19 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 
 ### Flow example decisions (2026-11-16)
 
-- A flow JSON definition MUST have exactly one `START` step, which is the only step with no incoming transition. The engine MUST NOT infer the entry step from array ordering.
+- A flow JSON definition MUST have exactly one step with no incoming transition; that step is the first step and MUST be a `USER_INPUT` step. The engine MUST NOT infer it from array ordering.
 - Step submission history uses the field name `submission_version` (integer, incremented per submission attempt for that step within an onboarding). This is distinct from flow/schema definition versioning and database migration versions.
 - CAPTCHA/bot verification MUST be enforced before initiating SMS **or email OTP/verification delivery**, including the first attempt. The backend enforces it; frontend display alone is insufficient.
 
 ## Flow progression and challenges (revised 2026-11-29)
 
 - **FR-FLOW-001:** A single resolver MUST determine what step to return from the configured flow and the persisted state/completion history; it MUST reject submissions that violate the allowed sequence.
-- **FR-FLOW-002:** A challenge MUST be part of a `START` or input step, offered through the ordinary `nextStep` and verified server-side. The step is completed only after it. No second security service selects or inserts a step.
+- **FR-FLOW-002:** A challenge MUST be part of an input step, offered through the ordinary `nextStep` and verified server-side. The step is completed only after it. No second security service selects or inserts a step.
 - **FR-FLOW-003:** Each submission of a step with a challenge needs its own challenge. Later token expiry does not revoke a completed step.
 - **FR-FLOW-004:** Protected SMS/email delivery MUST be reachable only after a CAPTCHA challenge earlier in the flow, while rate limits and spending caps remain separately enforced.
 - **FR-FLOW-005:** On an incomplete async step the resolver returns `WAIT`; no forward transition is taken before successful completion.
 
-**Illustrative sequence:** `begin (START, CAPTCHA) → phone (OTP challenge) → address → risk`.
+**Illustrative sequence:** `welcome (CAPTCHA) → phone (OTP challenge) → address → risk`.
 
 Transitions are declared separately at the flow level; the `steps` array describes step behavior.
 
@@ -240,8 +240,8 @@ Transitions are declared separately at the flow level; the `steps` array describ
 
 ## Step types and challenges (revised 2026-11-29)
 
-- Step types are `START`, `USER_INPUT`, `INTERNAL`, `COMPLETE_ONBOARDING` and `REJECT_ONBOARDING`. `INTERNAL` is never shown to the mobile app; `WAIT` is a response, not a step type.
-- A `START` or `USER_INPUT` step can have a `challenge`: the `options` (`type`, `provider`) the user chooses from, and `passThroughOnTechnicalError`.
+- Step types are `USER_INPUT`, `INTERNAL`, `COMPLETE_ONBOARDING` and `REJECT_ONBOARDING`. `INTERNAL` is never shown to the mobile app; `WAIT` is a response, not a step type. The first step is the step with no incoming transition and the onboarding is created when it succeeds.
+- A `USER_INPUT` step can have a `challenge`: the `options` (`type`, `provider`) the user chooses from, and `passThroughOnTechnicalError`. It needs a `schema` or a `challenge`.
 - A challenge takes two calls, initiate and confirm. See the [challenge design](challenge-design.md).
 - `integration` is optional and, when present, defines `type`, `mapping` and `connectivity`. On a step with both, the challenge runs first.
 
@@ -251,7 +251,7 @@ When an async risk step is waiting, the mobile continues polling the next-step e
 
 ## Canonical flow example (agreed conceptual baseline)
 
-The authoritative example is `examples/flow.json` with documented assumptions in `examples/README.md`: `START` with a CAPTCHA challenge, phone input with an OTP challenge, address, an internal async risk step, then completion or rejection. Exact connector request/response mapping details remain implementation design, not architecture blockers.
+The authoritative example is `examples/flow.json` with documented assumptions in `examples/README.md`: a welcome step with a CAPTCHA challenge, phone input with an OTP challenge, address, an internal async risk step, then completion or rejection. Exact connector request/response mapping details remain implementation design, not architecture blockers.
 
 ## Future enhancement candidates (not in v1 scope)
 

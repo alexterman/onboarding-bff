@@ -44,8 +44,8 @@ class FlowRegistryShould {
 
         // When / Then
         assertThat(registry.getNewestFlow("PERSONAL").steps.map { it.id })
-            .containsExactly("begin", "phone", "address", "pin", "onboarding-completed")
-        assertThat(registry.getNewestFlow("BUSINESS").steps.map { it.id }).containsExactly("begin", "company", "done")
+            .containsExactly("phone", "address", "pin", "onboarding-completed")
+        assertThat(registry.getNewestFlow("BUSINESS").steps.map { it.id }).containsExactly("company", "done")
     }
 
     @Test
@@ -81,9 +81,9 @@ class FlowRegistryShould {
     @CsvSource(
         "unknown-property.json, verzion",
         "user-input-without-schema.json, schema",
-        "invalid-step-schema.json, /steps/1/schema/type: does not have a value in the enumeration",
+        "invalid-step-schema.json, /steps/0/schema/type: does not have a value in the enumeration",
         "duplicate-step-ids.json, duplicate step id 'phone'",
-        "multiple-entry-steps.json, more than one entry step: begin; email",
+        "multiple-entry-steps.json, more than one entry step: email; phone",
         "no-entry-step.json, no entry step: every step has an incoming transition",
         "step-without-outgoing-transition.json, step 'code' has no outgoing transition and is not a terminal step",
         "terminal-step-with-outgoing-transition.json, terminal step 'done' must not have outgoing transitions",
@@ -91,15 +91,14 @@ class FlowRegistryShould {
         "unknown-transition-target.json, transition to 'nowhere' is not a step",
         "backward-transition-cycle.json, cycle",
         "unreachable-step.json, step 'code' is not reachable from the entry step",
-        "no-start-step.json, a flow needs exactly one START step; found 0",
-        "two-start-steps.json, a flow needs exactly one START step; found 2",
-        "start-step-not-first.json, START step 'begin' must be the first step",
         "unknown-provider.json, step 'phone' uses unknown or unconfigured provider 'NOBODY'",
         "challenge-option-without-provider.json, provider",
-        "challenge-without-options.json, /steps/1/challenge/options",
+        "challenge-without-options.json, /steps/0/challenge/options",
         "duplicate-challenge-types.json, step 'phone' has more than one challenge option of type 'OTP_SMS'",
-        "challenge-on-terminal-step.json, /steps/2/challenge",
-        "challenge-step-type.json, /steps/1/type",
+        "challenge-on-terminal-step.json, /steps/1/challenge",
+        "challenge-step-type.json, /steps/0/type",
+        "terminal-first-step.json, the first step 'done' must be a USER_INPUT step, not COMPLETE_ONBOARDING",
+        "internal-first-step.json, the first step 'risk' must be a USER_INPUT step, not INTERNAL",
     )
     fun `refuse to load an invalid stored flow`(
         invalidFlow: String,

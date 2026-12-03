@@ -226,3 +226,7 @@ Calls are idempotent where a repeat can be recognised. Initiate and confirm of a
 ### Decision — drop additionalAttributes (2026-12-02)
 
 The free-form `additionalAttributes` is removed from every request and response, which supersedes ADR-021, ADR-022 and ADR-026. A flexible `schema` per step covers input, the step's `payload` covers output, and IP address and user agent come from HTTP headers. If `START` needs data before any step exists, it gets a `schema`, to be designed when a real use case appears.
+
+### Decision — the onboarding is created when its first step succeeds (2026-12-02)
+
+ADR-055 supersedes ADR-051 and the `START` part of ADR-052. There is no `START` step type: the first step is the step with no incoming transition, and the orchestration alone decides that the onboarding is created when it succeeds, so users only configure steps. Start returns the first step and an encrypted session (flow, version, onboarding id) and writes nothing. A submit with a challenge keeps the validated input (at most 4 KB) and the `challengeId` in the session; without one it creates the onboarding and its first row at once. Next step before then is answered from the session. Once the onboarding exists the first step is an ordinary, resubmittable step. A `USER_INPUT` step needs a `schema` or a `challenge`. `USER_INPUT` keeps its name.

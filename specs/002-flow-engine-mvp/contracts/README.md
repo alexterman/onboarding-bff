@@ -14,7 +14,7 @@ The authoritative contract is [`openapi.yaml`](../../../src/main/resources/META-
 
 ## Start
 
-The client supplies a flow `type`; the server resolves the configured flow. Without a challenge, the `START` step completes in this request and the response holds the step after it. With one, the response holds the `START` step and its `challengeId`; nothing is saved until the challenge passes. A `START` step cannot be submitted again.
+The client supplies a flow `type`; the server resolves the configured flow and answers with its first step and a session, creating nothing. The onboarding is created when the first step succeeds, after its challenge if it has one.
 
 ## Request: submit a step
 

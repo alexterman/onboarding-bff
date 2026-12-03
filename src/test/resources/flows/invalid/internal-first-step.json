@@ -4,12 +4,8 @@
   "version": 1,
   "steps": [
     {
-      "id": "begin",
-      "type": "START"
-    },
-    {
-      "id": "again",
-      "type": "START"
+      "id": "risk",
+      "type": "INTERNAL"
     },
     {
       "id": "done",
@@ -18,11 +14,7 @@
   ],
   "transitions": [
     {
-      "from": "begin",
-      "to": "again"
-    },
-    {
-      "from": "again",
+      "from": "risk",
       "to": "done"
     }
   ]

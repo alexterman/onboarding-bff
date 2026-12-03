@@ -49,17 +49,8 @@ class FlowResolver {
         flow: Flow,
         effectiveHistory: List<String>,
     ): String {
-        val lastCompletedStep = effectiveHistory.lastOrNull() ?: return entryStepId(flow)
+        val lastCompletedStep = effectiveHistory.lastOrNull() ?: return flow.entryStep.id
         return flow.transitions.firstOrNull { it.from == lastCompletedStep && it.`when` == null }?.to
             ?: error("Flow '${flow.id}' has no unconditional transition from '$lastCompletedStep'")
     }
-
-    private fun entryStepId(flow: Flow): String =
-        flow.steps
-            .first { step ->
-                flow.transitions.none {
-                    it.to ==
-                        step.id
-                }
-            }.id
 }

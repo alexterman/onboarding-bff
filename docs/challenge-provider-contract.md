@@ -9,7 +9,7 @@
 | Initiate | `challengeId`, saved step input, initiate data | Data for the app, `REFUSED` or `ERROR` |
 | Confirm | `challengeId`, proof | `PASSED`, `FAILED`, `EXHAUSTED`, `NOT_FOUND` or `ERROR` |
 
-Saved step input and initiate data are passed separately. Saved input was validated against the step schema; initiate data was not. During `START`, the start attributes and the request's attributes are also passed separately.
+Saved step input and initiate data are passed separately. Saved input was validated against the step schema; initiate data was not.
 
 `REFUSED` means the provider will not initiate this request, for example because the destination differs from the saved input or a send limit is reached. `ERROR` means a technical problem.
 

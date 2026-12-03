@@ -1,0 +1,12 @@
+{
+  "id": "invalid",
+  "type": "PERSONAL",
+  "version": 1,
+  "steps": [
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    }
+  ],
+  "transitions": []
+}

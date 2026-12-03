@@ -43,7 +43,7 @@ The same CAPTCHA/bot protection applies to email OTP/verification dispatch as to
 
 ## Limits of the session before an onboarding is created (2026-11-29)
 
-**Status:** applies to the [challenge design](challenge-design.md). Until `START` completes, nothing is written to the database and state travels in an encrypted session. The engine therefore cannot count or revoke anything in this phase.
+**Status:** applies to the [challenge design](challenge-design.md). Until the first step succeeds, nothing is written to the database and state travels in an encrypted session. The engine therefore cannot count or revoke anything in this phase.
 
 | Limit | Meaning |
 |---|---|
@@ -58,7 +58,7 @@ The same CAPTCHA/bot protection applies to email OTP/verification dispatch as to
 
 The mandatory controls above still apply.
 
-**CAPTCHA** tolerates these limits: initiation calls nothing external, and every confirmation needs a token that works once. Each confirmation still consumes provider quota, so junk or repeated confirmations can exhaust it. Rate limiting (M008) is required, and pass-through on technical errors should stay off for a `START` CAPTCHA.
+**CAPTCHA** tolerates these limits: initiation calls nothing external, and every confirmation needs a token that works once. Each confirmation still consumes provider quota, so junk or repeated confirmations can exhaust it. Rate limiting (M008) is required, and pass-through on technical errors should stay off for a CAPTCHA on the first step.
 
 ## Challenge destination check (2026-11-29)
 
@@ -68,8 +68,8 @@ A client can submit one destination and ask to initiate a challenge for another,
 
 ## Challenges inside steps (2026-11-29)
 
-**Status:** challenges run on `START` and input steps.
+**Status:** challenges run on every `USER_INPUT` step, the first included.
 
-- A challenge is part of a `START` or input step. A flow protects costly work with a CAPTCHA challenge on `START`, or on a step that comes before it.
+- A challenge is part of a `USER_INPUT` step. A flow protects costly work with a CAPTCHA challenge on its first step, or on a step that comes before it.
 - **Open:** that CAPTCHA is passed once, so it does not cover each later send such as a resend or a resubmission. Until this is decided, provider send limits and rate limits (M008) are what bound repeated sends. See [open questions](open-questions.md).
 - **Defense in depth is mandatory:** rate limits, destination quotas, provider spending limits and circuit breakers remain independent controls; a passed CAPTCHA does not bypass them.

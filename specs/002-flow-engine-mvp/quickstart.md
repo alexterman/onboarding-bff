@@ -1,6 +1,6 @@
 # MVP acceptance walkthrough (after implementation)
 
-1. Start a flow by type. With a CAPTCHA on `START`, initiate and confirm it; nothing is saved before it passes.
+1. Start a flow by type and receive its first step; nothing is saved yet. Submit it; with a CAPTCHA challenge, initiate and confirm it, and only then the onboarding is created.
 2. Receive the phone form and submit the phone number; the step stays `PENDING`.
 3. Initiate the OTP challenge; confirm the code is sent only to the saved number, under the configured security controls.
 4. Confirm with a wrong code (400 `CHALLENGE_FAILED`, step stays pending), then with the correct one (step completes).

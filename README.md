@@ -2,7 +2,7 @@
 
 A configurable, industry-agnostic onboarding engine. A client app (mobile or web) talks to one generic API; the server decides which step comes next, based on a flow defined in JSON. A step can require a challenge (such as CAPTCHA or a one-time code) and can call external REST services (such as risk checks). Both are declared per step in the flow; in-house challenge providers read their settings from the application config.
 
-**Status:** the flow engine is in progress. An onboarding can be started and resumed. Every flow begins with a `START` step, `USER_INPUT` steps can be submitted and resubmitted, and reaching a terminal step marks the onboarding `COMPLETED` or `REJECTED`, after which no step can be submitted. A `START` or `USER_INPUT` step with one CAPTCHA challenge completes through initiate and confirm calls; with a challenge on `START`, nothing is saved until it passes. Steps of another type, or offering more than one challenge, answer `501 Not Implemented`. Integrations cannot be run yet.
+**Status:** the flow engine is in progress. An onboarding can be started and resumed. Start creates nothing: the onboarding is created when the first step succeeds, and until then the first step is answered from the encrypted session. `USER_INPUT` steps can be submitted and resubmitted, and reaching a terminal step marks the onboarding `COMPLETED` or `REJECTED`, after which no step can be submitted. A step with one CAPTCHA challenge completes through initiate and confirm calls. Steps of another type, or offering more than one challenge, answer `501 Not Implemented`. Integrations cannot be run yet.
 
 Flows are rows in the `flow_definitions` table, one per type and `version`. A new onboarding uses the highest version of its type; that choice is cached for 10 minutes (`FLOW_CACHE_LIFETIME`). An onboarding stores the type and version it started with and stays on them. To change a flow, insert a row with a higher version; never edit a stored one. A flow is validated when loaded: an invalid newest version is skipped, with an error log, in favor of the previous one. If no version is valid, starting that type fails with HTTP 500.
 
@@ -42,7 +42,7 @@ Initiating or confirming a challenge that has already passed answers 200 with th
 ### Known gaps
 
 - Challenge errors are not yet told apart, pass-through is ignored, and a step can offer only one challenge (M019).
-- Input on `START` is not collected yet: a `schema` there is ignored.
+- A `USER_INPUT` step needs a `schema` or a `challenge`; with only a challenge it asks for nothing.
 
 ## Code layout
 
@@ -98,7 +98,7 @@ See [`local-test/`](local-test/README.md) for an end-to-end test with a demo flo
 
 ## Challenges
 
-A `START` or `USER_INPUT` step can have a `challenge` with a list of `options` (`type`, `provider`) and `passThroughOnTechnicalError`. Challenges run on steps with one option; see the [challenge design](docs/challenge-design.md) and the [local test](local-test/README.md).
+A `USER_INPUT` step can have a `challenge` with a list of `options` (`type`, `provider`) and `passThroughOnTechnicalError`. Challenges run on steps with one option, the first step included; see the [challenge design](docs/challenge-design.md) and the [local test](local-test/README.md).
 
 | Provider | Settings |
 |---|---|
@@ -118,7 +118,7 @@ Local builds format the code automatically. In CI, `./gradlew build` only checks
 
 ## Documentation
 
-The [`START` step and two-phase challenge flow](docs/challenge-design.md) are implemented for one CAPTCHA option on `START` or `USER_INPUT` steps.
+The [first-step lifecycle and two-phase challenge flow](docs/challenge-design.md) are implemented for one CAPTCHA option per step.
 
 - [`docs/`](docs/): product requirements, architecture, security requirements, decisions, and [open questions and limits to revisit](docs/open-questions.md).
 - [`specs/001-scaffold/`](specs/001-scaffold/): the scaffold feature (tasks and acceptance results).
