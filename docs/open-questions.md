@@ -30,7 +30,7 @@
 
 ## API contract — agreed versus unresolved (2026-11-15)
 
-**Resolved:** `session.jwt` refreshed on successful calls; `stepId`, `userInput` object and request/response `additionalAttributes`; full step JSON Schema in `nextStep`; `WAIT` and optional polling interval; `COMPLETE_ONBOARDING`; independent error response; internal integration mappings; no duplicated expiry/status fields.
+**Resolved:** `session.jwt` refreshed on successful calls; `stepId` and `userInput` object (the free-form `additionalAttributes` was dropped on 2026-12-02); full step JSON Schema in `nextStep`; `WAIT` and optional polling interval; `COMPLETE_ONBOARDING`; independent error response; internal integration mappings; no duplicated expiry/status fields.
 
 **Resolved since:** endpoint paths and error codes are in the [OpenAPI contract](../src/main/resources/META-INF/openapi.yaml) and the README.
 
@@ -80,7 +80,6 @@ The start endpoint returns a polling ID. Subsequent polls must distinguish pendi
 | The same step is resubmitted while its confirm waits for the provider | The older input completes the step; the newer one stays pending |
 | `DEBUG` logging is on by default and the REST layer logs everything | Logs hold session tokens and personal data |
 | Local and test Postgres is older than the jOOQ dialect supports | A warning at runtime |
-| `additionalAttributes` are ignored | See [additional attributes](additional-attributes.md) (M018) |
 | A wrong `challengeId` before the first step succeeds | 404 `ONBOARDING_NOT_FOUND` instead of `CHALLENGE_NOT_FOUND` |
-| Integrations run only on terminal steps | `async-rest`, other steps, entered values and the `REST` challenge provider come later (M007) |
+| Integrations support only `sync-rest` | `async-rest`, entered values and the `REST` challenge provider come later (M007) |
 | The REST client brings no metrics | No `http_client_*` metrics for integrations |

@@ -312,10 +312,6 @@ Initiate and confirm of a challenge that has already passed, on the first step o
 - If two confirms arrive together and both pass, the onboarding primary key allows one insert; the other gets a 500 and succeeds when repeated.
 - Any other step submitted before the onboarding exists answers 409 `STEP_NOT_ALLOWED`.
 
-## Additional attributes
-
-Not implemented and still to be designed (M018); see [additional attributes](additional-attributes.md).
-
 ## Errors
 
 | Situation | Status | Code | What the app does |

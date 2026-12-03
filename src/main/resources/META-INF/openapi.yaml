@@ -5,7 +5,7 @@ info:
   description: |
     Generic onboarding API. The client talks only to this API; the server decides which step is allowed next.
     Paths and field names are candidates pending the open decisions in `specs/002-flow-engine-mvp/contracts/README.md`.
-    Dynamic payloads (`userInput`, `additionalAttributes`, `nextStep.schema`) are free-form JSON objects;
+    Dynamic payloads (`userInput`, `nextStep.schema`) are free-form JSON objects;
     `userInput` is validated at runtime against the complete JSON Schema returned for that step.
     Submitting a step type that is not supported yet answers 501.
 servers:
@@ -136,7 +136,7 @@ paths:
 components:
   responses:
     NextStepResponse:
-      description: Refreshed session, the next user action and optional additional attributes
+      description: Refreshed session and the next user action
       content:
         application/json:
           schema:
@@ -166,16 +166,12 @@ components:
         type:
           type: string
           description: Flow type; the server resolves the configured flow. Arbitrary flow definitions are never accepted.
-        additionalAttributes:
-          $ref: '#/components/schemas/JsonObject'
     NextStepRequest:
       type: object
       required: [session]
       properties:
         session:
           $ref: '#/components/schemas/Session'
-        additionalAttributes:
-          $ref: '#/components/schemas/JsonObject'
     SubmitStepRequest:
       type: object
       required: [stepId, session, userInput]
@@ -188,8 +184,6 @@ components:
           allOf:
             - $ref: '#/components/schemas/JsonObject'
           description: Dynamic input; must validate against the complete JSON Schema returned for the step.
-        additionalAttributes:
-          $ref: '#/components/schemas/JsonObject'
     InitiateChallengeRequest:
       type: object
       required: [session, challengeId, challengeType]
@@ -204,8 +198,6 @@ components:
           description: One of the `challengeTypes` offered by the step.
         data:
           $ref: '#/components/schemas/JsonObject'
-        additionalAttributes:
-          $ref: '#/components/schemas/JsonObject'
     ConfirmChallengeRequest:
       type: object
       required: [session, challengeId, data]
@@ -219,8 +211,6 @@ components:
           allOf:
             - $ref: '#/components/schemas/JsonObject'
           description: The user's proof, for example a CAPTCHA token.
-        additionalAttributes:
-          $ref: '#/components/schemas/JsonObject'
     OnboardingResponse:
       type: object
       required: [session, nextStep]
@@ -229,8 +219,6 @@ components:
           $ref: '#/components/schemas/Session'
         nextStep:
           $ref: '#/components/schemas/NextStep'
-        additionalAttributes:
-          $ref: '#/components/schemas/JsonObject'
     NextStep:
       oneOf:
         - $ref: '#/components/schemas/InputStep'

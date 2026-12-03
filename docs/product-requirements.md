@@ -157,10 +157,9 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 ### Agreed client request/response contract (2026-11-15)
 
 - The client interacts with **only the onboarding API**, which controls and validates step progression.
-- Step submission request has `stepId`, `session`, `userInput` (a JSON object conforming to the previously returned complete step schema), and `additionalAttributes` (customer-defined dynamic integration attributes).
-- Successful response contains `session` (refreshed JWT), `nextStep` (the complete JSON Schema for a form, a pending challenge, a `WAIT` instruction, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`), and `additionalAttributes`.
+- Step submission request has `stepId`, `session` and `userInput` (a JSON object conforming to the previously returned complete step schema).
+- Successful response contains `session` (refreshed JWT) and `nextStep` (the complete JSON Schema for a form, a pending challenge, a `WAIT` instruction, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`).
 - No top-level `status`; JWT `exp` is not duplicated as `expiresAt`. Session renewal uses bounded sliding expiry; issuer/claims and concurrent refresh policy remain open.
-- `additionalAttributes` is free-form and can travel in either direction. The engine passes request values to integrations and challenge providers without reading them; only explicitly mapped, permitted outputs are returned. Client input is never automatically trusted.
 - Business rejection is a `REJECT_ONBOARDING` step. Unrecoverable technical failures return a **different error payload** with HTTP error status and **no `nextStep`**; incorrect OTP can remain a recoverable validation error on the same step.
 - `WAIT` is a response indicating an async operation is incomplete, with optional `retryAfterSeconds`. The app polls the next-step endpoint.
 - No mandatory step execution ID / idempotency key at this stage; duplicate-submission specifics deferred.
@@ -211,7 +210,7 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 
 - All external engine actions use REST. For asynchronous work, a customer-owned connector bridges REST to whichever broker or background system the customer uses.
 - The engine starts the operation via REST, receives a polling ID, stores it with the pending step, and polls the connector from the backend (independent of mobile next-step polling).
-- A final HTTP `200` means success; explicitly mapped response fields can inform flow conditions or permitted `additionalAttributes`. Final error responses follow configured rejection vs technical-failure rules.
+- A final HTTP `200` means success; explicitly mapped response fields can inform flow conditions or the step's `payload`. Final error responses follow configured rejection vs technical-failure rules.
 - **OPEN:** Should a pending poll return HTTP `202 Accepted`, another status, or a status field? Do not assume `202` is mandatory.
 
 
