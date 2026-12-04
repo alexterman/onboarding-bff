@@ -84,8 +84,8 @@ data class OnboardingSession(
         input: ObjectNode,
     ) {
         val protection = step.tamperingProtection ?: return
-        val isAsShown = textSignature?.let { it.stepId == step.id && it.signature == protection.signText(input) }
-        if (isAsShown != true) throw InputTamperedException(step.id)
+        val matchesSignature = textSignature?.let { it.stepId == step.id && it.signature == protection.signText(input) }
+        if (matchesSignature != true) throw InputTamperedException(step.id)
     }
 }
 

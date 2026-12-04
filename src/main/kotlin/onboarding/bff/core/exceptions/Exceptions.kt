@@ -36,7 +36,7 @@ open class IntegrationUnavailableException(
 
 class InputTamperedException(
     stepId: String,
-) : RuntimeException("Input of step '$stepId' is not what the step showed")
+) : RuntimeException("Input of step '$stepId' is not what the step sent")
 
 class ConditionEvaluationException(
     reason: String,

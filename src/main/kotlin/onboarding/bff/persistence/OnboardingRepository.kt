@@ -39,6 +39,8 @@ data class StepSubmission(
 ) {
     fun pending(challengeId: UUID): StepSubmission = copy(status = SubmissionStatus.PENDING, challengeId = challengeId)
 
+    fun copyWithInput(input: ObjectNode): StepSubmission = copy(input = input)
+
     fun toCompletedStep(): CompletedStep = CompletedStep(stepId, input, result, response)
 
     companion object {

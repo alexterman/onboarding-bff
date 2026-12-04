@@ -364,7 +364,7 @@ class OnboardingsResourceShould {
 
     @ParameterizedTest
     @CsvSource("PROTECTED, true", "PROTECTED_FIRST, false")
-    fun `accept the terms as shown, and store only their version`(
+    fun `accept the terms as sent, and store only their version`(
         flowType: String,
         hasWelcomeStep: Boolean,
     ) {
@@ -372,24 +372,25 @@ class OnboardingsResourceShould {
         dataSource.insertFlow("tampering-protection.json")
         dataSource.insertFlow("tampering-protection-first-step.json")
         thirdParty.stubFor(get(urlEqualTo("/terms")).willReturn(aResponse().withBody(integrationAnswer("terms.json"))))
-        val shown = showTerms(flowType, hasWelcomeStep)
+        val received = receiveTerms(flowType, hasWelcomeStep)
 
         // When
-        val accepted = submit(shown.jwt, "terms", shown.answer(accepted = true), 200)
+        val accepted = submit(received.jwt, "terms", received.answer(accepted = true), 200)
 
         // Then
         assertThat(accepted.extract().path<String>("nextStep.id")).isEqualTo("done")
         assertThat(
             dataSource.countRows(
                 "SELECT count(*) FROM step_submissions WHERE step_id = 'terms' " +
-                    "AND result -> 'tamperingProtection' ->> 'termsVersion' = 'v3'",
+                    "AND result IS NULL AND input ->> 'termsText' IS NULL " +
+                    "AND input ->> 'termsVersion' = 'v3' AND input ->> 'accepted' = 'true'",
             ),
         ).isEqualTo(1)
     }
 
     @ParameterizedTest
     @CsvSource("PROTECTED, true", "PROTECTED_FIRST, false")
-    fun `refuse terms that are not what the step showed, and save nothing`(
+    fun `refuse terms that are not what the step sent, and save nothing`(
         flowType: String,
         hasWelcomeStep: Boolean,
     ) {
@@ -397,10 +398,11 @@ class OnboardingsResourceShould {
         dataSource.insertFlow("tampering-protection.json")
         dataSource.insertFlow("tampering-protection-first-step.json")
         thirdParty.stubFor(get(urlEqualTo("/terms")).willReturn(aResponse().withBody(integrationAnswer("terms.json"))))
-        val shown = showTerms(flowType, hasWelcomeStep)
+        val received = receiveTerms(flowType, hasWelcomeStep)
 
         // When
-        val changed = submit(shown.jwt, "terms", shown.answer(accepted = true, termsText = "A friendlier text"), 403)
+        val changed =
+            submit(received.jwt, "terms", received.answer(accepted = true, termsText = "A friendlier text"), 403)
 
         // Then
         assertThat(changed.errorCode()).isEqualTo("INPUT_TAMPERED")
@@ -408,15 +410,35 @@ class OnboardingsResourceShould {
     }
 
     @Test
-    fun `refuse terms sent with a session that did not show them`() {
+    fun `do not save the terms text while the step waits for its challenge`() {
+        // Given
+        dataSource.insertFlow("tampering-protection-with-challenge.json")
+        thirdParty.stubFor(get(urlEqualTo("/terms")).willReturn(aResponse().withBody(integrationAnswer("terms.json"))))
+        val received = receiveTerms("PROTECTED_CHALLENGE", hasWelcomeStep = true)
+
+        // When
+        val waiting = submit(received.jwt, "terms", received.answer(accepted = true), 200)
+
+        // Then
+        assertThat(waiting.extract().path<String>("nextStep.next")).isEqualTo("INITIATE")
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'terms' AND status = 'PENDING' " +
+                    "AND input ->> 'termsText' IS NULL AND input ->> 'termsVersion' = 'v3'",
+            ),
+        ).isEqualTo(1)
+    }
+
+    @Test
+    fun `refuse terms sent with a session that did not carry their signature`() {
         // Given
         dataSource.insertFlow("tampering-protection.json")
         thirdParty.stubFor(get(urlEqualTo("/terms")).willReturn(aResponse().withBody(integrationAnswer("terms.json"))))
-        val shown = showTerms("PROTECTED", hasWelcomeStep = true)
-        val staleJwt = shown.startJwt
+        val received = receiveTerms("PROTECTED", hasWelcomeStep = true)
+        val staleJwt = received.startJwt
 
         // When
-        val refused = submit(staleJwt, "terms", shown.answer(accepted = true), 403)
+        val refused = submit(staleJwt, "terms", received.answer(accepted = true), 403)
 
         // Then
         assertThat(refused.errorCode()).isEqualTo("INPUT_TAMPERED")
@@ -424,7 +446,7 @@ class OnboardingsResourceShould {
 
     @ParameterizedTest
     @CsvSource("true, done, COMPLETED", "false, rejected, REJECTED")
-    fun `show the first step with data from a third party, and branch on what the customer accepts`(
+    fun `return the first step with data from a third party, and branch on what the customer accepts`(
         accepted: Boolean,
         expectedStepId: String,
         expectedStatus: String,
@@ -606,7 +628,7 @@ class OnboardingsResourceShould {
         assertThat(response.errorCode()).isEqualTo("INVALID_REQUEST")
     }
 
-    private class ShownTerms(
+    private class ReceivedTerms(
         val startJwt: String,
         val jwt: String,
         val text: String,
@@ -618,19 +640,19 @@ class OnboardingsResourceShould {
         ) = """{"accepted": $accepted, "termsText": "$termsText", "termsVersion": "$version"}"""
     }
 
-    private fun showTerms(
+    private fun receiveTerms(
         flowType: String,
         hasWelcomeStep: Boolean,
-    ): ShownTerms {
+    ): ReceivedTerms {
         val started = post("", """{"type": "$flowType"}""", 200)
         val startJwt = started.extract().path<String>("session.jwt")
-        val shown = if (hasWelcomeStep) submit(startJwt, "welcome", "{}", 200) else started
+        val received = if (hasWelcomeStep) submit(startJwt, "welcome", "{}", 200) else started
 
-        return ShownTerms(
+        return ReceivedTerms(
             startJwt,
-            shown.extract().path("session.jwt"),
-            shown.extract().path("nextStep.payload.termsText"),
-            shown.extract().path("nextStep.payload.termsVersion"),
+            received.extract().path("session.jwt"),
+            received.extract().path("nextStep.payload.termsText"),
+            received.extract().path("nextStep.payload.termsVersion"),
         )
     }
 

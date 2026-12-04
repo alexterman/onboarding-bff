@@ -115,8 +115,9 @@ class OnboardingService(
         val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
         val completedSteps = onboardingRepository.completedSteps(onboarding.onboardingId)
         val submittedStep = flow.submit(submittedStepId, completedSteps)
-        val submission = handleStep(submittedStep, userInput)
-        session.checkInputMatchesTextSignature(submittedStep, submission.input)
+        val handled = handleStep(submittedStep, userInput)
+        session.checkInputMatchesTextSignature(submittedStep, handled.input)
+        val submission = handled.copyWithInput(submittedStep.buildInputToSave(handled.input))
 
         if (submittedStep.challenge != null) {
             return requestStepChallenge(onboarding, submittedStep, submittedStep.challenge, submission)
@@ -140,8 +141,9 @@ class OnboardingService(
         val flow = flowRegistry.getFlow(firstStepState.flowType, firstStepState.flowVersion)
         val firstStep = flow.submitFirst(submittedStepId)
 
-        val submission = handleStep(firstStep, userInput)
-        session.checkInputMatchesTextSignature(firstStep, submission.input)
+        val handled = handleStep(firstStep, userInput)
+        session.checkInputMatchesTextSignature(firstStep, handled.input)
+        val submission = handled.copyWithInput(firstStep.buildInputToSave(handled.input))
         val challenge = firstStep.challenge
 
         return if (challenge == null) {
@@ -207,7 +209,7 @@ class OnboardingService(
         val pending = findPendingStepChallenge(onboardingId, challengeId)
         val result = verifyProof(pending.option, challengeId, proof)
 
-        val details = pending.step.mergeValueToStore(pending.submission.input, result.details)
+        val details = result.details
         val completed =
             onboardingRepository.completedSteps(onboardingId) +
                 CompletedStep(pending.step.id, pending.submission.input, details)
@@ -281,7 +283,7 @@ class OnboardingService(
             StepSubmission.completed(
                 flow.entryStep.id,
                 input,
-                flow.entryStep.mergeValueToStore(input, result.details),
+                result.details,
                 challengeId,
             )
 

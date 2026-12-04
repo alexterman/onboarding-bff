@@ -17,6 +17,7 @@ internal object FlowValidator {
             addAll(this@FlowValidator.validateTransitionsConnectExistingSteps(flow))
             addAll(this@FlowValidator.validateOneTransitionLeavesEachStep(flow))
             addAll(this@FlowValidator.validateTamperingProtectionFieldsAreRequired(flow))
+            addAll(this@FlowValidator.validateIgnoredFieldsAreInSchema(flow))
             addAll(this@FlowValidator.validateConditionsAreValid(flow))
             addAll(this@FlowValidator.validateTerminalStepsHaveNoOutgoingTransition(flow))
             addAll(this@FlowValidator.validateOtherStepsHaveOutgoingTransition(flow))
@@ -65,17 +66,35 @@ internal object FlowValidator {
 
     private fun validateTamperingProtectionFieldsAreRequired(flow: Flow): List<String> =
         flow.steps.flatMap { step ->
-            val protection = step.tamperingProtection ?: return@flatMap emptyList()
             val required =
                 step.schema
                     ?.path("required")
                     ?.map { it.asText() }
                     .orEmpty()
 
-            listOf(protection.target, protection.store)
+            step.tamperingProtection
+                ?.fields
+                .orEmpty()
                 .distinct()
                 .filterNot { it in required }
                 .map { "step '${step.id}': tamperingProtection field '$it' must be a required field of its schema" }
+        }
+
+    private fun validateIgnoredFieldsAreInSchema(flow: Flow): List<String> =
+        flow.steps.flatMap { step ->
+            val described =
+                step.schema
+                    ?.path("properties")
+                    ?.fieldNames()
+                    ?.asSequence()
+                    ?.toSet()
+                    .orEmpty()
+
+            step.storeConfig
+                ?.ignoredFields
+                .orEmpty()
+                .filterNot { it in described }
+                .map { "step '${step.id}': storeConfig ignored field '$it' is not a property of its schema" }
         }
 
     private fun validateConditionsAreValid(flow: Flow): List<String> =

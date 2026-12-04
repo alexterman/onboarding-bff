@@ -29,10 +29,10 @@ class TamperingProtectionShould {
         val protection: TamperingProtection = mapper.treeToValue(example.get("config"))
 
         // When
-        val shown = protection.signText(example.get("values") as ObjectNode)
-        val received = protection.signText(example.get("other") as ObjectNode)
+        val sentSignature = protection.signText(example.get("values") as ObjectNode)
+        val receivedSignature = protection.signText(example.get("other") as ObjectNode)
 
         // Then
-        assertThat(shown == received).isEqualTo(example.get("same").asBoolean())
+        assertThat(sentSignature == receivedSignature).isEqualTo(example.get("same").asBoolean())
     }
 }

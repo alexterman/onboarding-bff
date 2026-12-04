@@ -112,14 +112,9 @@ data class StepDefinition(
     val challenge: Challenge? = null,
     val payload: ObjectNode? = null,
     val tamperingProtection: TamperingProtection? = null,
+    val storeConfig: StoreConfig? = null,
 ) {
-    fun buildValueToStore(input: ObjectNode): ObjectNode? = tamperingProtection?.buildValueToStore(input)
-
-    fun mergeValueToStore(
-        input: ObjectNode,
-        challengeDetails: ObjectNode,
-    ): ObjectNode =
-        buildValueToStore(input)?.let { challengeDetails.deepCopy().apply { setAll<JsonNode>(it) } } ?: challengeDetails
+    fun buildInputToSave(input: ObjectNode): ObjectNode = storeConfig?.removeIgnoredFields(input) ?: input
 
     val isTerminal: Boolean
         get() = type in TERMINAL_STEP_TYPES

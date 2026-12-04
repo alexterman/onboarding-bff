@@ -16,6 +16,6 @@ class UserInputHandler(
         userInput: ObjectNode,
     ): StepSubmission {
         inputValidator.validate(step, userInput)
-        return StepSubmission.completed(step.id, userInput, step.buildValueToStore(userInput))
+        return StepSubmission.completed(step.id, userInput)
     }
 }

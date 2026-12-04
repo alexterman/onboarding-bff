@@ -1,7 +1,9 @@
 {
   "config": {
-    "target": "termsText",
-    "store": "termsVersion"
+    "fields": [
+      "termsText",
+      "termsVersion"
+    ]
   },
   "values": {
     "termsText": {

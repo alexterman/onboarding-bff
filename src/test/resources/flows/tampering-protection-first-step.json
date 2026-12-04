@@ -26,8 +26,10 @@
         }
       },
       "tamperingProtection": {
-        "target": "termsText",
-        "store": "termsVersion"
+        "fields": [
+          "termsText",
+          "termsVersion"
+        ]
       },
       "integration": {
         "type": "sync-rest",
@@ -56,6 +58,11 @@
             }
           ]
         }
+      },
+      "storeConfig": {
+        "ignoredFields": [
+          "termsText"
+        ]
       }
     },
     {

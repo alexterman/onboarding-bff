@@ -18,21 +18,23 @@ An `INTERNAL` step is a step the user never sees. It has an integration, and the
 { "from": "risk", "if": "result.score >= 70", "then": "approved", "else": "rejected" }
 ```
 
-## Tampering protection
+## Tampering protection and what is saved
 
-A step can prove that what the app sends back is what the step showed, for example the terms and conditions the user accepted.
+A step can prove that what the app sends back is what the step sent, for example the terms and conditions the user accepted, and it can choose what is saved.
 
 ```json
 { "id": "terms", "type": "USER_INPUT",
-  "schema": { "type": "object", "required": ["accepted", "termsText", "termsVersion"], ... },
-  "tamperingProtection": { "target": "termsText", "store": "termsVersion" } }
+  "schema": { "type": "object", "required": ["accepted", "termsText", "termsVersion"], "properties": { ... } },
+  "tamperingProtection": { "fields": ["termsText", "termsVersion"] },
+  "storeConfig": { "ignoredFields": ["termsText"] } }
 ```
 
-- **When the step is shown:** the engine reads the `target` and `store` fields from the step's payload (the integration's mapped answer), makes one signature (a SHA-256 hash) from them, and keeps it in the encrypted session with the step id. The app never sees it.
-- **When the app submits:** it sends those fields back with the rest of its input. The engine reads the same two fields from the request, makes the same signature and compares. The input schema is checked first (400), then the signature, then the transition.
-- **A different value, or a session that did not show this step:** 403 `INPUT_TAMPERED`, and nothing is saved.
-- **The same value:** the `store` field is saved on the step's row, as `result.tamperingProtection.<store>` (for example the terms version), and not the long text.
-- **Both fields must be required fields of the step's schema**, or the flow is refused when it loads.
+- **When the step is sent to the app:** the engine reads the `fields` from the step's payload (the integration's mapped answer), makes one signature (a SHA-256 hash) from them, and keeps it in the encrypted session with the step id. The app never sees it.
+- **When the app submits:** it sends those fields back with the rest of its input. The engine reads the same `fields` from the request, makes the same signature and compares. The input schema is checked first (400), then the signature (403), then the transition.
+- **A different value, or a session that did not carry this step's signature:** 403 `INPUT_TAMPERED`, and nothing is saved.
+- **What is saved:** the request's input, minus the `ignoredFields` of `storeConfig`. Without `storeConfig` everything is saved. The ignored fields are removed before anything is written, also while the step waits for its challenge. The app still receives the whole payload.
+- **`result` stays empty for such a step:** it holds what the system produced (a challenge's outcome, an `INTERNAL` step's answer), not the user's input.
+- **Both settings are checked when the flow loads:** every protected field must be a required field of the step's schema, and every ignored field must be a property of it, so a typo cannot silently save a field you meant to leave out.
 - **The app must send the latest session:** every response carries a new session, and the signature lives in it. A session from an earlier response does not match.
 
 ## Flow format

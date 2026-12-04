@@ -106,7 +106,7 @@ class ExceptionMappers {
     @ServerExceptionMapper
     fun mapInputTampered(exception: InputTamperedException): Response {
         logger.warn { exception.message }
-        return errorResponse(Response.Status.FORBIDDEN, "INPUT_TAMPERED", "The input is not what the step showed.")
+        return errorResponse(Response.Status.FORBIDDEN, "INPUT_TAMPERED", "The input is not what the step sent.")
     }
 
     @ServerExceptionMapper
