@@ -16,6 +16,7 @@ internal object FlowValidator {
             addAll(this@FlowValidator.validateAtMostOneChallengeOptionPerStep(flow))
             addAll(this@FlowValidator.validateTransitionsConnectExistingSteps(flow))
             addAll(this@FlowValidator.validateOneTransitionLeavesEachStep(flow))
+            addAll(this@FlowValidator.validateTamperingProtectionFieldsAreRequired(flow))
             addAll(this@FlowValidator.validateConditionsAreValid(flow))
             addAll(this@FlowValidator.validateTerminalStepsHaveNoOutgoingTransition(flow))
             addAll(this@FlowValidator.validateOtherStepsHaveOutgoingTransition(flow))
@@ -61,6 +62,21 @@ internal object FlowValidator {
             .keys
             .sorted()
             .map { "step '$it' has more than one outgoing transition; use if, then and else in one transition" }
+
+    private fun validateTamperingProtectionFieldsAreRequired(flow: Flow): List<String> =
+        flow.steps.flatMap { step ->
+            val protection = step.tamperingProtection ?: return@flatMap emptyList()
+            val required =
+                step.schema
+                    ?.path("required")
+                    ?.map { it.asText() }
+                    .orEmpty()
+
+            listOf(protection.target, protection.store)
+                .distinct()
+                .filterNot { it in required }
+                .map { "step '${step.id}': tamperingProtection field '$it' must be a required field of its schema" }
+        }
 
     private fun validateConditionsAreValid(flow: Flow): List<String> =
         flow.transitions.mapNotNull { transition ->

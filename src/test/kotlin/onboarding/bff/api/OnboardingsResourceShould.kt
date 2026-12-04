@@ -363,6 +363,66 @@ class OnboardingsResourceShould {
     }
 
     @ParameterizedTest
+    @CsvSource("PROTECTED, true", "PROTECTED_FIRST, false")
+    fun `accept the terms as shown, and store only their version`(
+        flowType: String,
+        hasWelcomeStep: Boolean,
+    ) {
+        // Given
+        dataSource.insertFlow("tampering-protection.json")
+        dataSource.insertFlow("tampering-protection-first-step.json")
+        thirdParty.stubFor(get(urlEqualTo("/terms")).willReturn(aResponse().withBody(integrationAnswer("terms.json"))))
+        val shown = showTerms(flowType, hasWelcomeStep)
+
+        // When
+        val accepted = submit(shown.jwt, "terms", shown.answer(accepted = true), 200)
+
+        // Then
+        assertThat(accepted.extract().path<String>("nextStep.id")).isEqualTo("done")
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'terms' " +
+                    "AND result -> 'tamperingProtection' ->> 'termsVersion' = 'v3'",
+            ),
+        ).isEqualTo(1)
+    }
+
+    @ParameterizedTest
+    @CsvSource("PROTECTED, true", "PROTECTED_FIRST, false")
+    fun `refuse terms that are not what the step showed, and save nothing`(
+        flowType: String,
+        hasWelcomeStep: Boolean,
+    ) {
+        // Given
+        dataSource.insertFlow("tampering-protection.json")
+        dataSource.insertFlow("tampering-protection-first-step.json")
+        thirdParty.stubFor(get(urlEqualTo("/terms")).willReturn(aResponse().withBody(integrationAnswer("terms.json"))))
+        val shown = showTerms(flowType, hasWelcomeStep)
+
+        // When
+        val changed = submit(shown.jwt, "terms", shown.answer(accepted = true, termsText = "A friendlier text"), 403)
+
+        // Then
+        assertThat(changed.errorCode()).isEqualTo("INPUT_TAMPERED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'terms'")).isZero()
+    }
+
+    @Test
+    fun `refuse terms sent with a session that did not show them`() {
+        // Given
+        dataSource.insertFlow("tampering-protection.json")
+        thirdParty.stubFor(get(urlEqualTo("/terms")).willReturn(aResponse().withBody(integrationAnswer("terms.json"))))
+        val shown = showTerms("PROTECTED", hasWelcomeStep = true)
+        val staleJwt = shown.startJwt
+
+        // When
+        val refused = submit(staleJwt, "terms", shown.answer(accepted = true), 403)
+
+        // Then
+        assertThat(refused.errorCode()).isEqualTo("INPUT_TAMPERED")
+    }
+
+    @ParameterizedTest
     @CsvSource("true, done, COMPLETED", "false, rejected, REJECTED")
     fun `show the first step with data from a third party, and branch on what the customer accepts`(
         accepted: Boolean,
@@ -544,6 +604,34 @@ class OnboardingsResourceShould {
 
         // Then
         assertThat(response.errorCode()).isEqualTo("INVALID_REQUEST")
+    }
+
+    private class ShownTerms(
+        val startJwt: String,
+        val jwt: String,
+        val text: String,
+        val version: String,
+    ) {
+        fun answer(
+            accepted: Boolean,
+            termsText: String = text,
+        ) = """{"accepted": $accepted, "termsText": "$termsText", "termsVersion": "$version"}"""
+    }
+
+    private fun showTerms(
+        flowType: String,
+        hasWelcomeStep: Boolean,
+    ): ShownTerms {
+        val started = post("", """{"type": "$flowType"}""", 200)
+        val startJwt = started.extract().path<String>("session.jwt")
+        val shown = if (hasWelcomeStep) submit(startJwt, "welcome", "{}", 200) else started
+
+        return ShownTerms(
+            startJwt,
+            shown.extract().path("session.jwt"),
+            shown.extract().path("nextStep.payload.termsText"),
+            shown.extract().path("nextStep.payload.termsVersion"),
+        )
     }
 
     private fun onboardingWith(

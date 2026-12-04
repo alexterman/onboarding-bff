@@ -1,6 +1,7 @@
 package onboarding.bff.core.flow
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import com.fasterxml.jackson.databind.node.ObjectNode
 import dev.cel.runtime.CelRuntime
@@ -110,7 +111,16 @@ data class StepDefinition(
     val integration: Integration? = null,
     val challenge: Challenge? = null,
     val payload: ObjectNode? = null,
+    val tamperingProtection: TamperingProtection? = null,
 ) {
+    fun buildValueToStore(input: ObjectNode): ObjectNode? = tamperingProtection?.buildValueToStore(input)
+
+    fun mergeValueToStore(
+        input: ObjectNode,
+        challengeDetails: ObjectNode,
+    ): ObjectNode =
+        buildValueToStore(input)?.let { challengeDetails.deepCopy().apply { setAll<JsonNode>(it) } } ?: challengeDetails
+
     val isTerminal: Boolean
         get() = type in TERMINAL_STEP_TYPES
 

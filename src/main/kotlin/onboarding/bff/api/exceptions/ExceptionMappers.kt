@@ -11,6 +11,7 @@ import onboarding.bff.api.generated.model.ErrorResponse
 import onboarding.bff.api.generated.model.ErrorResponseError
 import onboarding.bff.core.exceptions.ChallengeFailedException
 import onboarding.bff.core.exceptions.ChallengeNotFoundException
+import onboarding.bff.core.exceptions.InputTamperedException
 import onboarding.bff.core.exceptions.InputTooLargeException
 import onboarding.bff.core.exceptions.IntegrationUnavailableException
 import onboarding.bff.core.exceptions.InvalidInputException
@@ -100,6 +101,12 @@ class ExceptionMappers {
             "ONBOARDING_FAILED",
             "The onboarding has failed and cannot continue.",
         )
+    }
+
+    @ServerExceptionMapper
+    fun mapInputTampered(exception: InputTamperedException): Response {
+        logger.warn { exception.message }
+        return errorResponse(Response.Status.FORBIDDEN, "INPUT_TAMPERED", "The input is not what the step showed.")
     }
 
     @ServerExceptionMapper

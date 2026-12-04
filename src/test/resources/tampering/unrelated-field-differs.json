@@ -1,0 +1,16 @@
+{
+  "config": {
+    "target": "termsText",
+    "store": "termsVersion"
+  },
+  "values": {
+    "termsText": "The text",
+    "termsVersion": "v3"
+  },
+  "other": {
+    "termsText": "The text",
+    "termsVersion": "v3",
+    "accepted": true
+  },
+  "same": true
+}

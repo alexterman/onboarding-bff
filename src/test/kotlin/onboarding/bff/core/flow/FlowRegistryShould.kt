@@ -98,6 +98,7 @@ class FlowRegistryShould {
         "two-transitions-from-one-step.json, has more than one outgoing transition",
         "internal-without-integration.json, is INTERNAL and has no integration",
         "async-integration.json, which is not supported yet",
+        "tampering-field-not-required.json, must be a required field of its schema",
         "duplicate-challenge-types.json, step 'phone' has more than one challenge option of type 'OTP_SMS'",
         "challenge-on-terminal-step.json, /steps/1/challenge",
         "challenge-step-type.json, /steps/0/type",

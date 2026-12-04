@@ -25,6 +25,7 @@ Requests carry `session` (an encrypted JWT), `stepId` and `userInput`. Successfu
 | `INVALID_SESSION` | 401 | The session is invalid or expired |
 | `ONBOARDING_NOT_FOUND` | 404 | The onboarding no longer exists |
 | `ONBOARDING_FAILED` | 409 | The onboarding failed for good (an internal call that can never work, or a condition that cannot be evaluated); it never continues |
+| `INPUT_TAMPERED` | 403 | A step with tamper protection received values that are not what it showed, or the session did not show this step |
 | `STEP_NOT_ALLOWED` | 409 | The step is neither next nor an earlier one that still counts, or the onboarding has ended |
 | `NOT_IMPLEMENTED` | 501 | The step cannot be submitted yet |
 | `INTEGRATION_UNAVAILABLE` | 500 | A third party called by a step did not answer well; try again |

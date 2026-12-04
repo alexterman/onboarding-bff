@@ -18,6 +18,23 @@ An `INTERNAL` step is a step the user never sees. It has an integration, and the
 { "from": "risk", "if": "result.score >= 70", "then": "approved", "else": "rejected" }
 ```
 
+## Tampering protection
+
+A step can prove that what the app sends back is what the step showed, for example the terms and conditions the user accepted.
+
+```json
+{ "id": "terms", "type": "USER_INPUT",
+  "schema": { "type": "object", "required": ["accepted", "termsText", "termsVersion"], ... },
+  "tamperingProtection": { "target": "termsText", "store": "termsVersion" } }
+```
+
+- **When the step is shown:** the engine reads the `target` and `store` fields from the step's payload (the integration's mapped answer), makes one signature (a SHA-256 hash) from them, and keeps it in the encrypted session with the step id. The app never sees it.
+- **When the app submits:** it sends those fields back with the rest of its input. The engine reads the same two fields from the request, makes the same signature and compares. The input schema is checked first (400), then the signature, then the transition.
+- **A different value, or a session that did not show this step:** 403 `INPUT_TAMPERED`, and nothing is saved.
+- **The same value:** the `store` field is saved on the step's row, as `result.tamperingProtection.<store>` (for example the terms version), and not the long text.
+- **Both fields must be required fields of the step's schema**, or the flow is refused when it loads.
+- **The app must send the latest session:** every response carries a new session, and the signature lives in it. A session from an earlier response does not match.
+
 ## Flow format
 
 ```json
