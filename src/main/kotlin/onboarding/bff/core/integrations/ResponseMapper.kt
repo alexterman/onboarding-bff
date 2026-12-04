@@ -14,7 +14,7 @@ import com.jayway.jsonpath.JsonPath
 import com.jayway.jsonpath.PathNotFoundException
 import com.jayway.jsonpath.spi.json.JacksonJsonNodeJsonProvider
 import com.jayway.jsonpath.spi.mapper.JacksonMappingProvider
-import onboarding.bff.core.exceptions.IntegrationUnavailableException
+import onboarding.bff.core.exceptions.PermanentIntegrationFailureException
 import onboarding.bff.core.flow.ResponseRule
 import onboarding.bff.integrations.rest.RestAnswer
 
@@ -109,7 +109,7 @@ internal object ResponseMapper {
             found != null -> found
             source.has("default") -> source.get("default")
             source.path("optional").asBoolean(false) -> null
-            else -> throw IntegrationUnavailableException("the answer has no ${describe(source)}")
+            else -> throw PermanentIntegrationFailureException("the answer has no ${describe(source)}")
         }
     }
 

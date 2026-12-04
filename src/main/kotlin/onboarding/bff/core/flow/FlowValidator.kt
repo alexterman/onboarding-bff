@@ -5,7 +5,9 @@ internal object FlowValidator {
         validateConnections(flow)
             .ifEmpty { validateSingleEntryStep(flow) }
             .ifEmpty { validateFirstStepIsUserInput(flow) }
-            .ifEmpty { validateNoCycles(flow) + validateAllStepsAreReachable(flow) }
+            .ifEmpty {
+                validateNoCycles(flow) + validateAllStepsAreReachable(flow) + validateInternalStepsHaveIntegration(flow)
+            }
 
     private fun validateConnections(flow: Flow): List<String> =
         buildList {
@@ -13,6 +15,8 @@ internal object FlowValidator {
             addAll(this@FlowValidator.validateChallengeTypesAreUniquePerStep(flow))
             addAll(this@FlowValidator.validateAtMostOneChallengeOptionPerStep(flow))
             addAll(this@FlowValidator.validateTransitionsConnectExistingSteps(flow))
+            addAll(this@FlowValidator.validateOneTransitionLeavesEachStep(flow))
+            addAll(this@FlowValidator.validateConditionsAreValid(flow))
             addAll(this@FlowValidator.validateTerminalStepsHaveNoOutgoingTransition(flow))
             addAll(this@FlowValidator.validateOtherStepsHaveOutgoingTransition(flow))
         }
@@ -42,13 +46,30 @@ internal object FlowValidator {
 
     private fun validateTransitionsConnectExistingSteps(flow: Flow): List<String> {
         val stepIds = flow.steps.map { it.id }.toSet()
-        return flow.transitions.flatMap {
-            listOfNotNull(
-                "transition from '${it.from}' is not a step".takeIf { _ -> it.from !in stepIds },
-                "transition to '${it.to}' is not a step".takeIf { _ -> it.to !in stepIds },
-            )
+        return flow.transitions.flatMap { transition ->
+            listOfNotNull("transition from '${transition.from}' is not a step".takeIf { transition.from !in stepIds }) +
+                transition.targets
+                    .filter { it !in stepIds }
+                    .map { "transition to '$it' is not a step" }
         }
     }
+
+    private fun validateOneTransitionLeavesEachStep(flow: Flow): List<String> =
+        flow.transitions
+            .groupBy { it.from }
+            .filterValues { it.size > 1 }
+            .keys
+            .sorted()
+            .map { "step '$it' has more than one outgoing transition; use if, then and else in one transition" }
+
+    private fun validateConditionsAreValid(flow: Flow): List<String> =
+        flow.transitions.mapNotNull { transition ->
+            transition.`if`?.let { condition ->
+                FlowConditions
+                    .findProblem(condition)
+                    ?.let { "transition from '${transition.from}': condition '$condition' is invalid: $it" }
+            }
+        }
 
     private fun validateTerminalStepsHaveNoOutgoingTransition(flow: Flow): List<String> {
         val terminalStepIds = terminalStepIds(flow)
@@ -116,6 +137,11 @@ internal object FlowValidator {
         ).sorted().map { "step '$it' is not reachable from the entry step" }
     }
 
+    private fun validateInternalStepsHaveIntegration(flow: Flow): List<String> =
+        flow.steps
+            .filter { it.type == INTERNAL && it.integration == null }
+            .map { "step '${it.id}' is INTERNAL and has no integration, so there is nothing to run" }
+
     private fun terminalStepIds(flow: Flow): Set<String> =
         flow.steps
             .filter {
@@ -124,10 +150,8 @@ internal object FlowValidator {
             .toSet()
 
     private fun entryStepIds(flow: Flow): Set<String> =
-        flow.steps.map { it.id }.toSet() - flow.transitions.map { it.to }.toSet()
+        flow.steps.map { it.id }.toSet() - flow.transitions.flatMap { it.targets }.toSet()
 
     private fun nextStepIds(flow: Flow): Map<String, List<String>> =
-        flow.transitions.groupBy({
-            it.from
-        }, { it.to })
+        flow.transitions.groupBy({ it.from }, { it.targets }).mapValues { it.value.flatten() }
 }

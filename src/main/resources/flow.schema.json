@@ -39,6 +39,7 @@
           "type": "object",
           "required": ["response"],
           "properties": {
+            "storeResponse": { "type": "boolean" },
             "request": {
               "type": "object",
               "properties": {
@@ -126,14 +127,28 @@
       }
     },
     "transition": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["from", "to"],
-      "properties": {
-        "from": { "type": "string", "minLength": 1 },
-        "to": { "type": "string", "minLength": 1 },
-        "when": { "type": "string", "minLength": 1 }
-      }
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "to"],
+          "properties": {
+            "from": { "type": "string", "minLength": 1 },
+            "to": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "if", "then", "else"],
+          "properties": {
+            "from": { "type": "string", "minLength": 1 },
+            "if": { "type": "string", "minLength": 1 },
+            "then": { "type": "string", "minLength": 1 },
+            "else": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
     }
   }
 }

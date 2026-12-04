@@ -1,0 +1,15 @@
+{
+  "condition": "result.flags.exists(f, f == 'sanctioned')",
+  "steps": [
+    {
+      "stepId": "risk",
+      "result": {
+        "flags": [
+          "pep",
+          "sanctioned"
+        ]
+      }
+    }
+  ],
+  "expected": true
+}

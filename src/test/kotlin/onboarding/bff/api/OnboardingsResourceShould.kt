@@ -324,6 +324,106 @@ class OnboardingsResourceShould {
     }
 
     @ParameterizedTest
+    @CsvSource("+31612345678, domestic", "+37255512345, foreign")
+    fun `send the customer to the step that the phone number selects`(
+        number: String,
+        expectedStepId: String,
+    ) {
+        // Given
+        dataSource.insertFlow("conditional-routing.json")
+        val jwt = post("", """{"type": "ROUTED"}""", 200).extract().path<String>("session.jwt")
+        submit(jwt, "welcome", "{}", 200)
+
+        // When
+        val routed = submit(jwt, "phone", """{"number": "$number"}""", 200)
+        val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
+
+        // Then
+        assertThat(routed.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
+        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
+    }
+
+    @Test
+    fun `fail the onboarding for good when a condition cannot be evaluated`() {
+        // Given
+        dataSource.insertFlow("broken-condition.json")
+        val jwt = post("", """{"type": "BROKEN"}""", 200).extract().path<String>("session.jwt")
+        submit(jwt, "welcome", "{}", 200)
+
+        // When
+        val failed = submit(jwt, "phone", "{}", 409)
+        val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 409)
+
+        // Then
+        assertThat(failed.errorCode()).isEqualTo("ONBOARDING_FAILED")
+        assertThat(resumed.errorCode()).isEqualTo("ONBOARDING_FAILED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'FAILED'")).isEqualTo(1)
+        assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'phone'")).isZero()
+    }
+
+    @ParameterizedTest
+    @CsvSource("90, approved, COMPLETED", "40, rejected, REJECTED")
+    fun `run an internal step and choose the next step from its result`(
+        score: Int,
+        expectedStepId: String,
+        expectedStatus: String,
+    ) {
+        // Given
+        dataSource.insertFlow("internal-risk-check.json")
+        thirdParty.stubFor(
+            post(urlEqualTo("/risk")).willReturn(aResponse().withBody(integrationAnswer("score-$score.json"))),
+        )
+        val jwt = post("", """{"type": "RISKED"}""", 200).extract().path<String>("session.jwt")
+        submit(jwt, "welcome", "{}", 200)
+
+        // When
+        val answer = submit(jwt, "phone", """{"number": "+31612345678"}""", 200)
+
+        // Then
+        assertThat(answer.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
+        assertThat(
+            dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = '$expectedStatus'"),
+        ).isEqualTo(1)
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'risk' AND status = 'COMPLETED' " +
+                    "AND (result ->> 'score')::int = $score",
+            ),
+        ).isEqualTo(1)
+        thirdParty.verify(1, postRequestedFor(urlEqualTo("/risk")))
+    }
+
+    @ParameterizedTest
+    @CsvSource("90, approved", "40, rejected")
+    fun `choose the next step from the raw response the flow asked to keep, also after resuming`(
+        score: Int,
+        expectedStepId: String,
+    ) {
+        // Given
+        dataSource.insertFlow("internal-risk-by-response.json")
+        thirdParty.stubFor(
+            post(urlEqualTo("/risk")).willReturn(aResponse().withBody(integrationAnswer("score-$score.json"))),
+        )
+        val jwt = post("", """{"type": "RISKED_RAW"}""", 200).extract().path<String>("session.jwt")
+        submit(jwt, "welcome", "{}", 200)
+
+        // When
+        val answer = submit(jwt, "phone", """{"number": "+31612345678"}""", 200)
+        val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
+
+        // Then
+        assertThat(answer.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
+        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'risk' " +
+                    "AND (response -> 'body' ->> 'score')::int = $score AND (response ->> 'status')::int = 200",
+            ),
+        ).isEqualTo(1)
+        thirdParty.verify(1, postRequestedFor(urlEqualTo("/risk")))
+    }
+
+    @ParameterizedTest
     @CsvSource(
         "PERSONAL | phone address | pin | {\"code\": \"1234\"} | onboarding-completed | COMPLETED",
         "REJECTED | - | phone | {} | onboarding-rejected | REJECTED",

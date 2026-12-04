@@ -1,0 +1,16 @@
+{
+  "condition": "stored.risk.result.score >= 70",
+  "steps": [
+    {
+      "stepId": "risk",
+      "result": {
+        "score": 90
+      }
+    },
+    {
+      "stepId": "review",
+      "input": {}
+    }
+  ],
+  "expected": true
+}

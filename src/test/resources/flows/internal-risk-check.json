@@ -1,0 +1,86 @@
+{
+  "id": "internal-risk-check",
+  "type": "RISKED",
+  "version": 1,
+  "steps": [
+    {
+      "id": "welcome",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "number"
+        ]
+      }
+    },
+    {
+      "id": "risk",
+      "type": "INTERNAL",
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:18101/risk",
+          "method": "POST",
+          "retries": 0,
+          "timeoutSeconds": 5
+        },
+        "dataContract": {
+          "request": {
+            "payload": {
+              "onboardingId": "${onboardingId}"
+            }
+          },
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "score": {
+                  "from": "body",
+                  "path": "$.score"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "approved",
+      "type": "COMPLETE_ONBOARDING"
+    },
+    {
+      "id": "rejected",
+      "type": "REJECT_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "welcome",
+      "to": "phone"
+    },
+    {
+      "from": "phone",
+      "to": "risk"
+    },
+    {
+      "from": "risk",
+      "if": "result.score >= 70",
+      "then": "approved",
+      "else": "rejected"
+    }
+  ]
+}

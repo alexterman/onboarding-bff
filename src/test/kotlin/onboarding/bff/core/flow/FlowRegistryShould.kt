@@ -51,10 +51,10 @@ class FlowRegistryShould {
     @Test
     fun `load a flow with an internal step and conditional transitions`() {
         // Given
-        dataSource.insertFlow("internal-step-with-conditions.json")
+        dataSource.insertFlow("internal-risk-check.json")
 
         // When
-        val loading = { registry.getNewestFlow("PERSONAL") }
+        val loading = { registry.getNewestFlow("RISKED") }
 
         // Then
         assertThatCode { loading() }.doesNotThrowAnyException()
@@ -91,6 +91,13 @@ class FlowRegistryShould {
         "challenge-option-without-provider.json, provider",
         "challenge-without-options.json, /steps/0/challenge/options",
         "two-challenge-options.json, step 'phone' has more than one challenge option, which is not supported yet",
+        "condition-with-syntax-error.json, is invalid",
+        "condition-with-unknown-name.json, is invalid",
+        "condition-not-boolean.json, is invalid",
+        "condition-target-unknown.json, is not a step",
+        "two-transitions-from-one-step.json, has more than one outgoing transition",
+        "internal-without-integration.json, is INTERNAL and has no integration",
+        "async-integration.json, which is not supported yet",
         "duplicate-challenge-types.json, step 'phone' has more than one challenge option of type 'OTP_SMS'",
         "challenge-on-terminal-step.json, /steps/1/challenge",
         "challenge-step-type.json, /steps/0/type",

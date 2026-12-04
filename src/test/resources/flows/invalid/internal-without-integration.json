@@ -1,18 +1,28 @@
 {
-  "id": "risk-check",
+  "id": "internal-risk-check",
   "type": "PERSONAL",
   "version": 1,
   "steps": [
+    {
+      "id": "welcome",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
     {
       "id": "phone",
       "type": "USER_INPUT",
       "schema": {
         "type": "object",
         "properties": {
-          "phone": {
+          "number": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "number"
+        ]
       }
     },
     {
@@ -30,18 +40,18 @@
   ],
   "transitions": [
     {
+      "from": "welcome",
+      "to": "phone"
+    },
+    {
       "from": "phone",
       "to": "risk"
     },
     {
       "from": "risk",
-      "to": "approved",
-      "when": "result.score >= 70"
-    },
-    {
-      "from": "risk",
-      "to": "rejected",
-      "when": "result.score < 70"
+      "if": "result.score >= 70",
+      "then": "approved",
+      "else": "rejected"
     }
   ]
 }

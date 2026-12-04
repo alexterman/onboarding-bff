@@ -1,10 +1,22 @@
 # Integrations
 
-**Status:** a `sync-rest` integration on any step but the first is implemented (M021). `async-rest`, `${input...}` values and the `REST` challenge provider (M007) are not.
+**Status:** a `sync-rest` integration on any step but the first is implemented (M021), and so are `INTERNAL` steps (M026). `async-rest` with `WAIT`, `${input...}` values and the `REST` challenge provider (M007) are not.
 
 ## What it is
 
 A step can call a third party over REST and use its answer in the flow. Any step except the first can have one: when the engine returns that step, it calls the third party and puts what it answers into the step's `payload`. The usual case is the last step, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`. The first step cannot have one, because no onboarding exists yet when it is shown; a flow that gives it one is refused when it loads.
+
+## Internal steps
+
+An `INTERNAL` step is a step the user never sees. It has an integration, and the engine runs it as soon as it becomes the next step: right after the step before it completes, in the same request, and again on resume if an earlier attempt failed. The app never receives an `INTERNAL` step.
+
+- **Same as other steps:** it has its own row in `step_submissions`, its own idempotency key (`<onboardingId>:<stepId>`), and the same retries, mapped statuses, bulkhead and breaker.
+- **Its result:** the integration's mapped response is saved as the step's result. A condition on the transition that leaves it can read it as `result.<field>`.
+- **A flow whose `INTERNAL` step has no integration is refused when it loads.**
+
+```json
+{ "from": "risk", "if": "result.score >= 70", "then": "approved", "else": "rejected" }
+```
 
 ## Flow format
 
@@ -55,6 +67,7 @@ A step can call a third party over REST and use its answer in the flow. Any step
 | `connectivity.timeoutSeconds` | Timeout of each attempt |
 | `dataContract.request.headers` | Extra headers; the engine always adds `Idempotency-Key: <onboardingId>:<stepId>` and `X-Onboarding-ID` |
 | `dataContract.request.payload` | The request body; sent for `POST`, `PUT` and `PATCH` |
+| `dataContract.storeResponse` | Optional, `false` unless set. When `true`, the raw answer (`status`, `headers`, `body`) is kept with the step and conditions can read it as `response`; leave it out so third-party data you do not need is not stored |
 | `dataContract.response` | A list of rules: each says which statuses it covers and how that answer fills the step's `payload` (see below) |
 
 `connectivity` says how to call (where, how often, how long); `dataContract` says what is sent and what is used from the answer. `url`, `method`, `retries`, `timeoutSeconds` and `dataContract.response` are required: nothing is assumed for the operator. `dataContract.request`, with its `headers` and `payload`, may be left out, which means none.
@@ -105,12 +118,12 @@ Every time the engine returns that step: when the step before it completes, and 
 | Situation | Result |
 |---|---|
 | Timeout, or a 5xx no rule covers | Retried, up to `retries` times, without a pause |
-| Any other status no rule covers, or a required value missing | Not retried |
+| Any other status no rule covers, or a required value missing | Not retried. On an `INTERNAL` step this is permanent: the onboarding ends as `FAILED` and the call answers 409 `ONBOARDING_FAILED` |
 | A status a rule covers, even 4xx or 5xx | An answer, not retried |
 | More calls to one host at the same time than `INTEGRATION_BULKHEAD_LIMIT` | The extra calls are refused at once, 500 `INTEGRATION_UNAVAILABLE` |
 | A host failed too often (see below) | Calls to it are refused for a while without reaching it, 500 `INTEGRATION_UNAVAILABLE` |
-| Still failing | 500 `INTEGRATION_UNAVAILABLE`; the onboarding stays `COMPLETED`, and the app repeats next step |
-| `async-rest` type | 501, not supported yet |
+| Still failing | 500 `INTEGRATION_UNAVAILABLE`. A terminal step's onboarding stays `COMPLETED`. On an `INTERNAL` step the onboarding stays where it was, and resuming runs the step again, until the onboarding expires |
+| `async-rest` type | The flow is refused when it loads |
 
 We never answer with 502, 503 or 504, so they cannot be mistaken for infrastructure errors.
 

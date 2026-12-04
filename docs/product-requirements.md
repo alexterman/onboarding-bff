@@ -168,12 +168,12 @@ See `../../docs/open-questions.md` for prioritized decisions; this document MUST
 
 ### Forward branching expression
 
-- Transitions are declared at flow level as `from`, `to` and an optional `when` condition. A transition without `when` is unconditional.
-- Conditions use **CEL (Common Expression Language)**, evaluated against server-controlled step results, not arbitrary executable code. Example: `{"from":"risk","to":"onboarding-completed","when":"result.score >= 70"}`.
-- Validate and compile CEL conditions when loading a versioned flow definition, instead of reparsing them on each request.
-- All referenced steps must exist and move forward; loops and backward transitions remain out of scope for v1.
-- Invalid OTP attempts, integration retries and async timeouts are execution or error policies, not necessarily branching transitions.
-- The exact CEL library is **not yet selected**.
+- Each step has at most one outgoing transition. It is either `{"from": "a", "to": "b"}` or one branching transition, `{"from": "a", "if": "<CEL>", "then": "b", "else": "c"}`, so the whole decision is one logical step.
+- Conditions use **CEL (Common Expression Language)**, evaluated against server-held data, not arbitrary executable code. The context is `stored.<stepId>.input` and `stored.<stepId>.result` for every completed step, `result`, the mapped result of the step being left, and `response`, its raw answer (`status`, `headers`, `body`), which exists only when that step's `dataContract.storeResponse` is true. Example: `{"from":"phone","if":"stored.phone.input.number.startsWith('+31')","then":"domestic","else":"foreign"}`.
+- Conditions are compiled and type-checked when a flow loads, so a bad condition, an unknown name, a non-boolean result or an unknown target refuses the flow. A condition that cannot be evaluated at runtime, for example a missing field, is a flow bug and ends the onboarding as `FAILED`.
+- The library is Google CEL-Java 0.13.1. Newer versions need a newer protobuf than the Quarkus platform pins.
+- All referenced steps must exist and move forward; loops and backward transitions are out of scope for v1.
+- Invalid OTP attempts, integration retries and async timeouts are execution or error policies, not branching transitions.
 
 ### Async correlation and integration propagation (agreed 2026-11-15)
 

@@ -1,0 +1,18 @@
+{
+  "condition": "result.score >= 70 && stored.phone.input.country == 'NL'",
+  "steps": [
+    {
+      "stepId": "phone",
+      "input": {
+        "country": "NL"
+      }
+    },
+    {
+      "stepId": "risk",
+      "result": {
+        "score": 90
+      }
+    }
+  ],
+  "expected": true
+}

@@ -130,13 +130,9 @@
     },
     {
       "from": "risk",
-      "to": "onboarding-completed",
-      "when": "result.score >= 70"
-    },
-    {
-      "from": "risk",
-      "to": "onboarding-rejected",
-      "when": "result.score < 70"
+      "if": "result.score >= 70",
+      "then": "onboarding-completed",
+      "else": "onboarding-rejected"
     }
   ]
 }

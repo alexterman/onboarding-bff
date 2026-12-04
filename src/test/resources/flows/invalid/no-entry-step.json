@@ -29,11 +29,9 @@
     },
     {
       "from": "code",
-      "to": "phone"
-    },
-    {
-      "from": "code",
-      "to": "done"
+      "if": "true",
+      "then": "done",
+      "else": "phone"
     }
   ]
 }

@@ -1,0 +1,12 @@
+{
+  "condition": "result.score >= 70",
+  "steps": [
+    {
+      "stepId": "risk",
+      "result": {
+        "score": 70
+      }
+    }
+  ],
+  "expected": true
+}

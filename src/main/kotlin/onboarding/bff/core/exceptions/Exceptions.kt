@@ -34,13 +34,21 @@ open class IntegrationUnavailableException(
     reason: String,
 ) : RuntimeException("Integration failed: $reason")
 
-class IntegrationCallFailedException(
+class ConditionEvaluationException(
+    reason: String,
+) : RuntimeException("A flow condition could not be evaluated: $reason")
+
+class PermanentIntegrationFailureException(
     reason: String,
 ) : IntegrationUnavailableException(reason)
 
-class IntegrationNotSupportedException(
-    type: String,
-) : RuntimeException("Integration type '$type' cannot be run yet")
+class OnboardingFailedException(
+    cause: Throwable? = null,
+) : RuntimeException("The onboarding has failed and cannot continue: ${cause?.message}", cause)
+
+class IntegrationCallFailedException(
+    reason: String,
+) : IntegrationUnavailableException(reason)
 
 class ChallengeNotFoundException(
     challengeId: UUID,

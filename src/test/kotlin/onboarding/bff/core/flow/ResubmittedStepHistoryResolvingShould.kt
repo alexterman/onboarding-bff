@@ -21,7 +21,7 @@ class ResubmittedStepHistoryResolvingShould {
         expectedEffectiveHistory: List<String>,
     ) {
         // When
-        val effectiveHistory = flow.effectiveHistory(completedStepHistory)
+        val effectiveHistory = flow.effectiveHistory(completedStepHistory.map { CompletedStep(it) }).map { it.stepId }
 
         // Then
         assertThat(effectiveHistory).isEqualTo(expectedEffectiveHistory)
@@ -33,11 +33,11 @@ class ResubmittedStepHistoryResolvingShould {
         val history = listOf("phone", "ghost")
 
         // When
-        val resolving = { flow.nextStep(history) }
+        val resolving = { flow.nextStep(history.map { CompletedStep(it) }) }
 
         // Then
         assertThatThrownBy { resolving() }
-            .hasMessageContaining("has no unconditional transition from 'ghost'")
+            .hasMessageContaining("has no transition from 'ghost'")
     }
 
     @Test
@@ -46,11 +46,11 @@ class ResubmittedStepHistoryResolvingShould {
         val history = listOf("phone", "address", "pin", "onboarding-completed")
 
         // When
-        val resolving = { flow.nextStep(history) }
+        val resolving = { flow.nextStep(history.map { CompletedStep(it) }) }
 
         // Then
         assertThatThrownBy { resolving() }
-            .hasMessageContaining("has no unconditional transition from 'onboarding-completed'")
+            .hasMessageContaining("has no transition from 'onboarding-completed'")
     }
 
     companion object {

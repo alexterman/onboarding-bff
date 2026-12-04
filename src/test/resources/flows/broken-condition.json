@@ -1,0 +1,41 @@
+{
+  "id": "broken-condition",
+  "type": "BROKEN",
+  "version": 1,
+  "steps": [
+    {
+      "id": "welcome",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "approved",
+      "type": "COMPLETE_ONBOARDING"
+    },
+    {
+      "id": "rejected",
+      "type": "REJECT_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "welcome",
+      "to": "phone"
+    },
+    {
+      "from": "phone",
+      "if": "stored.phone.nothing == 'x'",
+      "then": "approved",
+      "else": "rejected"
+    }
+  ]
+}
