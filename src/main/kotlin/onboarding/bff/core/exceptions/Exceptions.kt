@@ -30,9 +30,13 @@ class InputTooLargeException(
     maximumBytes: Int,
 ) : RuntimeException("The first step's input is over $maximumBytes bytes")
 
-class IntegrationUnavailableException(
+open class IntegrationUnavailableException(
     reason: String,
 ) : RuntimeException("Integration failed: $reason")
+
+class IntegrationCallFailedException(
+    reason: String,
+) : IntegrationUnavailableException(reason)
 
 class IntegrationNotSupportedException(
     type: String,

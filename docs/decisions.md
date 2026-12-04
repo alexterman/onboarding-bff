@@ -258,3 +258,7 @@ An integration runs whenever its step is returned, whatever the step type, and t
 ### Decision — backend work is its own `INTERNAL` step (2026-12-03)
 
 The `INTERNAL` step type stays. Backend work, such as a risk check, is a step the user never sees, not behaviour attached to the previous step. The previous step then stays simple: it completes when its input and challenge pass, whatever the backend does. The `INTERNAL` step has its own row, idempotency key, retries and place in the history, so resubmitting an earlier step reuses the history rule we have, and `WAIT` is the answer while its row is pending. Attaching the work to the previous step was rejected because that step would need a third pending state, a list of actions for several calls in a row, and a new rule for dropping the stored result on resubmit. Nothing runs `INTERNAL` yet (M026).
+
+### Decision — retries, bulkhead and circuit breaker from Fault Tolerance (2026-12-04)
+
+Integration calls use SmallRye Fault Tolerance built in code, not a hand-written retry loop and not annotations, because the retry count comes from each flow. A guard per host adds a bulkhead and a circuit breaker; a retry guard per retry count adds a pause between attempts. Refused calls answer 500 `INTEGRATION_UNAVAILABLE`, like every other integration failure. The five settings (`INTEGRATION_BULKHEAD_LIMIT`, `INTEGRATION_RETRY_DELAY`, `INTEGRATION_BREAKER_REQUEST_VOLUME`, `INTEGRATION_BREAKER_FAILURE_RATIO`, `INTEGRATION_BREAKER_OPEN_DURATION`) are required and have no default.

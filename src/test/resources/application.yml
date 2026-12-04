@@ -7,6 +7,11 @@ onboarding:
     start-lifetime: PT10M
   integration:
     http-pool-size: 5
+    bulkhead-limit: 50
+    retry-delay: PT0.05S
+    breaker-request-volume: 10000
+    breaker-failure-ratio: 0.5
+    breaker-open-duration: PT5S
 
 quarkus:
   datasource:

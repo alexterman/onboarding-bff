@@ -34,6 +34,7 @@ dependencies {
     implementation("io.quarkus:quarkus-cache")
     implementation("io.quarkiverse.jooq:quarkus-jooq:2.2.0")
     implementation("io.quarkus:quarkus-smallrye-health")
+    implementation("io.quarkus:quarkus-smallrye-fault-tolerance")
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
     implementation("com.google.cloud:google-cloud-recaptchaenterprise:3.100.0")
 
