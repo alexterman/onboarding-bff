@@ -1,10 +1,10 @@
 # Integrations
 
-**Status:** a `sync-rest` integration on any step but the first is implemented (M021), and so are `INTERNAL` steps (M026). `async-rest` with `WAIT`, `${input...}` values and the `REST` challenge provider (M007) are not.
+**Status:** a `sync-rest` integration on any step is implemented (M021), and so are `INTERNAL` steps (M026). `async-rest` with `WAIT`, `${input...}` values and the `REST` challenge provider (M007) are not.
 
 ## What it is
 
-A step can call a third party over REST and use its answer in the flow. Any step except the first can have one: when the engine returns that step, it calls the third party and puts what it answers into the step's `payload`. The usual case is the last step, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`. The first step cannot have one, because no onboarding exists yet when it is shown; a flow that gives it one is refused when it loads.
+A step can call a third party over REST and use its answer in the flow. Any step can have one, the first included: when the engine returns that step, it calls the third party and puts what it answers into the step's `payload`. The usual case is the last step, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`.
 
 ## Internal steps
 
