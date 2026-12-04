@@ -1,0 +1,122 @@
+{
+  "id": "integration-flow",
+  "type": "OTHERHOST",
+  "version": 1,
+  "steps": [
+    {
+      "id": "email",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "completed",
+      "type": "COMPLETE_ONBOARDING",
+      "payload": {
+        "message": "Your account is ready"
+      },
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://127.0.0.1:18101/post-onboarding",
+          "method": "POST",
+          "retries": 2,
+          "timeoutSeconds": 1
+        },
+        "dataContract": {
+          "request": {
+            "headers": {
+              "Authorization": "Bearer ${env.INTEGRATION_TOKEN}",
+              "X-Flow": "${flowType}"
+            },
+            "payload": {
+              "onboardingId": "${onboardingId}",
+              "flowType": "${flowType}",
+              "flowVersion": "${flowVersion}"
+            }
+          },
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "call": {
+                  "method": "GET",
+                  "url": {
+                    "from": "body",
+                    "path": "$.link"
+                  }
+                },
+                "accessCode": {
+                  "from": "body",
+                  "path": "$.accessId"
+                },
+                "nickname": {
+                  "from": "body",
+                  "path": "$.nickname",
+                  "optional": true
+                },
+                "tier": {
+                  "from": "body",
+                  "path": "$.tier",
+                  "default": "basic"
+                },
+                "reference": {
+                  "from": "template",
+                  "value": "${body:$.link}?code=${body:$.accessId}"
+                }
+              }
+            },
+            {
+              "status": [
+                404
+              ],
+              "map": {
+                "message": {
+                  "from": "text"
+                },
+                "code": {
+                  "from": "header",
+                  "name": "X-Code"
+                },
+                "httpStatus": {
+                  "from": "status"
+                }
+              }
+            },
+            {
+              "status": [
+                "3xx"
+              ],
+              "map": {
+                "call": {
+                  "method": "GET",
+                  "url": {
+                    "from": "header",
+                    "name": "Location"
+                  }
+                }
+              }
+            },
+            {
+              "status": [
+                503
+              ],
+              "map": {
+                "message": "try later"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "email",
+      "to": "completed"
+    }
+  ]
+}

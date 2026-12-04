@@ -107,6 +107,8 @@ Every time the engine returns that step: when the step before it completes, and 
 | Timeout, or a 5xx no rule covers | Retried, up to `retries` times, without a pause |
 | Any other status no rule covers, or a required value missing | Not retried |
 | A status a rule covers, even 4xx or 5xx | An answer, not retried |
+| More calls to one host at the same time than `INTEGRATION_BULKHEAD_LIMIT` | The extra calls are refused at once, 500 `INTEGRATION_UNAVAILABLE` |
+| A host failed too often (see below) | Calls to it are refused for a while without reaching it, 500 `INTEGRATION_UNAVAILABLE` |
 | Still failing | 500 `INTEGRATION_UNAVAILABLE`; the onboarding stays `COMPLETED`, and the app repeats next step |
 | `async-rest` type | 501, not supported yet |
 
@@ -114,6 +116,11 @@ We never answer with 502, 503 or 504, so they cannot be mistaken for infrastruct
 
 ## Technical notes
 
-- The call uses the Quarkus REST client through the JAX-RS client API, with our own retry loop. One client is kept per host (scheme, host and port) and timeout and reused, so each third party has its own connection pool and a slow one cannot use up another's. `INTEGRATION_HTTP_POOL_SIZE` (required, no default) sets how many connections each host may use at once, per pod.
-- It did not give the free Micrometer metrics we expected: no `http_client_*` metrics appeared.
+- The call uses the Quarkus REST client through the JAX-RS client API. One client is kept per host (scheme, host and port) and timeout and reused, so each third party has its own connection pool and a slow one cannot use up another's. `INTEGRATION_HTTP_POOL_SIZE` (required, no default) sets how many connections each host may use at once, per pod.
+- Retries, the bulkhead and the circuit breaker come from SmallRye Fault Tolerance, built in code because the retry count comes from each flow:
+  - **Retry:** `retries` from the flow, with a pause of `INTEGRATION_RETRY_DELAY` (and a little jitter) between attempts.
+  - **Bulkhead:** at most `INTEGRATION_BULKHEAD_LIMIT` calls to one host at the same time; the others are refused, not queued.
+  - **Circuit breaker:** per host. When, over the last `INTEGRATION_BREAKER_REQUEST_VOLUME` calls, at least `INTEGRATION_BREAKER_FAILURE_RATIO` failed (timeouts, connection errors and unmapped 5xx), calls to that host are refused for `INTEGRATION_BREAKER_OPEN_DURATION`.
+  - All five settings are required and have no default. They apply per pod.
+- Micrometer publishes `ft.retry.*`, `ft.bulkhead.*` and `ft.circuitbreaker.*` metrics for each host. The REST client itself brings no `http_client_*` metrics.
 - Tests use WireMock inside the test run; the demo uses a WireMock container in `docker-compose.yml`.

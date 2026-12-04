@@ -41,6 +41,11 @@ quarkus:
 onboarding:
   integration:
     http-pool-size: ${INTEGRATION_HTTP_POOL_SIZE}
+    bulkhead-limit: ${INTEGRATION_BULKHEAD_LIMIT}
+    retry-delay: ${INTEGRATION_RETRY_DELAY}
+    breaker-request-volume: ${INTEGRATION_BREAKER_REQUEST_VOLUME}
+    breaker-failure-ratio: ${INTEGRATION_BREAKER_FAILURE_RATIO}
+    breaker-open-duration: ${INTEGRATION_BREAKER_OPEN_DURATION}
   challenge:
     recaptcha-google:
       project-id: ${RECAPTCHA_PROJECT_ID:}

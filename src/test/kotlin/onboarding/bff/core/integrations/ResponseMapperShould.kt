@@ -33,7 +33,7 @@ class ResponseMapperShould {
         val example = jsonExample("mapping/$case.json")
 
         // When
-        val picked = ResponseMapper.pick(answerOf(example), ruleOf(example))
+        val picked = ResponseMapper.pick(toAnswer(example), toRule(example))
 
         // Then
         assertThat(picked).isEqualTo(example.get("expected"))
@@ -47,7 +47,7 @@ class ResponseMapperShould {
 
         // When
         val mapping = {
-            ResponseMapper.pick(answerOf(example), ruleOf(example))
+            ResponseMapper.pick(toAnswer(example), toRule(example))
             Unit
         }
 
@@ -93,7 +93,7 @@ class ResponseMapperShould {
         }
     }
 
-    private fun answerOf(example: JsonNode): RestAnswer {
+    private fun toAnswer(example: JsonNode): RestAnswer {
         val answer = example.get("answer")
         val headers: Map<String, String> = mapper.treeToValue(answer.get("headers"))
         val text = if (answer.has("body")) answer.get("body").toString() else answer.get("text").asText()
@@ -101,5 +101,5 @@ class ResponseMapperShould {
         return RestAnswer(answer.get("status").asInt(), headers, text)
     }
 
-    private fun ruleOf(example: JsonNode): ResponseRule = ResponseRule(listOf("200"), example.get("map") as ObjectNode)
+    private fun toRule(example: JsonNode): ResponseRule = ResponseRule(listOf("200"), example.get("map") as ObjectNode)
 }

@@ -22,6 +22,7 @@ import onboarding.bff.core.exceptions.OnboardingNotFoundException
 import onboarding.bff.core.exceptions.StepNotAllowedException
 import onboarding.bff.core.exceptions.StepTypeNotSupportedException
 import onboarding.bff.core.exceptions.UnknownFlowTypeException
+import org.eclipse.microprofile.faulttolerance.exceptions.FaultToleranceException
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper
 
 private val logger = KotlinLogging.logger {}
@@ -117,7 +118,13 @@ class ExceptionMappers {
     }
 
     @ServerExceptionMapper
-    fun mapIntegrationUnavailable(exception: IntegrationUnavailableException): Response {
+    fun mapIntegrationUnavailable(exception: IntegrationUnavailableException): Response =
+        toIntegrationUnavailable(exception)
+
+    @ServerExceptionMapper
+    fun mapIntegrationRefused(exception: FaultToleranceException): Response = toIntegrationUnavailable(exception)
+
+    private fun toIntegrationUnavailable(exception: Exception): Response {
         logger.error { exception.message }
         return errorResponse(
             Response.Status.INTERNAL_SERVER_ERROR,
