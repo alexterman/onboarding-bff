@@ -16,6 +16,7 @@ private const val ONBOARDINGS_PATH = "/api/v1/onboardings"
 class OpenApiContractShould {
     @Test
     fun `serve the OpenAPI contract with the onboarding paths`() {
+        // When
         val paths =
             given()
                 .`when`()
@@ -25,6 +26,7 @@ class OpenApiContractShould {
                 .extract()
                 .path<Map<String, Any>>("paths")
 
+        // Then
         assertThat(paths.keys)
             .containsExactlyInAnyOrder(
                 ONBOARDINGS_PATH,

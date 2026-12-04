@@ -31,6 +31,40 @@
         "required": [
           "street"
         ]
+      },
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:18101/post-onboarding",
+          "method": "POST",
+          "retries": 0,
+          "timeoutSeconds": 5
+        },
+        "dataContract": {
+          "request": {
+            "headers": {
+              "X-Flow": "${flowType}"
+            },
+            "payload": {
+              "onboardingId": "${onboardingId}",
+              "flowType": "${flowType}",
+              "flowVersion": "${flowVersion}"
+            }
+          },
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "accessCode": {
+                  "from": "body",
+                  "path": "$.accessId"
+                }
+              }
+            }
+          ]
+        }
       }
     },
     {

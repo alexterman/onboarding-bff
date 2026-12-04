@@ -21,20 +21,36 @@ class ResubmittedStepHistoryResolvingShould {
         completedStepHistory: List<String>,
         expectedEffectiveHistory: List<String>,
     ) {
-        assertThat(flowResolver.effectiveHistory(completedStepHistory)).isEqualTo(expectedEffectiveHistory)
+        // When
+        val effectiveHistory = flowResolver.effectiveHistory(completedStepHistory)
+
+        // Then
+        assertThat(effectiveHistory).isEqualTo(expectedEffectiveHistory)
     }
 
     @Test
     fun `fail when the last completed step does not exist in the flow`() {
-        assertThatThrownBy { flowResolver.resolveNextStep(flow, listOf("phone", "ghost")) }
+        // Given
+        val history = listOf("phone", "ghost")
+
+        // When
+        val resolving = { flowResolver.resolveNextStep(flow, history) }
+
+        // Then
+        assertThatThrownBy { resolving() }
             .hasMessageContaining("has no unconditional transition from 'ghost'")
     }
 
     @Test
     fun `fail when the last completed step is a terminal step`() {
+        // Given
         val history = listOf("phone", "address", "pin", "onboarding-completed")
 
-        assertThatThrownBy { flowResolver.resolveNextStep(flow, history) }
+        // When
+        val resolving = { flowResolver.resolveNextStep(flow, history) }
+
+        // Then
+        assertThatThrownBy { resolving() }
             .hasMessageContaining("has no unconditional transition from 'onboarding-completed'")
     }
 
