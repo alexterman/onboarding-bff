@@ -13,7 +13,6 @@ import java.util.stream.Stream
 
 class ResubmittedStepHistoryResolvingShould {
     private val flow = jacksonObjectMapper().readValue<Flow>(flowJson("customer-onboarding.json"))
-    private val flowResolver = FlowResolver()
 
     @ParameterizedTest
     @MethodSource("completedStepHistories")
@@ -22,7 +21,7 @@ class ResubmittedStepHistoryResolvingShould {
         expectedEffectiveHistory: List<String>,
     ) {
         // When
-        val effectiveHistory = flowResolver.effectiveHistory(completedStepHistory)
+        val effectiveHistory = flow.effectiveHistory(completedStepHistory)
 
         // Then
         assertThat(effectiveHistory).isEqualTo(expectedEffectiveHistory)
@@ -34,7 +33,7 @@ class ResubmittedStepHistoryResolvingShould {
         val history = listOf("phone", "ghost")
 
         // When
-        val resolving = { flowResolver.resolveNextStep(flow, history) }
+        val resolving = { flow.nextStep(history) }
 
         // Then
         assertThatThrownBy { resolving() }
@@ -47,7 +46,7 @@ class ResubmittedStepHistoryResolvingShould {
         val history = listOf("phone", "address", "pin", "onboarding-completed")
 
         // When
-        val resolving = { flowResolver.resolveNextStep(flow, history) }
+        val resolving = { flow.nextStep(history) }
 
         // Then
         assertThatThrownBy { resolving() }

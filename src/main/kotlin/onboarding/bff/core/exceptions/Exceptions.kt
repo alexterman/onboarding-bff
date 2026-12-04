@@ -42,10 +42,6 @@ class IntegrationNotSupportedException(
     type: String,
 ) : RuntimeException("Integration type '$type' cannot be run yet")
 
-class ChallengeNotSupportedException(
-    stepId: String,
-) : RuntimeException("Step '$stepId' has more than one challenge option, which cannot be run yet")
-
 class ChallengeNotFoundException(
     challengeId: UUID,
 ) : RuntimeException("Challenge '$challengeId' is not pending")

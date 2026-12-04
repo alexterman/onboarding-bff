@@ -49,7 +49,6 @@ class ChallengeShould {
         dataSource.insertFlow("challenge-on-later-step.json")
         dataSource.insertFlow("challenge-on-first-step.json")
         dataSource.insertFlow("challenge-only-first-step.json")
-        dataSource.insertFlow("two-challenge-options.json")
     }
 
     @AfterEach
@@ -293,18 +292,6 @@ class ChallengeShould {
         assertThat(started.extract().path<Map<String, Any>>("nextStep")).doesNotContainKey("schema")
         assertThat(withInput.errorCode()).isEqualTo("INVALID_INPUT")
         assertThat(submitted.extract().path<String>("nextStep.next")).isEqualTo("INITIATE")
-        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
-    }
-
-    @Test
-    fun `answer not implemented for a first step offering more than one challenge`() {
-        // Given
-        val jwt = post("", """{"type": "TWO_OPTIONS"}""", 200).extract().path<String>("session.jwt")
-
-        // When
-        submitFirst(jwt, "{}", 501)
-
-        // Then
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
     }
 

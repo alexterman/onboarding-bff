@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.enterprise.context.ApplicationScoped
 import onboarding.bff.core.flow.StepDefinition
 import onboarding.bff.persistence.StepSubmission
-import onboarding.bff.persistence.SubmissionStatus
 
 @ApplicationScoped
 class UserInputHandler(
@@ -17,6 +16,6 @@ class UserInputHandler(
         userInput: ObjectNode,
     ): StepSubmission {
         inputValidator.validate(step, userInput)
-        return StepSubmission(step.id, SubmissionStatus.COMPLETED, userInput)
+        return StepSubmission.completed(step.id, userInput)
     }
 }

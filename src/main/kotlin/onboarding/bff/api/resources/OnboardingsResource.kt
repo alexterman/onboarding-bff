@@ -19,10 +19,10 @@ import onboarding.bff.api.generated.model.RejectOnboardingStep
 import onboarding.bff.api.generated.model.Session
 import onboarding.bff.api.generated.model.StartOnboardingRequest
 import onboarding.bff.api.generated.model.SubmitStepRequest
+import onboarding.bff.core.challenges.StepChallenge
 import onboarding.bff.core.flow.StepDefinition
 import onboarding.bff.core.onboarding.OnboardingNextStep
 import onboarding.bff.core.onboarding.OnboardingService
-import onboarding.bff.core.onboarding.StepChallenge
 import onboarding.bff.security.OnboardingSession
 import onboarding.bff.security.SessionJwtCodec
 import org.jboss.logging.MDC

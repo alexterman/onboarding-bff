@@ -14,7 +14,7 @@ class ConditionalOnlyTransitionsResolvingShould {
         val history = listOf("phone", "risk")
 
         // When
-        val resolving = { FlowResolver().resolveNextStep(flow, history) }
+        val resolving = { flow.nextStep(history) }
 
         // Then
         assertThatThrownBy { resolving() }

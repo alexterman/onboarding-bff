@@ -11,7 +11,6 @@ import onboarding.bff.api.generated.model.ErrorResponse
 import onboarding.bff.api.generated.model.ErrorResponseError
 import onboarding.bff.core.exceptions.ChallengeFailedException
 import onboarding.bff.core.exceptions.ChallengeNotFoundException
-import onboarding.bff.core.exceptions.ChallengeNotSupportedException
 import onboarding.bff.core.exceptions.InputTooLargeException
 import onboarding.bff.core.exceptions.IntegrationNotSupportedException
 import onboarding.bff.core.exceptions.IntegrationUnavailableException
@@ -135,12 +134,6 @@ class ExceptionMappers {
 
     @ServerExceptionMapper
     fun mapIntegrationNotSupported(exception: IntegrationNotSupportedException): Response {
-        logger.debug { exception.message }
-        return notImplemented()
-    }
-
-    @ServerExceptionMapper
-    fun mapChallengeNotSupported(exception: ChallengeNotSupportedException): Response {
         logger.debug { exception.message }
         return notImplemented()
     }
