@@ -1,0 +1,62 @@
+{
+  "id": "integration-on-first-step",
+  "type": "TERMS",
+  "version": 1,
+  "steps": [
+    {
+      "id": "terms",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted"
+        ]
+      },
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:18101/terms",
+          "method": "GET",
+          "retries": 0,
+          "timeoutSeconds": 5
+        },
+        "dataContract": {
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "text": {
+                  "from": "body",
+                  "path": "$.text"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    },
+    {
+      "id": "rejected",
+      "type": "REJECT_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "terms",
+      "if": "stored.terms.input.accepted == true",
+      "then": "done",
+      "else": "rejected"
+    }
+  ]
+}
