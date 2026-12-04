@@ -1,0 +1,11 @@
+{
+  "condition": "response.status == 200",
+  "steps": [
+    {
+      "stepId": "risk",
+      "result": {
+        "score": 90
+      }
+    }
+  ]
+}

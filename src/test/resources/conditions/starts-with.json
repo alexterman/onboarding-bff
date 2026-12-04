@@ -1,0 +1,12 @@
+{
+  "condition": "stored.phone.input.number.startsWith('+31')",
+  "steps": [
+    {
+      "stepId": "phone",
+      "input": {
+        "number": "+31612345678"
+      }
+    }
+  ],
+  "expected": true
+}

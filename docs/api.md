@@ -24,11 +24,12 @@ Requests carry `session` (an encrypted JWT), `stepId` and `userInput`. Successfu
 | `CHALLENGE_NOT_FOUND` | 404 | The challenge is unknown or was replaced; the app must not retry it |
 | `INVALID_SESSION` | 401 | The session is invalid or expired |
 | `ONBOARDING_NOT_FOUND` | 404 | The onboarding no longer exists |
+| `ONBOARDING_FAILED` | 409 | The onboarding failed for good (an internal call that can never work, or a condition that cannot be evaluated); it never continues |
 | `STEP_NOT_ALLOWED` | 409 | The step is neither next nor an earlier one that still counts, or the onboarding has ended |
 | `NOT_IMPLEMENTED` | 501 | The step cannot be submitted yet |
 | `INTEGRATION_UNAVAILABLE` | 500 | A third party called by a step did not answer well; try again |
 
-An onboarding that has ended (`COMPLETED` or `REJECTED`) accepts no changes: submitting a step and initiating or confirming an unpassed challenge answer 409 `STEP_NOT_ALLOWED`. This also holds for a request that was already being processed when the onboarding ended.
+An onboarding that has ended (`COMPLETED`, `REJECTED` or `FAILED`) accepts no changes: submitting a step and initiating or confirming an unpassed challenge answer 409 `STEP_NOT_ALLOWED`. This also holds for a request that was already being processed when the onboarding ended.
 
 Initiating or confirming a challenge that has already passed answers 200 with the current step, without calling the provider or changing anything, so a lost response can be repeated.
 

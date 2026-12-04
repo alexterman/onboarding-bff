@@ -4,4 +4,5 @@ enum class OnboardingStatus {
     IN_PROGRESS,
     COMPLETED,
     REJECTED,
+    FAILED,
 }

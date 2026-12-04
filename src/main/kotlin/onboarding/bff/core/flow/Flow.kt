@@ -3,6 +3,7 @@ package onboarding.bff.core.flow
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import com.fasterxml.jackson.databind.node.ObjectNode
+import dev.cel.runtime.CelRuntime
 import io.github.oshai.kotlinlogging.KotlinLogging
 import onboarding.bff.core.exceptions.InvalidFlowException
 import onboarding.bff.core.exceptions.StepNotAllowedException
@@ -25,9 +26,15 @@ data class Flow(
         if (problems.isNotEmpty()) throw InvalidFlowException(problems)
     }
 
-    fun nextStep(completedStepHistory: List<String>): StepDefinition {
-        logger.debug { "nextStep [flowType: $type, version: $version, completedStepHistory: $completedStepHistory]" }
-        val nextStepId = nextStepId(effectiveHistory(completedStepHistory))
+    private val programs: Map<String, CelRuntime.Program> by lazy {
+        transitions.mapNotNull { it.`if` }.distinct().associateWith { FlowConditions.compile(it) }
+    }
+
+    fun nextStep(completedSteps: List<CompletedStep>): StepDefinition {
+        logger.debug {
+            "nextStep [flowType: $type, version: $version, completedSteps: ${completedSteps.map { it.stepId }}]"
+        }
+        val nextStepId = nextStepId(effectiveHistory(completedSteps))
 
         logger.debug { "nextStep returns [stepId: $nextStepId]" }
         return steps.first { it.id == nextStepId }
@@ -38,50 +45,62 @@ data class Flow(
     fun submitFirst(stepId: String): StepDefinition {
         if (stepId != entryStep.id) throw StepNotAllowedException(stepId)
 
-        return nextStep(listOf(stepId))
+        return entryStep
     }
 
     fun submit(
         stepId: String,
-        completedStepHistory: List<String>,
+        completedSteps: List<CompletedStep>,
     ): StepDefinition {
         val isNextOrCompleted =
-            stepId == nextStep(completedStepHistory).id || stepId in effectiveHistory(completedStepHistory)
+            stepId == nextStep(completedSteps).id || stepId in effectiveHistory(completedSteps).map { it.stepId }
         if (!isNextOrCompleted) throw StepNotAllowedException(stepId)
 
-        return nextStep(completedStepHistory + stepId)
+        return step(stepId)
     }
 
-    internal fun effectiveHistory(completedStepHistory: List<String>): List<String> {
+    internal fun effectiveHistory(completedSteps: List<CompletedStep>): List<CompletedStep> {
         // The database keeps every completed submission and never marks one as cancelled.
         // Submitting a step again cancels the steps completed after it, so what still counts is replayed here.
         //
-        // | Variable             | Contents                            | After going back to phone               |
-        // |----------------------|-------------------------------------|-----------------------------------------|
-        // | completedStepHistory | everything submitted, in order      | phone, captcha, confirm-otp, phone      |
-        // | effectiveHistory     | only what still counts              | phone                                   |
+        // | Variable       | Contents                            | After going back to phone               |
+        // |----------------|-------------------------------------|-----------------------------------------|
+        // | completedSteps | everything submitted, in order      | phone, captcha, confirm-otp, phone      |
+        // | effective      | only what still counts              | phone                                   |
         //
         // Without resubmissions the two are identical.
-        logger.debug { "effectiveHistory [completedStepHistory: $completedStepHistory]" }
-        val effectiveHistory = mutableListOf<String>()
-        completedStepHistory.forEach { completedStep ->
-            effectiveHistory.resetHistoryToTheCurrentStep(completedStep)
-            if (completedStep !in effectiveHistory) effectiveHistory += completedStep
+        logger.debug { "effectiveHistory [completedSteps: ${completedSteps.map { it.stepId }}]" }
+        val effective = mutableListOf<CompletedStep>()
+        completedSteps.forEach { completed ->
+            val index = effective.indexOfFirst { it.stepId == completed.stepId }
+            if (index >= 0) {
+                effective.subList(index + 1, effective.size).clear()
+                effective[index] = completed
+            } else {
+                effective += completed
+            }
         }
-        logger.debug { "effectiveHistory returns $effectiveHistory" }
-        return effectiveHistory
+        logger.debug { "effectiveHistory returns ${effective.map { it.stepId }}" }
+        return effective
     }
 
-    private fun MutableList<String>.resetHistoryToTheCurrentStep(currentStep: String) {
-        val index = indexOf(currentStep)
-        if (index >= 0) subList(index + 1, size).clear()
+    private fun nextStepId(effective: List<CompletedStep>): String {
+        val lastCompleted = effective.lastOrNull() ?: return entryStep.id
+        val transition =
+            transitions.firstOrNull { it.from == lastCompleted.stepId }
+                ?: error("Flow '$id' has no transition from '${lastCompleted.stepId}'")
+
+        return transition.to ?: if (isTrue(checkNotNull(transition.`if`), effective)) {
+            checkNotNull(transition.then)
+        } else {
+            checkNotNull(transition.`else`)
+        }
     }
 
-    private fun nextStepId(effectiveHistory: List<String>): String {
-        val lastCompletedStep = effectiveHistory.lastOrNull() ?: return entryStep.id
-        return transitions.firstOrNull { it.from == lastCompletedStep && it.`when` == null }?.to
-            ?: error("Flow '$id' has no unconditional transition from '$lastCompletedStep'")
-    }
+    private fun isTrue(
+        condition: String,
+        effective: List<CompletedStep>,
+    ): Boolean = FlowConditions.evaluate(programs.getValue(condition), effective)
 }
 
 data class StepDefinition(
@@ -124,6 +143,7 @@ data class Connectivity(
 data class DataContract(
     val response: List<ResponseRule>,
     val request: RequestContract = RequestContract(),
+    val storeResponse: Boolean = false,
 )
 
 data class ResponseRule(
@@ -153,9 +173,16 @@ data class ChallengeOption(
 
 data class Transition(
     val from: String,
-    val to: String,
-    val `when`: String? = null,
-)
+    val to: String? = null,
+    val `if`: String? = null,
+    val then: String? = null,
+    val `else`: String? = null,
+) {
+    val targets: List<String>
+        get() = listOfNotNull(to, then, `else`)
+}
+
+const val INTERNAL = "INTERNAL"
 
 const val COMPLETE_ONBOARDING = "COMPLETE_ONBOARDING"
 

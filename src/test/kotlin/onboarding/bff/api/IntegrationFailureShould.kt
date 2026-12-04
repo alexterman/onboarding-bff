@@ -32,6 +32,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 private const val INTEGRATION_PATH = "/post-onboarding"
 
@@ -262,6 +264,62 @@ class IntegrationFailureShould {
     }
 
     private fun submitEmailBody(jwt: String) = """{"stepId": "email", "session": {"jwt": "$jwt"}, "userInput": {}}"""
+
+    @Test
+    fun `keep the onboarding where it was when an internal step fails, and run it again on resume`() {
+        // Given
+        dataSource.insertFlow("internal-after-first-step.json")
+        thirdParty.stubFor(post(urlEqualTo("/risk")).willReturn(aResponse().withStatus(500)))
+        val jwt = post("", """{"type": "RISKED_FIRST"}""", 200).extract().path<String>("session.jwt")
+        val failed =
+            post(
+                "/steps",
+                """{"stepId": "phone", "session": {"jwt": "$jwt"}, "userInput": {"number": "+31612345678"}}""",
+                500,
+            )
+        thirdParty.stubFor(
+            post(urlEqualTo("/risk")).willReturn(aResponse().withBody(integrationAnswer("score-90.json"))),
+        )
+
+        // When
+        val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
+
+        // Then
+        assertThat(failed.errorCode()).isEqualTo("INTEGRATION_UNAVAILABLE")
+        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("approved")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'COMPLETED'")).isEqualTo(1)
+    }
+
+    @ParameterizedTest
+    @CsvSource("404, empty-answer.json", "200, empty-answer.json")
+    fun `fail the onboarding for good when an internal step gets an answer that can never work`(
+        status: Int,
+        answerFile: String,
+    ) {
+        // Given
+        dataSource.insertFlow("internal-after-first-step.json")
+        thirdParty.stubFor(
+            post(
+                urlEqualTo("/risk"),
+            ).willReturn(aResponse().withStatus(status).withBody(integrationAnswer(answerFile))),
+        )
+        val jwt = post("", """{"type": "RISKED_FIRST"}""", 200).extract().path<String>("session.jwt")
+
+        // When
+        val failed =
+            post(
+                "/steps",
+                """{"stepId": "phone", "session": {"jwt": "$jwt"}, "userInput": {"number": "+31612345678"}}""",
+                409,
+            )
+        val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 409)
+
+        // Then
+        assertThat(failed.errorCode()).isEqualTo("ONBOARDING_FAILED")
+        assertThat(resumed.errorCode()).isEqualTo("ONBOARDING_FAILED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'FAILED'")).isEqualTo(1)
+        thirdParty.verify(1, postRequestedFor(urlEqualTo("/risk")))
+    }
 
     private fun start(): String = post("", """{"type": "INTEGRATED"}""", 200).extract().path("session.jwt")
 

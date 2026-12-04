@@ -12,11 +12,11 @@ import onboarding.bff.api.generated.model.ErrorResponseError
 import onboarding.bff.core.exceptions.ChallengeFailedException
 import onboarding.bff.core.exceptions.ChallengeNotFoundException
 import onboarding.bff.core.exceptions.InputTooLargeException
-import onboarding.bff.core.exceptions.IntegrationNotSupportedException
 import onboarding.bff.core.exceptions.IntegrationUnavailableException
 import onboarding.bff.core.exceptions.InvalidInputException
 import onboarding.bff.core.exceptions.InvalidSessionException
 import onboarding.bff.core.exceptions.OnboardingEndedException
+import onboarding.bff.core.exceptions.OnboardingFailedException
 import onboarding.bff.core.exceptions.OnboardingNotFoundException
 import onboarding.bff.core.exceptions.StepNotAllowedException
 import onboarding.bff.core.exceptions.StepTypeNotSupportedException
@@ -93,6 +93,16 @@ class ExceptionMappers {
     }
 
     @ServerExceptionMapper
+    fun mapOnboardingFailed(exception: OnboardingFailedException): Response {
+        logger.error { exception.message }
+        return errorResponse(
+            Response.Status.CONFLICT,
+            "ONBOARDING_FAILED",
+            "The onboarding has failed and cannot continue.",
+        )
+    }
+
+    @ServerExceptionMapper
     fun mapOnboardingEnded(exception: OnboardingEndedException): Response {
         logger.debug { exception.message }
         return stepNotAllowed()
@@ -130,12 +140,6 @@ class ExceptionMappers {
             "INTEGRATION_UNAVAILABLE",
             "The step could not be completed. Try again.",
         )
-    }
-
-    @ServerExceptionMapper
-    fun mapIntegrationNotSupported(exception: IntegrationNotSupportedException): Response {
-        logger.debug { exception.message }
-        return notImplemented()
     }
 
     @ServerExceptionMapper

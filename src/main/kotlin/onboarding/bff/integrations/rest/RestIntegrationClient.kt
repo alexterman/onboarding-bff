@@ -12,7 +12,7 @@ import jakarta.ws.rs.client.Entity
 import jakarta.ws.rs.core.MultivaluedHashMap
 import jakarta.ws.rs.core.Response
 import onboarding.bff.core.exceptions.IntegrationCallFailedException
-import onboarding.bff.core.exceptions.IntegrationUnavailableException
+import onboarding.bff.core.exceptions.PermanentIntegrationFailureException
 import org.jboss.resteasy.reactive.client.impl.ClientBuilderImpl
 import java.net.URI
 import java.time.Duration
@@ -168,7 +168,7 @@ class RestIntegrationClient(
 
             response.status >= 500 -> throw IntegrationCallFailedException("${call.url} answered ${response.status}")
 
-            else -> throw IntegrationUnavailableException(
+            else -> throw PermanentIntegrationFailureException(
                 "${call.url} answered ${response.status}, which is not mapped",
             )
         }

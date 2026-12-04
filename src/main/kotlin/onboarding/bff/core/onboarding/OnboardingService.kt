@@ -1,5 +1,6 @@
 package onboarding.bff.core.onboarding
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import com.fasterxml.jackson.databind.node.ObjectNode
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.enterprise.context.ApplicationScoped
@@ -12,15 +13,20 @@ import onboarding.bff.core.challenges.PendingStepChallenge
 import onboarding.bff.core.challenges.StepChallenge
 import onboarding.bff.core.exceptions.ChallengeFailedException
 import onboarding.bff.core.exceptions.ChallengeNotFoundException
+import onboarding.bff.core.exceptions.ConditionEvaluationException
 import onboarding.bff.core.exceptions.OnboardingEndedException
+import onboarding.bff.core.exceptions.OnboardingFailedException
 import onboarding.bff.core.exceptions.OnboardingNotFoundException
+import onboarding.bff.core.exceptions.PermanentIntegrationFailureException
 import onboarding.bff.core.exceptions.StepNotAllowedException
 import onboarding.bff.core.exceptions.StepTypeNotSupportedException
 import onboarding.bff.core.flow.COMPLETE_ONBOARDING
 import onboarding.bff.core.flow.Challenge
 import onboarding.bff.core.flow.ChallengeOption
+import onboarding.bff.core.flow.CompletedStep
 import onboarding.bff.core.flow.Flow
 import onboarding.bff.core.flow.FlowRegistry
+import onboarding.bff.core.flow.INTERNAL
 import onboarding.bff.core.flow.StepDefinition
 import onboarding.bff.core.integrations.IntegrationContext
 import onboarding.bff.core.integrations.IntegrationExecutor
@@ -105,20 +111,21 @@ class OnboardingService(
         checkOnboardingIsInProgress(onboarding)
 
         val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
-        val nextStep = flow.submit(submittedStepId, onboardingRepository.completedStepHistory(onboarding.onboardingId))
-
-        val submittedStep = flow.step(submittedStepId)
+        val completedSteps = onboardingRepository.completedSteps(onboarding.onboardingId)
+        val submittedStep = flow.submit(submittedStepId, completedSteps)
         val submission = handleStep(submittedStep, userInput)
 
         if (submittedStep.challenge != null) {
             return requestStepChallenge(onboarding, submittedStep, submittedStep.challenge, submission)
         }
 
+        val completed = completedSteps + submission.toCompletedStep()
+        val nextStep = nextStepOrFail(onboarding.onboardingId, flow, completed)
         val onboardingStatus = nextStep.onboardingStatus
         onboardingRepository.saveCompletedStep(onboarding.onboardingId, submission, onboardingStatus)
 
         logger.debug { "submitStep returns [nextStep: ${nextStep.id}, onboardingStatus: $onboardingStatus]" }
-        return toOnboardingNextStep(onboarding, nextStep)
+        return toOnboardingNextStep(onboarding, runInternalSteps(onboarding.onboardingId, flow, nextStep, completed))
     }
 
     private fun submitFirstStep(
@@ -128,14 +135,13 @@ class OnboardingService(
         userInput: ObjectNode,
     ): OnboardingNextStep {
         val flow = flowRegistry.getFlow(firstStepState.flowType, firstStepState.flowVersion)
-        val firstStep = flow.entryStep
-        val nextStep = flow.submitFirst(submittedStepId)
+        val firstStep = flow.submitFirst(submittedStepId)
 
         val submission = handleStep(firstStep, userInput)
         val challenge = firstStep.challenge
 
         return if (challenge == null) {
-            createOnboarding(session.onboardingId, flow, submission, nextStep)
+            createOnboarding(session.onboardingId, flow, submission)
         } else {
             requestFirstStepChallenge(session, firstStepState, firstStep, challenge, submission.input)
         }
@@ -193,13 +199,19 @@ class OnboardingService(
         val pending = findPendingStepChallenge(onboardingId, challengeId)
         val result = verifyProof(pending.option, challengeId, proof)
 
-        val nextStep = pending.flow.submit(pending.step.id, onboardingRepository.completedStepHistory(onboardingId))
+        val completed =
+            onboardingRepository.completedSteps(onboardingId) +
+                CompletedStep(pending.step.id, pending.submission.input, result.details)
+        val nextStep = nextStepOrFail(onboardingId, pending.flow, completed)
 
         val onboardingStatus = nextStep.onboardingStatus
         onboardingRepository.completePendingStep(onboardingId, challengeId, result.details, onboardingStatus)
 
         logger.debug { "confirmStepChallenge returns [nextStep: ${nextStep.id}, onboardingStatus: $onboardingStatus]" }
-        return toOnboardingNextStep(pending.onboarding, nextStep)
+        return toOnboardingNextStep(
+            pending.onboarding,
+            runInternalSteps(onboardingId, pending.flow, nextStep, completed),
+        )
     }
 
     private fun requestFirstStepChallenge(
@@ -248,15 +260,16 @@ class OnboardingService(
         val submission =
             StepSubmission.completed(flow.entryStep.id, checkNotNull(firstStepState.input), result.details, challengeId)
 
-        return createOnboarding(onboardingId, flow, submission, flow.submitFirst(flow.entryStep.id))
+        return createOnboarding(onboardingId, flow, submission)
     }
 
     private fun createOnboarding(
         onboardingId: UUID,
         flow: Flow,
         firstStepSubmission: StepSubmission,
-        nextStep: StepDefinition,
     ): OnboardingNextStep {
+        val nextStep = flow.nextStep(listOf(firstStepSubmission.toCompletedStep()))
+
         val expiresAt = Instant.now().plus(sessionConfig.lifetime())
         onboardingRepository.create(
             onboardingId,
@@ -269,9 +282,11 @@ class OnboardingService(
 
         val sessionJwt = sessionJwtCodec.issue(OnboardingSession(onboardingId, expiresAt))
         val context = IntegrationContext(onboardingId, flow.type, flow.version)
-        logger.debug { "createOnboarding returns [nextStep: ${nextStep.id}]" }
+        val visibleStep =
+            runInternalSteps(onboardingId, flow, nextStep, listOf(firstStepSubmission.toCompletedStep()))
+        logger.debug { "createOnboarding returns [nextStep: ${visibleStep.id}]" }
 
-        return OnboardingNextStep(onboardingId, sessionJwt, integrationExecutor.invoke(nextStep, context))
+        return OnboardingNextStep(onboardingId, sessionJwt, integrationExecutor.invoke(visibleStep, context))
     }
 
     private fun toFirstStep(
@@ -284,8 +299,17 @@ class OnboardingService(
     }
 
     private fun toCurrentNextStep(onboarding: Onboarding): OnboardingNextStep {
+        if (onboarding.status == OnboardingStatus.FAILED) throw OnboardingFailedException()
+
         val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
-        val nextStep = flow.nextStep(onboardingRepository.completedStepHistory(onboarding.onboardingId))
+        val completedSteps = onboardingRepository.completedSteps(onboarding.onboardingId)
+        val nextStep =
+            runInternalSteps(
+                onboarding.onboardingId,
+                flow,
+                nextStepOrFail(onboarding.onboardingId, flow, completedSteps),
+                completedSteps,
+            )
 
         logger.debug { "toCurrentNextStep returns [nextStep: ${nextStep.id}]" }
         return toOnboardingNextStep(onboarding, nextStep)
@@ -341,15 +365,14 @@ class OnboardingService(
         val onboarding = findOnboarding(onboardingId)
         checkOnboardingIsInProgress(onboarding)
 
-        val stepId =
-            onboardingRepository.findPendingStepId(onboardingId, challengeId)
+        val submission =
+            onboardingRepository.findPendingStep(onboardingId, challengeId)
                 ?: throw ChallengeNotFoundException(challengeId)
 
         val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
-        val step = flow.step(stepId)
-        val option = step.challengeOption
+        val step = flow.step(submission.stepId)
 
-        return PendingStepChallenge(onboarding, flow, step, option)
+        return PendingStepChallenge(onboarding, flow, step, step.challengeOption, submission)
     }
 
     private fun checkOnboardingDoesNotExist(
@@ -375,6 +398,56 @@ class OnboardingService(
 
     private fun findOnboarding(onboardingId: UUID): Onboarding =
         onboardingRepository.findById(onboardingId) ?: throw OnboardingNotFoundException()
+
+    private tailrec fun runInternalSteps(
+        onboardingId: UUID,
+        flow: Flow,
+        nextStep: StepDefinition,
+        completedSteps: List<CompletedStep>,
+    ): StepDefinition {
+        if (nextStep.type != INTERNAL) return nextStep
+
+        val context = IntegrationContext(onboardingId, flow.type, flow.version)
+        val outcome =
+            try {
+                integrationExecutor.run(nextStep, context)
+            } catch (e: PermanentIntegrationFailureException) {
+                throw failOnboarding(onboardingId, e)
+            }
+        val submission =
+            StepSubmission.completed(
+                nextStep.id,
+                JsonNodeFactory.instance.objectNode(),
+                outcome.step.payload,
+                response = outcome.response,
+            )
+        val completed = completedSteps + submission.toCompletedStep()
+        val following = nextStepOrFail(onboardingId, flow, completed)
+        onboardingRepository.saveCompletedStep(onboardingId, submission, following.onboardingStatus)
+
+        logger.debug { "runInternalSteps ran [stepId: ${nextStep.id}, nextStep: ${following.id}]" }
+        return runInternalSteps(onboardingId, flow, following, completed)
+    }
+
+    private fun nextStepOrFail(
+        onboardingId: UUID,
+        flow: Flow,
+        completedSteps: List<CompletedStep>,
+    ): StepDefinition =
+        try {
+            flow.nextStep(completedSteps)
+        } catch (e: ConditionEvaluationException) {
+            throw failOnboarding(onboardingId, e)
+        }
+
+    private fun failOnboarding(
+        onboardingId: UUID,
+        cause: Exception,
+    ): OnboardingFailedException {
+        onboardingRepository.markFailed(onboardingId)
+
+        return OnboardingFailedException(cause)
+    }
 
     private fun toOnboardingNextStep(
         onboarding: Onboarding,

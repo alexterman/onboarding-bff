@@ -11,7 +11,7 @@
 - External REST integration configuration is **exclusively per step in versioned flow JSON**: optional `integration` with `type`, `mapping` and `connectivity` (URL/path/method/headers/payload). **No named OTP, risk or async-connector configuration in `application.yml`.** In-house challenge providers read their settings from application config. Protected credentials are resolved via secret references; exact mapping grammar is an implementation choice.
 - The encrypted session identifies `onboardingId`; store every submission with `submission_version`, timestamp and status, and manage expiration and deletion.
 - Challenges follow the [challenge design](../../docs/challenge-design.md) and [provider contract](../../docs/challenge-provider-contract.md): Google reCAPTCHA Enterprise first, OTP through a generic `REST` provider, with multi-layer abuse and cost controls.
-- Transition routing lives separately from steps; use CEL for conditional transitions when they are added.
+- Transition routing lives separately from steps; conditional transitions are one `if` / `then` / `else` transition using CEL.
 
 ## Build sequence
 

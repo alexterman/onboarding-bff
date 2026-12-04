@@ -1,10 +1,12 @@
 package onboarding.bff.persistence
 
 import com.fasterxml.jackson.databind.node.ObjectNode
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.transaction.Transactional
 import onboarding.bff.core.exceptions.OnboardingEndedException
+import onboarding.bff.core.flow.CompletedStep
 import onboarding.bff.core.onboarding.OnboardingStatus
 import onboarding.bff.persistence.jooq.tables.references.ONBOARDINGS
 import onboarding.bff.persistence.jooq.tables.references.STEP_SUBMISSIONS
@@ -33,8 +35,11 @@ data class StepSubmission(
     val input: ObjectNode,
     val result: ObjectNode? = null,
     val challengeId: UUID? = null,
+    val response: ObjectNode? = null,
 ) {
     fun pending(challengeId: UUID): StepSubmission = copy(status = SubmissionStatus.PENDING, challengeId = challengeId)
+
+    fun toCompletedStep(): CompletedStep = CompletedStep(stepId, input, result, response)
 
     companion object {
         fun completed(
@@ -42,7 +47,8 @@ data class StepSubmission(
             input: ObjectNode,
             result: ObjectNode? = null,
             challengeId: UUID? = null,
-        ): StepSubmission = StepSubmission(stepId, SubmissionStatus.COMPLETED, input, result, challengeId)
+            response: ObjectNode? = null,
+        ): StepSubmission = StepSubmission(stepId, SubmissionStatus.COMPLETED, input, result, challengeId, response)
     }
 }
 
@@ -149,27 +155,38 @@ class OnboardingRepository(
         return isPassed
     }
 
-    fun findPendingStepId(
+    fun findPendingStep(
         onboardingId: UUID,
         challengeId: UUID,
-    ): String? {
-        logger.debug { "findPendingStepId [onboardingId: $onboardingId, challengeId: $challengeId]" }
+    ): StepSubmission? {
+        logger.debug { "findPendingStep [onboardingId: $onboardingId, challengeId: $challengeId]" }
         val latestSubmission =
             dsl
-                .select(STEP_SUBMISSIONS.STEP_ID, STEP_SUBMISSIONS.STATUS, STEP_SUBMISSIONS.CHALLENGE_ID)
-                .from(STEP_SUBMISSIONS)
+                .select(
+                    STEP_SUBMISSIONS.STEP_ID,
+                    STEP_SUBMISSIONS.INPUT,
+                    STEP_SUBMISSIONS.STATUS,
+                    STEP_SUBMISSIONS.CHALLENGE_ID,
+                ).from(STEP_SUBMISSIONS)
                 .where(STEP_SUBMISSIONS.ONBOARDING_ID.eq(onboardingId))
                 .orderBy(STEP_SUBMISSIONS.ID.desc())
                 .limit(1)
                 .fetchOne()
-        val pendingStepId =
+        val pendingStep =
             latestSubmission
                 ?.takeIf { it[STEP_SUBMISSIONS.STATUS] == SubmissionStatus.PENDING.name }
                 ?.takeIf { it[STEP_SUBMISSIONS.CHALLENGE_ID] == challengeId }
-                ?.get(STEP_SUBMISSIONS.STEP_ID)
-        logger.debug { "findPendingStepId returns $pendingStepId" }
+                ?.let {
+                    StepSubmission(
+                        it[STEP_SUBMISSIONS.STEP_ID]!!,
+                        SubmissionStatus.PENDING,
+                        toObject(it[STEP_SUBMISSIONS.INPUT]!!),
+                        challengeId = challengeId,
+                    )
+                }
+        logger.debug { "findPendingStep returns ${pendingStep?.stepId}" }
 
-        return pendingStepId
+        return pendingStep
     }
 
     @Transactional
@@ -218,6 +235,7 @@ class OnboardingRepository(
                 STEP_SUBMISSIONS.STATUS,
                 STEP_SUBMISSIONS.RESULT,
                 STEP_SUBMISSIONS.CHALLENGE_ID,
+                STEP_SUBMISSIONS.RESPONSE,
             ).select(
                 dsl
                     .select(
@@ -228,6 +246,7 @@ class OnboardingRepository(
                         DSL.inline(submission.status.name),
                         DSL.inline(submission.result?.let { toJsonb(it) }, STEP_SUBMISSIONS.RESULT),
                         DSL.inline(submission.challengeId, STEP_SUBMISSIONS.CHALLENGE_ID),
+                        DSL.inline(submission.response?.let { toJsonb(it) }, STEP_SUBMISSIONS.RESPONSE),
                     ).from(STEP_SUBMISSIONS)
                     .where(
                         STEP_SUBMISSIONS.ONBOARDING_ID
@@ -236,6 +255,8 @@ class OnboardingRepository(
                     ),
             ).execute()
     }
+
+    fun markFailed(onboardingId: UUID) = updateStatus(onboardingId, OnboardingStatus.FAILED)
 
     private fun updateStatus(
         onboardingId: UUID,
@@ -253,25 +274,38 @@ class OnboardingRepository(
         if (updatedCount == 0) throw OnboardingEndedException()
     }
 
-    fun completedStepHistory(onboardingId: UUID): List<String> {
-        logger.debug { "completedStepHistory [onboardingId: $onboardingId]" }
-        val stepIds =
+    fun completedSteps(onboardingId: UUID): List<CompletedStep> {
+        logger.debug { "completedSteps [onboardingId: $onboardingId]" }
+        val completedSteps =
             dsl
-                .select(STEP_SUBMISSIONS.STEP_ID)
-                .from(STEP_SUBMISSIONS)
+                .select(
+                    STEP_SUBMISSIONS.STEP_ID,
+                    STEP_SUBMISSIONS.INPUT,
+                    STEP_SUBMISSIONS.RESULT,
+                    STEP_SUBMISSIONS.RESPONSE,
+                ).from(STEP_SUBMISSIONS)
                 .where(
                     STEP_SUBMISSIONS.ONBOARDING_ID
                         .eq(onboardingId)
                         .and(STEP_SUBMISSIONS.STATUS.`in`(completingStatuses())),
                 ).orderBy(STEP_SUBMISSIONS.ID)
-                .fetch { it[STEP_SUBMISSIONS.STEP_ID]!! }
-        logger.debug { "completedStepHistory returns $stepIds" }
+                .fetch {
+                    CompletedStep(
+                        it[STEP_SUBMISSIONS.STEP_ID]!!,
+                        toObject(it[STEP_SUBMISSIONS.INPUT]!!),
+                        it[STEP_SUBMISSIONS.RESULT]?.let(::toObject),
+                        it[STEP_SUBMISSIONS.RESPONSE]?.let(::toObject),
+                    )
+                }
+        logger.debug { "completedSteps returns ${completedSteps.map { it.stepId }}" }
 
-        return stepIds
+        return completedSteps
     }
 
     private fun completingStatuses(): List<String> =
         SubmissionStatus.entries.filter { it.completesStep }.map { it.name }
 
     private fun toJsonb(json: ObjectNode): JSONB = JSONB.valueOf(json.toString())
+
+    private fun toObject(jsonb: JSONB): ObjectNode = jacksonObjectMapper().readTree(jsonb.data()) as ObjectNode
 }

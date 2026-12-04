@@ -1,0 +1,8 @@
+{
+  "condition": "stored.phone.input.number.startsWith('+31')",
+  "steps": [
+    {
+      "stepId": "other"
+    }
+  ]
+}
