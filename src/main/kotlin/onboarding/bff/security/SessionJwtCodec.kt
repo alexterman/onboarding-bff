@@ -15,6 +15,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import io.quarkus.runtime.Startup
 import io.smallrye.config.ConfigMapping
 import jakarta.enterprise.context.ApplicationScoped
+import onboarding.bff.core.exceptions.InputTooLargeException
 import onboarding.bff.core.exceptions.InvalidSessionException
 import java.security.MessageDigest
 import java.text.ParseException
@@ -41,7 +42,20 @@ data class FirstStepState(
     val flowVersion: Int,
     val challengeId: UUID? = null,
     val input: ObjectNode? = null,
-)
+) {
+    fun waitingFor(
+        challengeId: UUID,
+        input: ObjectNode,
+    ): FirstStepState {
+        if (input.toString().toByteArray().size > MAXIMUM_INPUT_BYTES) throw InputTooLargeException(MAXIMUM_INPUT_BYTES)
+
+        return copy(challengeId = challengeId, input = input)
+    }
+
+    companion object {
+        const val MAXIMUM_INPUT_BYTES = 4096
+    }
+}
 
 data class OnboardingSession(
     val onboardingId: UUID,

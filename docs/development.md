@@ -54,7 +54,7 @@ export DOCKER_HOST=unix://$(podman machine inspect --format '{{.ConnectionInfo.P
 
 ## Challenges
 
-A `USER_INPUT` step can have a `challenge` with a list of `options` (`type`, `provider`) and `passThroughOnTechnicalError`. Challenges run on steps with one option, the first step included; see the [challenge design](challenge-design.md) and the [local test](../local-test/README.md).
+A `USER_INPUT` step can have a `challenge` with a list of `options` (`type`, `provider`) and `passThroughOnTechnicalError`. A step can have one option, the first step included, and a flow with more is refused when it loads; see the [challenge design](challenge-design.md) and the [local test](../local-test/README.md).
 
 | Provider | Settings |
 |---|---|

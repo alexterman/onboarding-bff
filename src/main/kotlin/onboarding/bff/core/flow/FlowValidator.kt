@@ -11,6 +11,7 @@ internal object FlowValidator {
         buildList {
             addAll(this@FlowValidator.validateStepIdsAreUnique(flow))
             addAll(this@FlowValidator.validateChallengeTypesAreUniquePerStep(flow))
+            addAll(this@FlowValidator.validateAtMostOneChallengeOptionPerStep(flow))
             addAll(this@FlowValidator.validateTransitionsConnectExistingSteps(flow))
             addAll(this@FlowValidator.validateTerminalStepsHaveNoOutgoingTransition(flow))
             addAll(this@FlowValidator.validateOtherStepsHaveOutgoingTransition(flow))
@@ -33,6 +34,11 @@ internal object FlowValidator {
                 .keys
                 .map { "step '${step.id}' has more than one challenge option of type '$it'" }
         }
+
+    private fun validateAtMostOneChallengeOptionPerStep(flow: Flow): List<String> =
+        flow.steps
+            .filter { (it.challenge?.options?.size ?: 0) > 1 }
+            .map { "step '${it.id}' has more than one challenge option, which is not supported yet" }
 
     private fun validateTransitionsConnectExistingSteps(flow: Flow): List<String> {
         val stepIds = flow.steps.map { it.id }.toSet()
@@ -113,7 +119,7 @@ internal object FlowValidator {
     private fun terminalStepIds(flow: Flow): Set<String> =
         flow.steps
             .filter {
-                it.type in TERMINAL_STEP_TYPES
+                it.isTerminal
             }.map { it.id }
             .toSet()
 

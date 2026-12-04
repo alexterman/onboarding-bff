@@ -262,3 +262,7 @@ The `INTERNAL` step type stays. Backend work, such as a risk check, is a step th
 ### Decision — retries, bulkhead and circuit breaker from Fault Tolerance (2026-12-04)
 
 Integration calls use SmallRye Fault Tolerance built in code, not a hand-written retry loop and not annotations, because the retry count comes from each flow. A guard per host adds a bulkhead and a circuit breaker; a retry guard per retry count adds a pause between attempts. Refused calls answer 500 `INTEGRATION_UNAVAILABLE`, like every other integration failure. The five settings (`INTEGRATION_BULKHEAD_LIMIT`, `INTEGRATION_RETRY_DELAY`, `INTEGRATION_BREAKER_REQUEST_VOLUME`, `INTEGRATION_BREAKER_FAILURE_RATIO`, `INTEGRATION_BREAKER_OPEN_DURATION`) are required and have no default.
+
+### Decision — unsupported flow configuration refuses the flow at load (2026-12-04)
+
+A flow that asks for something the engine cannot run yet is refused when it loads, not answered with 501 for each user. The first case is a step with more than one challenge option; it is now a flow check, and the runtime `ChallengeNotSupportedException` is removed. The same rule applies to an `async-rest` integration and a step type nobody runs (`INTERNAL`), which still answer 501 at runtime until their checks are added (M025).

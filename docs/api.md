@@ -6,7 +6,7 @@ Base URL: `http://localhost:8099`
 |---|---|---|
 | `POST /api/v1/onboardings` | Start an onboarding for a flow `type` | Working |
 | `POST /api/v1/onboardings/next-step` | Get the current next step; also used to poll while a step is `WAIT` | Working; `WAIT` is not produced yet |
-| `POST /api/v1/onboardings/steps` | Submit the user input (`userInput`) for the current or an earlier completed step | `USER_INPUT`, with at most one challenge option; others return `501` |
+| `POST /api/v1/onboardings/steps` | Submit the user input (`userInput`) for the current or an earlier completed step | `USER_INPUT`; a challenge has one option (a flow with more is refused when it loads) |
 | `POST /api/v1/onboardings/challenges/initiate` | Initiate the pending challenge | Working |
 | `POST /api/v1/onboardings/challenges/confirm` | Confirm it with the user's proof | Working; every answer other than passed is `CHALLENGE_FAILED` |
 | `GET /swagger` | The OpenAPI contract | Working |
@@ -34,5 +34,5 @@ Initiating or confirming a challenge that has already passed answers 200 with th
 
 ## Known gaps
 
-- Challenge errors are not yet told apart, pass-through is ignored, and a step can offer only one challenge (M019).
+- Challenge errors are not yet told apart, pass-through is ignored, and a step can offer only one challenge option; a flow with more is refused when it loads (M019).
 - A `USER_INPUT` step needs a `schema` or a `challenge`; with only a challenge it asks for nothing.

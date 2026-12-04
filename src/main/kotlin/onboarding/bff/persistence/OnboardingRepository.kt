@@ -5,6 +5,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.transaction.Transactional
 import onboarding.bff.core.exceptions.OnboardingEndedException
+import onboarding.bff.core.onboarding.OnboardingStatus
 import onboarding.bff.persistence.jooq.tables.references.ONBOARDINGS
 import onboarding.bff.persistence.jooq.tables.references.STEP_SUBMISSIONS
 import org.jooq.DSLContext
@@ -15,12 +16,6 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 private val logger = KotlinLogging.logger {}
-
-enum class OnboardingStatus {
-    IN_PROGRESS,
-    COMPLETED,
-    REJECTED,
-}
 
 enum class SubmissionStatus(
     val completesStep: Boolean,
@@ -38,7 +33,18 @@ data class StepSubmission(
     val input: ObjectNode,
     val result: ObjectNode? = null,
     val challengeId: UUID? = null,
-)
+) {
+    fun pending(challengeId: UUID): StepSubmission = copy(status = SubmissionStatus.PENDING, challengeId = challengeId)
+
+    companion object {
+        fun completed(
+            stepId: String,
+            input: ObjectNode,
+            result: ObjectNode? = null,
+            challengeId: UUID? = null,
+        ): StepSubmission = StepSubmission(stepId, SubmissionStatus.COMPLETED, input, result, challengeId)
+    }
+}
 
 data class Onboarding(
     val onboardingId: UUID,

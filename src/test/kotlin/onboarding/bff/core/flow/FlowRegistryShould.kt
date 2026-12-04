@@ -90,6 +90,7 @@ class FlowRegistryShould {
         "unknown-provider.json, step 'phone' uses unknown or unconfigured provider 'NOBODY'",
         "challenge-option-without-provider.json, provider",
         "challenge-without-options.json, /steps/0/challenge/options",
+        "two-challenge-options.json, step 'phone' has more than one challenge option, which is not supported yet",
         "duplicate-challenge-types.json, step 'phone' has more than one challenge option of type 'OTP_SMS'",
         "challenge-on-terminal-step.json, /steps/1/challenge",
         "challenge-step-type.json, /steps/0/type",
