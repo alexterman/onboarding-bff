@@ -90,19 +90,6 @@ class IntegrationFailureShould {
     }
 
     @Test
-    fun `refuse to start a flow that gives its first step an integration, and call nobody`() {
-        // Given
-        dataSource.insertFlow("invalid/integration-on-first-step.json")
-
-        // When
-        post("", """{"type": "PERSONAL"}""", 500)
-
-        // Then
-        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
-        thirdParty.verify(0, postRequestedFor(urlEqualTo(INTEGRATION_PATH)))
-    }
-
-    @Test
     fun `fill the step from a mapped error answer that is not JSON`() {
         // Given
         thirdParty.stubFor(

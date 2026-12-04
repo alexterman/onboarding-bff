@@ -70,7 +70,11 @@ class OnboardingService(
         val session = OnboardingSession(onboardingId, expiresAt, FirstStepState(flow.type, flow.version))
 
         logger.debug { "startOnboarding returns [stepId: ${flow.entryStep.id}]" }
-        return OnboardingNextStep(onboardingId, sessionJwtCodec.issue(session), flow.entryStep)
+        return OnboardingNextStep(
+            onboardingId,
+            sessionJwtCodec.issue(session),
+            presentFirstStep(onboardingId, flow.type, flow.version, flow.entryStep),
+        )
     }
 
     fun resumeOnboarding(session: OnboardingSession): OnboardingNextStep {
@@ -228,7 +232,10 @@ class OnboardingService(
         val stepChallenge = StepChallenge(challengeId, ChallengeAction.INITIATE, challenge.types)
 
         logger.debug { "submitStep returns [stepId: ${firstStep.id}, next: ${stepChallenge.next}]" }
-        return OnboardingNextStep(session.onboardingId, sessionJwtCodec.issue(waitingSession), firstStep, stepChallenge)
+        val shownStep =
+            presentFirstStep(session.onboardingId, firstStepState.flowType, firstStepState.flowVersion, firstStep)
+
+        return OnboardingNextStep(session.onboardingId, sessionJwtCodec.issue(waitingSession), shownStep, stepChallenge)
     }
 
     private fun initiateFirstStepChallenge(
@@ -243,7 +250,9 @@ class OnboardingService(
         val challenge = toInitiatedChallenge(flow.entryStep, option, challengeId, challengeType)
 
         logger.debug { "initiateChallenge returns [stepId: ${flow.entryStep.id}, next: ${challenge.next}]" }
-        return OnboardingNextStep(session.onboardingId, sessionJwtCodec.issue(session), flow.entryStep, challenge)
+        val shownStep = presentFirstStep(session.onboardingId, flow.type, flow.version, flow.entryStep)
+
+        return OnboardingNextStep(session.onboardingId, sessionJwtCodec.issue(session), shownStep, challenge)
     }
 
     private fun confirmFirstStepChallenge(
@@ -295,7 +304,11 @@ class OnboardingService(
     ): OnboardingNextStep {
         val flow = flowRegistry.getFlow(firstStepState.flowType, firstStepState.flowVersion)
 
-        return OnboardingNextStep(session.onboardingId, sessionJwtCodec.issue(session), flow.entryStep)
+        return OnboardingNextStep(
+            session.onboardingId,
+            sessionJwtCodec.issue(session),
+            presentFirstStep(session.onboardingId, flow.type, flow.version, flow.entryStep),
+        )
     }
 
     private fun toCurrentNextStep(onboarding: Onboarding): OnboardingNextStep {
@@ -428,6 +441,13 @@ class OnboardingService(
         logger.debug { "runInternalSteps ran [stepId: ${nextStep.id}, nextStep: ${following.id}]" }
         return runInternalSteps(onboardingId, flow, following, completed)
     }
+
+    private fun presentFirstStep(
+        onboardingId: UUID,
+        flowType: String,
+        flowVersion: Int,
+        firstStep: StepDefinition,
+    ): StepDefinition = integrationExecutor.invoke(firstStep, IntegrationContext(onboardingId, flowType, flowVersion))
 
     private fun nextStepOrFail(
         onboardingId: UUID,

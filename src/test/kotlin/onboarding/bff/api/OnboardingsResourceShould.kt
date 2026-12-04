@@ -3,6 +3,7 @@ package onboarding.bff.api
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo
+import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.matching
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
@@ -359,6 +360,32 @@ class OnboardingsResourceShould {
         assertThat(resumed.errorCode()).isEqualTo("ONBOARDING_FAILED")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'FAILED'")).isEqualTo(1)
         assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE step_id = 'phone'")).isZero()
+    }
+
+    @ParameterizedTest
+    @CsvSource("true, done, COMPLETED", "false, rejected, REJECTED")
+    fun `show the first step with data from a third party, and branch on what the customer accepts`(
+        accepted: Boolean,
+        expectedStepId: String,
+        expectedStatus: String,
+    ) {
+        // Given
+        dataSource.insertFlow("integration-on-first-step.json")
+        thirdParty.stubFor(get(urlEqualTo("/terms")).willReturn(aResponse().withBody(integrationAnswer("terms.json"))))
+
+        // When
+        val started = post("", """{"type": "TERMS"}""", 200)
+        val jwt = started.extract().path<String>("session.jwt")
+        val submitted = submit(jwt, "terms", """{"accepted": $accepted}""", 200)
+
+        // Then
+        assertThat(
+            started.extract().path<String>("nextStep.payload.text"),
+        ).isEqualTo("The long terms and conditions text")
+        assertThat(submitted.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
+        assertThat(
+            dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = '$expectedStatus'"),
+        ).isEqualTo(1)
     }
 
     @ParameterizedTest

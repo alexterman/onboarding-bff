@@ -274,3 +274,7 @@ An `INTERNAL` step is a normal step that the engine runs instead of the app: rig
 ### Decision — what a condition can read (2026-12-05)
 
 A condition reads `stored.<stepId>.input` and `stored.<stepId>.result` for every completed step, `result` (the mapped result of the step being left) and `response` (its raw answer: status, headers and body). The raw answer is stored with the step only when the flow sets `dataContract.storeResponse`, so third-party data is not kept by default; a condition that reads `response` without it fails when evaluated and ends the onboarding as `FAILED`. The request an integration sent is not exposed, since no routing decision needs it. The onboarding's own fields are not exposed yet; they come with `StartedOnboarding` (M024).
+
+### Decision — the first step may have an integration (2026-12-05)
+
+The first step is a normal step: it may have an integration, which runs every time the step is shown (at start, on resume, and when its challenge is initiated). This supersedes the rule that refused it. Start is open before any CAPTCHA, so a flow that wants protection puts a CAPTCHA-only step first and the integration on the second step; a flow that puts an integration on the first step accepts that every start calls the third party.
