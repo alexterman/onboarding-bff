@@ -38,6 +38,21 @@ data class RestAnswer(
     val body: String,
 )
 
+internal fun toOrigin(url: String): String {
+    val uri = URI(url)
+    val scheme = uri.scheme.lowercase()
+    val port =
+        if (uri.port != -1) {
+            uri.port
+        } else if (scheme == "https") {
+            443
+        } else {
+            80
+        }
+
+    return "$scheme://${(uri.host ?: uri.authority).lowercase()}:$port"
+}
+
 private data class ClientKey(
     val host: String,
     val timeout: Duration,
@@ -58,17 +73,11 @@ class RestIntegrationClient(
 
     fun call(call: RestCall): RestAnswer {
         logger.debug { "call [method: ${call.method}, url: ${call.url}, retries: ${call.retries}]" }
-        val host = hostOf(call.url)
+        val host = toOrigin(call.url)
 
         return retryGuardFor(call.retries).call {
             hostGuardFor(host).call { send(clientFor(host, call.timeout), call) }
         }
-    }
-
-    private fun hostOf(url: String): String {
-        val uri = URI(url)
-
-        return "${uri.scheme}://${uri.authority}"
     }
 
     private fun retryGuardFor(retries: Int): TypedGuard<RestAnswer> =
@@ -80,6 +89,7 @@ class RestIntegrationClient(
                 .withDescription("integration-retry")
                 .withRetry()
                 .maxRetries(retries)
+                .maxDuration(0, ChronoUnit.MILLIS)
                 .delay(delay, ChronoUnit.MILLIS)
                 .jitter(delay / 4, ChronoUnit.MILLIS)
                 .retryOn(IntegrationCallFailedException::class.java)
