@@ -1,35 +1,35 @@
 package onboarding.bff.core.integrations
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.module.kotlin.treeToValue
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 class PlaceholderResolverShould {
     private val mapper = jacksonObjectMapper()
-    private val values = mapOf("name" to "Alex", "env.TOKEN" to "secret")
 
-    private fun json(text: String) = mapper.readTree(text.replace('#', '$'))
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "names-in-a-text",
+            "no-names",
+            "nested-objects-and-arrays",
+            "dotted-names-in-nested-values",
+        ],
+    )
+    fun `list the names of a template and replace them, keeping other values as they are`(case: String) {
+        // Given
+        val example = jsonExample("placeholders/$case.json")
+        val values: Map<String, String> = mapper.treeToValue(example.get("values"))
+        val expectedNames: List<String> = mapper.treeToValue(example.get("names"))
 
-    @Test
-    fun `list every name in a text, dotted names included`() {
-        assertThat(PlaceholderResolver.names("\${name} and \${env.TOKEN} and \${name}"))
-            .containsExactly("name", "env.TOKEN", "name")
-        assertThat(PlaceholderResolver.names("nothing here")).isEmpty()
-    }
+        // When
+        val names = PlaceholderResolver.names(example.get("template"))
+        val rendered = PlaceholderResolver.render(example.get("template")) { values.getValue(it) }
 
-    @Test
-    fun `list the names in nested objects and arrays, ignoring other values`() {
-        val template = json("""{"a": "#{name}", "b": [{"c": "#{env.TOKEN}"}, 1, true, null]}""")
-
-        assertThat(PlaceholderResolver.names(template)).containsExactly("name", "env.TOKEN")
-    }
-
-    @Test
-    fun `replace names at any depth and keep other values as they are`() {
-        val template = json("""{"a": "#{name}", "b": [{"c": "x-#{name}"}, 1, true, null]}""")
-
-        val rendered = PlaceholderResolver.render(template) { values.getValue(it) }
-
-        assertThat(rendered).isEqualTo(mapper.readTree("""{"a": "Alex", "b": [{"c": "x-Alex"}, 1, true, null]}"""))
+        // Then
+        assertThat(names).isEqualTo(expectedNames)
+        assertThat(rendered).isEqualTo(example.get("rendered"))
     }
 }

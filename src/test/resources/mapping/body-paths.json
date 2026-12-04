@@ -1,0 +1,59 @@
+{
+  "answer": {
+    "status": 200,
+    "headers": {
+      "x-code": "C42"
+    },
+    "body": {
+      "id": 42,
+      "user": {
+        "name": "Alex",
+        "nick": null
+      },
+      "items": [
+        {
+          "id": "a",
+          "on": false
+        },
+        {
+          "id": "b",
+          "on": true
+        }
+      ]
+    }
+  },
+  "map": {
+    "top": {
+      "from": "body",
+      "path": "$.id"
+    },
+    "nested": {
+      "from": "body",
+      "path": "$.user.name"
+    },
+    "second": {
+      "from": "body",
+      "path": "$.items[1].id"
+    },
+    "active": {
+      "from": "body",
+      "path": "$.items[?(@.on == true)].id"
+    },
+    "all": {
+      "from": "body",
+      "path": "$.items[*].id"
+    }
+  },
+  "expected": {
+    "top": 42,
+    "nested": "Alex",
+    "second": "b",
+    "active": [
+      "b"
+    ],
+    "all": [
+      "a",
+      "b"
+    ]
+  }
+}

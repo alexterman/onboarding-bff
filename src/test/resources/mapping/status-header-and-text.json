@@ -1,0 +1,26 @@
+{
+  "answer": {
+    "status": 404,
+    "headers": {
+      "x-code": "C42"
+    },
+    "text": "plain"
+  },
+  "map": {
+    "status": {
+      "from": "status"
+    },
+    "code": {
+      "from": "header",
+      "name": "X-CODE"
+    },
+    "text": {
+      "from": "text"
+    }
+  },
+  "expected": {
+    "status": 404,
+    "code": "C42",
+    "text": "plain"
+  }
+}

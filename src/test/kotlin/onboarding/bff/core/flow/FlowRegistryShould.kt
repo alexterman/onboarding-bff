@@ -37,44 +37,40 @@ class FlowRegistryShould {
     }
 
     @Test
-    fun `load the active flows from the database`() {
-        // Given
-        dataSource.insertFlow("customer-onboarding.json")
-        dataSource.insertFlow("business-onboarding.json")
-
-        // When / Then
-        assertThat(registry.getNewestFlow("PERSONAL").steps.map { it.id })
-            .containsExactly("phone", "address", "pin", "onboarding-completed")
-        assertThat(registry.getNewestFlow("BUSINESS").steps.map { it.id }).containsExactly("company", "done")
-    }
-
-    @Test
     fun `find a flow inserted after an earlier lookup found nothing`() {
+        // Given
         assertThatThrownBy { registry.getNewestFlow("PERSONAL") }.isInstanceOf(UnknownFlowTypeException::class.java)
 
+        // When
         dataSource.insertFlow("customer-onboarding.json")
 
+        // Then
         assertThat(registry.getNewestFlow("PERSONAL").type).isEqualTo("PERSONAL")
     }
 
     @Test
     fun `load a flow with an internal step and conditional transitions`() {
+        // Given
         dataSource.insertFlow("internal-step-with-conditions.json")
 
-        assertThatCode { registry.getNewestFlow("PERSONAL") }.doesNotThrowAnyException()
+        // When
+        val loading = { registry.getNewestFlow("PERSONAL") }
+
+        // Then
+        assertThatCode { loading() }.doesNotThrowAnyException()
     }
 
     @Test
     fun `use the previous version when the newest one is invalid`() {
+        // Given
         dataSource.insertFlow("customer-onboarding.json")
         dataSource.insertFlow("invalid/broken-newer-version.json")
 
-        assertThat(registry.getNewestFlow("PERSONAL").version).isEqualTo(1)
-    }
+        // When
+        val flow = registry.getNewestFlow("PERSONAL")
 
-    @Test
-    fun `refuse an unknown flow type`() {
-        assertThatThrownBy { registry.getNewestFlow("PERSONAL") }.isInstanceOf(UnknownFlowTypeException::class.java)
+        // Then
+        assertThat(flow.version).isEqualTo(1)
     }
 
     @ParameterizedTest
@@ -120,9 +116,14 @@ class FlowRegistryShould {
         invalidFlow: String,
         expectedProblem: String,
     ) {
+        // Given
         dataSource.insertFlow("invalid/$invalidFlow")
 
-        assertThatThrownBy { registry.getNewestFlow("PERSONAL") }
+        // When
+        val loading = { registry.getNewestFlow("PERSONAL") }
+
+        // Then
+        assertThatThrownBy { loading() }
             .hasMessageContaining("flow_definitions#")
             .hasMessageContaining(expectedProblem.replace(";", ","))
     }

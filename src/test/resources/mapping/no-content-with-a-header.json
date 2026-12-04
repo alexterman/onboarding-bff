@@ -1,0 +1,18 @@
+{
+  "answer": {
+    "status": 204,
+    "headers": {
+      "x-code": "C42"
+    },
+    "text": ""
+  },
+  "map": {
+    "c": {
+      "from": "header",
+      "name": "x-code"
+    }
+  },
+  "expected": {
+    "c": "C42"
+  }
+}
