@@ -1,5 +1,5 @@
 {
-  "id": "hook-flow",
+  "id": "integration-flow",
   "type": "PERSONAL",
   "version": 1,
   "steps": [
@@ -27,7 +27,7 @@
         "dataContract": {
           "request": {
             "headers": {
-              "Authorization": "Bearer ${env.HOOK_TOKEN}",
+              "Authorization": "Bearer ${env.INTEGRATION_TOKEN}",
               "X-Flow": "${flowType}"
             },
             "payload": {

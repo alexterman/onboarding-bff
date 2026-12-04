@@ -1,10 +1,10 @@
 # Integrations
 
-**Status:** the post-onboarding hook is implemented (M021): a `sync-rest` integration on any step but the first. `async-rest`, `${input...}` values and the `REST` challenge provider (M007) are not.
+**Status:** a `sync-rest` integration on any step but the first is implemented (M021). `async-rest`, `${input...}` values and the `REST` challenge provider (M007) are not.
 
 ## What it is
 
-A step can call a third party over REST and use its answer in the flow. Any step except the first can have one: when the engine returns that step, it calls the third party and puts what it answers into the step's `payload`. The first use is the **post-onboarding hook** on a `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING` step. The first step cannot have one, because no onboarding exists yet when it is shown; a flow that gives it one is refused when it loads.
+A step can call a third party over REST and use its answer in the flow. Any step except the first can have one: when the engine returns that step, it calls the third party and puts what it answers into the step's `payload`. The usual case is the last step, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`. The first step cannot have one, because no onboarding exists yet when it is shown; a flow that gives it one is refused when it loads.
 
 ## Flow format
 
@@ -16,14 +16,14 @@ A step can call a third party over REST and use its answer in the flow. Any step
   "integration": {
     "type": "sync-rest",
     "connectivity": {
-      "url": "http://hooks.example.com/post-onboarding",
+      "url": "http://api.example.com/post-onboarding",
       "method": "POST",
       "timeoutSeconds": 5,
       "retries": 3
     },
     "dataContract": {
       "request": {
-        "headers": { "Authorization": "Bearer ${env.HOOK_TOKEN}" },
+        "headers": { "Authorization": "Bearer ${env.INTEGRATION_TOKEN}" },
         "payload": { "onboardingId": "${onboardingId}", "flowType": "${flowType}" }
       },
       "response": [
@@ -98,7 +98,7 @@ The app never sees the third party's answer. It gets the step's `payload` with o
 
 ## When it is called
 
-Every time the engine returns that step: when the step before it completes, and on later next-step calls, so a step the user comes back to calls again. Nothing from the answer is saved, and the hook must be safe to call again; the `Idempotency-Key` stays the same for one onboarding and step.
+Every time the engine returns that step: when the step before it completes, and on later next-step calls, so a step the user comes back to calls again. Nothing from the answer is saved, and the third party must be safe to call again; the `Idempotency-Key` stays the same for one onboarding and step.
 
 ## Failures
 

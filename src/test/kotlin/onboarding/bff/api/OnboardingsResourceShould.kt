@@ -1,5 +1,12 @@
 package onboarding.bff.api
 
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.equalTo
+import com.github.tomakehurst.wiremock.client.WireMock.matching
+import com.github.tomakehurst.wiremock.client.WireMock.post
+import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import io.agroal.api.AgroalDataSource
 import io.quarkus.cache.Cache
 import io.quarkus.cache.CacheName
@@ -11,12 +18,14 @@ import io.restassured.http.ContentType
 import io.restassured.response.ValidatableResponse
 import jakarta.inject.Inject
 import onboarding.bff.api.resources.OnboardingsResource
+import onboarding.bff.configs.IntegrationMockTestResource
 import onboarding.bff.configs.PostgresTestResource
 import onboarding.bff.configs.RecaptchaTestResource
 import onboarding.bff.configs.RestAssuredTestResource
 import onboarding.bff.core.flow.FlowRegistry
 import onboarding.bff.core.flow.countRows
 import onboarding.bff.core.flow.insertFlow
+import onboarding.bff.core.flow.integrationAnswer
 import onboarding.bff.core.flow.runSql
 import onboarding.bff.security.OnboardingSession
 import onboarding.bff.security.SessionJwtCodec
@@ -34,6 +43,7 @@ import java.util.UUID
 @QuarkusTestResource(RestAssuredTestResource::class)
 @QuarkusTestResource(PostgresTestResource::class)
 @QuarkusTestResource(RecaptchaTestResource::class)
+@QuarkusTestResource(IntegrationMockTestResource::class)
 @TestHTTPEndpoint(OnboardingsResource::class)
 class OnboardingsResourceShould {
     @Inject
@@ -51,8 +61,14 @@ class OnboardingsResourceShould {
     @CacheName("newest-flows")
     private lateinit var newestFlowCache: Cache
 
+    private lateinit var thirdParty: WireMockServer
+
     @BeforeEach
     fun seedFlow() {
+        thirdParty.resetAll()
+        thirdParty.stubFor(
+            post(urlEqualTo("/post-onboarding")).willReturn(aResponse().withBody(integrationAnswer("account.json"))),
+        )
         dataSource.insertFlow("customer-onboarding.json")
     }
 
@@ -78,6 +94,15 @@ class OnboardingsResourceShould {
 
         val phoneSubmitted = submit(jwt, "phone", """{"phone": "+37255512345"}""", 200)
         assertThat(phoneSubmitted.extract().path<String>("nextStep.id")).isEqualTo("address")
+        assertThat(phoneSubmitted.extract().path<String>("nextStep.payload.accessCode")).isEqualTo("acc-1")
+        thirdParty.verify(
+            1,
+            postRequestedFor(urlEqualTo("/post-onboarding"))
+                .withHeader("X-Flow", equalTo("PERSONAL"))
+                .withHeader("X-Onboarding-ID", matching("[0-9a-f-]{36}"))
+                .withHeader("Idempotency-Key", matching("[0-9a-f-]{36}:address"))
+                .withRequestBody(matching(".*\"flowType\":\"PERSONAL\".*\"flowVersion\":\"1\".*")),
+        )
         assertThat(
             dataSource.countRows(
                 "SELECT count(*) FROM onboardings WHERE flow_type = 'PERSONAL' AND status = 'IN_PROGRESS'",
@@ -112,10 +137,13 @@ class OnboardingsResourceShould {
     @ParameterizedTest
     @ValueSource(strings = ["{}", "{\"phone\": 123}"])
     fun `create nothing when the first step input does not match its schema`(userInput: String) {
+        // Given
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
 
+        // When
         val response = submit(jwt, "phone", userInput, 400)
 
+        // Then
         assertThat(response.errorCode()).isEqualTo("INVALID_INPUT")
         assertThat(response.asMap()).doesNotContainKey("nextStep")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
@@ -123,20 +151,26 @@ class OnboardingsResourceShould {
 
     @Test
     fun `answer the first step again from the session alone and create nothing`() {
+        // Given
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
 
+        // When
         val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
 
+        // Then
         assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("phone")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
     }
 
     @Test
     fun `refuse a step other than the first before the onboarding exists`() {
+        // Given
         val jwt = post("", """{"type": "PERSONAL"}""", 200).extract().path<String>("session.jwt")
 
+        // When
         val response = submit(jwt, "pin", """{"code": "1234"}""", 409)
 
+        // Then
         assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
     }
@@ -209,10 +243,13 @@ class OnboardingsResourceShould {
 
     @Test
     fun `reject submitting a step that is not the next step`() {
+        // Given
         val jwt = onboardingWith("phone")
 
+        // When
         val response = submit(jwt, "pin", """{"code": "1234"}""", 409)
 
+        // Then
         assertThat(response.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
         assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(1)
     }
@@ -243,8 +280,10 @@ class OnboardingsResourceShould {
 
     @Test
     fun `reject starting an onboarding of an unknown flow type`() {
+        // When
         val response = post("", """{"type": "UNKNOWN"}""", 400)
 
+        // Then
         assertThat(response.errorCode()).isEqualTo("UNKNOWN_FLOW_TYPE")
         assertThat(response.asMap()).doesNotContainKey("nextStep")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
@@ -270,11 +309,14 @@ class OnboardingsResourceShould {
 
     @Test
     fun `answer next step with the rejection step and its payload`() {
+        // Given
         dataSource.insertFlow("rejected-onboarding.json")
         val jwt = onboardingWith("phone", flowType = "REJECTED")
 
+        // When
         val response = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
 
+        // Then
         assertThat(response.extract().path<String>("nextStep.type")).isEqualTo("REJECT_ONBOARDING")
         assertThat(
             response.extract().path<String>("nextStep.payload.message"),
@@ -325,43 +367,55 @@ class OnboardingsResourceShould {
 
     @Test
     fun `reject next step with a jwt that is not valid`() {
+        // When
         val response = post("/next-step", """{"session": {"jwt": "eyJ"}}""", 401)
 
+        // Then
         assertThat(response.errorCode()).isEqualTo("INVALID_SESSION")
         assertThat(response.asMap()).doesNotContainKey("nextStep")
     }
 
     @Test
     fun `reject next step when the onboarding no longer exists`() {
+        // Given
         val jwt = onboardingWith("phone")
         dataSource.runSql("DELETE FROM onboardings")
 
-        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 404).errorCode().let {
-            assertThat(it).isEqualTo("ONBOARDING_NOT_FOUND")
-        }
+        // When
+        val response = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 404)
+
+        // Then
+        assertThat(response.errorCode()).isEqualTo("ONBOARDING_NOT_FOUND")
     }
 
     @Test
     fun `reject next step with an expired jwt`() {
+        // Given
         val jwt = sessionJwtCodec.issue(OnboardingSession(UUID.randomUUID(), Instant.now().minusSeconds(60)))
 
+        // When
         val response = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 401)
 
+        // Then
         assertThat(response.errorCode()).isEqualTo("INVALID_SESSION")
     }
 
     @Test
     fun `reject a request missing required fields with the error envelope`() {
+        // When
         val response = post("/steps", """{"stepId": "verify-phone", "session": {"jwt": "eyJ"}}""", 400)
 
+        // Then
         assertThat(response.errorCode()).isEqualTo("INVALID_REQUEST")
         assertThat(response.asMap()).doesNotContainKey("nextStep")
     }
 
     @Test
     fun `reject a malformed body with the error envelope`() {
+        // When
         val response = post("", """{"type": """, 400)
 
+        // Then
         assertThat(response.errorCode()).isEqualTo("INVALID_REQUEST")
     }
 

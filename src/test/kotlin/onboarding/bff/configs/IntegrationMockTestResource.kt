@@ -10,7 +10,7 @@ class IntegrationMockTestResource : QuarkusTestResourceLifecycleManager {
     override fun start(): Map<String, String> {
         server.start()
 
-        return mapOf("HOOK_TOKEN" to "hook-secret")
+        return mapOf("INTEGRATION_TOKEN" to "integration-secret")
     }
 
     override fun inject(testInjector: QuarkusTestResourceLifecycleManager.TestInjector) {

@@ -24,12 +24,12 @@ services:
       timeout: 3s
       retries: 10
 
-  bank-hooks:
+  bank-integrations:
     image: wiremock/wiremock:3.13.2
-    container_name: onboarding-bff-bank-hooks
+    container_name: onboarding-bff-bank-integrations
     command: ["--global-response-templating"]
     ports:
-      - "${HOOKS_PORT:-9091}:8080"
+      - "${INTEGRATIONS_PORT:-9091}:8080"
     volumes:
       - ./local-test/wiremock:/home/wiremock:ro
 

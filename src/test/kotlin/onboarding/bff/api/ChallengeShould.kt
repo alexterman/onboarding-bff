@@ -99,12 +99,15 @@ class ChallengeShould {
 
     @Test
     fun `keep the step pending when the challenge is not passed`() {
+        // Given
         google.answerWith("low-score.json")
         val jwt = startedOnboarding()
         val challengeId = submitPhone(jwt, 200).challengeId()
 
+        // When
         val response = confirm(jwt, challengeId, 400)
 
+        // Then
         assertThat(response.errorCode()).isEqualTo("CHALLENGE_FAILED")
         assertThat(nextStepId(jwt)).isEqualTo("phone")
         assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions WHERE status = 'PENDING'"))
@@ -113,13 +116,16 @@ class ChallengeShould {
 
     @Test
     fun `refuse a challenge replaced by submitting the step again`() {
+        // Given
         val jwt = startedOnboarding()
         val replacedChallengeId = submitPhone(jwt, 200).challengeId()
         submitPhone(jwt, 200)
 
+        // When
         val initiated = initiate(jwt, replacedChallengeId, 404)
         val confirmed = confirm(jwt, replacedChallengeId, 404)
 
+        // Then
         assertThat(initiated.errorCode()).isEqualTo("CHALLENGE_NOT_FOUND")
         assertThat(confirmed.errorCode()).isEqualTo("CHALLENGE_NOT_FOUND")
         assertThat(google.requests).isEmpty()
@@ -127,13 +133,16 @@ class ChallengeShould {
 
     @Test
     fun `answer calls for a passed challenge with the current step, even once the onboarding is completed`() {
+        // Given
         val jwt = startedOnboarding()
         val challengeId = submitPhone(jwt, 200).challengeId()
         confirm(jwt, challengeId, 200)
 
+        // When
         val initiated = initiate(jwt, challengeId, 200)
         val confirmed = confirm(jwt, challengeId, 200)
 
+        // Then
         assertThat(initiated.extract().path<String>("nextStep.id")).isEqualTo("done")
         assertThat(confirmed.extract().path<String>("nextStep.id")).isEqualTo("done")
         assertThat(google.requests).hasSize(1)
@@ -188,24 +197,30 @@ class ChallengeShould {
 
     @Test
     fun `save nothing when the challenge of the first step is not passed`() {
+        // Given
         google.answerWith("low-score.json")
         val jwt = post("", """{"type": "CHALLENGED_FIRST"}""", 200).extract().path<String>("session.jwt")
         val submitted = submitFirst(jwt, "{}", 200)
 
+        // When
         val response = confirm(submitted.jwt(), submitted.challengeId(), 400)
 
+        // Then
         assertThat(response.errorCode()).isEqualTo("CHALLENGE_FAILED")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
     }
 
     @Test
     fun `use the input submitted last for the first step`() {
+        // Given
         val jwt = post("", """{"type": "CHALLENGED_FIRST"}""", 200).extract().path<String>("session.jwt")
         submitFirst(jwt, """{"phone": "+37255511111"}""", 200)
         val resubmitted = submitFirst(jwt, """{"phone": "+37255522222"}""", 200)
 
+        // When
         confirm(resubmitted.jwt(), resubmitted.challengeId(), 200)
 
+        // Then
         assertThat(
             dataSource.countRows("SELECT count(*) FROM step_submissions WHERE input ->> 'phone' = '+37255522222'"),
         ).isEqualTo(1)
@@ -253,11 +268,14 @@ class ChallengeShould {
 
     @Test
     fun `refuse a first step input that is too large to wait in the session`() {
+        // Given
         val jwt = post("", """{"type": "CHALLENGED_FIRST"}""", 200).extract().path<String>("session.jwt")
         val tooLarge = "a".repeat(4096)
 
+        // When
         val response = submitFirst(jwt, """{"phone": "$tooLarge"}""", 400)
 
+        // Then
         assertThat(response.errorCode()).isEqualTo("INVALID_REQUEST")
     }
 
@@ -280,10 +298,13 @@ class ChallengeShould {
 
     @Test
     fun `answer not implemented for a first step offering more than one challenge`() {
+        // Given
         val jwt = post("", """{"type": "TWO_OPTIONS"}""", 200).extract().path<String>("session.jwt")
 
+        // When
         submitFirst(jwt, "{}", 501)
 
+        // Then
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
     }
 
