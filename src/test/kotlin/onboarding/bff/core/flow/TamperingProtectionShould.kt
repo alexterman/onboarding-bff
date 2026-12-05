@@ -21,6 +21,9 @@ class TamperingProtectionShould {
             "version-differs",
             "field-missing",
             "nested-key-order",
+            "number-written-with-a-decimal-point",
+            "numbers-inside-an-object-and-an-array",
+            "different-numbers",
         ],
     )
     fun `give one signature for the same protected values and another when they change`(case: String) {

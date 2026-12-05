@@ -1,0 +1,29 @@
+{
+  "config": {
+    "fields": [
+      "termsText",
+      "termsVersion"
+    ]
+  },
+  "values": {
+    "termsText": {
+      "prices": [
+        1.0,
+        2,
+        3.5
+      ]
+    },
+    "termsVersion": "v3"
+  },
+  "other": {
+    "termsText": {
+      "prices": [
+        1,
+        2.0,
+        3.5
+      ]
+    },
+    "termsVersion": "v3"
+  },
+  "same": true
+}

@@ -1,22 +1,21 @@
 package onboarding.bff.core.flow
 
 import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.SerializationFeature
-import com.fasterxml.jackson.databind.node.JsonNodeFactory
-import com.fasterxml.jackson.databind.node.NullNode
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import java.math.BigDecimal
 import java.security.MessageDigest
 
-private val mapper = jacksonObjectMapper().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+private val mapper = jacksonObjectMapper()
 
 data class TamperingProtection(
     val fields: List<String>,
 ) {
     fun signText(values: ObjectNode): String {
-        val signed = JsonNodeFactory.instance.objectNode()
-        fields.sorted().forEach { signed.set<JsonNode>(it, values.get(it) ?: NullNode.instance) }
-        val canonical = mapper.writeValueAsString(mapper.convertValue(signed, Map::class.java))
+        val canonical =
+            fields.sorted().joinToString(",", "{", "}") { field ->
+                mapper.writeValueAsString(field) + ":" + toCanonicalText(values.get(field))
+            }
 
         return MessageDigest
             .getInstance(
@@ -24,4 +23,32 @@ data class TamperingProtection(
             ).digest(canonical.toByteArray())
             .joinToString("") { "%02x".format(it) }
     }
+
+    private fun toCanonicalText(node: JsonNode?): String =
+        when {
+            node == null || node.isNull -> {
+                "null"
+            }
+
+            node.isNumber -> {
+                toCanonicalNumber(node.decimalValue())
+            }
+
+            node.isObject -> {
+                node.fieldNames().asSequence().sorted().joinToString(",", "{", "}") {
+                    mapper.writeValueAsString(it) + ":" + toCanonicalText(node.get(it))
+                }
+            }
+
+            node.isArray -> {
+                node.joinToString(",", "[", "]") { toCanonicalText(it) }
+            }
+
+            else -> {
+                mapper.writeValueAsString(node)
+            }
+        }
+
+    private fun toCanonicalNumber(number: BigDecimal): String =
+        if (number.signum() == 0) "0" else number.stripTrailingZeros().toPlainString()
 }

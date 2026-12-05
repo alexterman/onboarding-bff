@@ -30,6 +30,8 @@ Requests carry `session` (an encrypted JWT), `stepId` and `userInput`. Successfu
 | `NOT_IMPLEMENTED` | 501 | The step cannot be submitted yet |
 | `INTEGRATION_UNAVAILABLE` | 500 | A third party called by a step did not answer well; try again |
 
+A step with tampering protection can be retried with the session the app already holds, for example when a response was lost. Once the app has received the next step, its session no longer carries that step's signature, so resubmitting the protected step answers 403 `INPUT_TAMPERED`.
+
 An onboarding that has ended (`COMPLETED`, `REJECTED` or `FAILED`) accepts no changes: submitting a step and initiating or confirming an unpassed challenge answer 409 `STEP_NOT_ALLOWED`. This also holds for a request that was already being processed when the onboarding ended.
 
 Initiating or confirming a challenge that has already passed answers 200 with the current step, without calling the provider or changing anything, so a lost response can be repeated.
