@@ -12,6 +12,7 @@ import onboarding.bff.core.exceptions.PermanentIntegrationFailureException
 import onboarding.bff.core.integrations.IntegrationExecutor
 import onboarding.bff.core.integrations.REST_PROVIDER
 import onboarding.bff.core.integrations.ResponseMapper
+import onboarding.bff.core.integrations.toPlaceholderText
 import java.security.MessageDigest
 
 private val logger = KotlinLogging.logger {}
@@ -77,12 +78,12 @@ class RestChallengeProvider(
             }
 
             name.startsWith("input.") -> {
-                call.input.get(name.removePrefix("input."))?.asText()
+                call.input.get(name.removePrefix("input."))?.toPlaceholderText()
                     ?: throw PermanentIntegrationFailureException("the saved input has no field for '$name'")
             }
 
             name.startsWith("proof.") && proof != null -> {
-                proof.get(name.removePrefix("proof."))?.asText()
+                proof.get(name.removePrefix("proof."))?.toPlaceholderText()
                     ?: throw ChallengeFailedException("the proof has no field for '$name'")
             }
 

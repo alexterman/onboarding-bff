@@ -128,7 +128,11 @@ class IntegrationExecutor(
                 ?.fieldNames()
                 ?.asSequence()
                 ?.toSet()
-                .orEmpty()
+                .orEmpty() -
+                step.storeConfig
+                    ?.ignoredFields
+                    .orEmpty()
+                    .toSet()
         val isRest = option.provider == REST_PROVIDER
         val missing =
             listOf("initiate" to option.initiate, "confirm" to option.confirm)
@@ -328,7 +332,7 @@ class IntegrationExecutor(
             }
         val value = parts.drop(2).fold<String, JsonNode?>(root) { node, field -> node?.get(field) }
 
-        return value?.takeUnless { it.isNull }?.let { if (it.isValueNode) it.asText() else it.toString() }
+        return value?.toPlaceholderText()
             ?: throw PermanentIntegrationFailureException("there is no saved value for '$name'")
     }
 

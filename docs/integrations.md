@@ -39,10 +39,11 @@ A challenge option with `"provider": "REST"` runs its challenge through a third 
 - **Initiate:** the mapped answer is the data returned to the app.
 - **Confirm:** the matching rule's `outcome` (`PASSED`, `FAILED` or `ERROR`) decides. `FAILED` and `ERROR` answer 400 `CHALLENGE_FAILED`. A status no rule covers, or a failed call, answers 500 `INTEGRATION_UNAVAILABLE`, with the same retries, bulkhead and breaker as any integration.
 - **Request values:** `${challengeId}`, `${input.<field>}` (the saved step input) and, in `confirm` only, `${proof.<field>}` (what the user sent). The destination, such as the phone number, must come from `${input.<field>}`, as the provider contract requires.
+- **Structured values:** an object or an array in `${input.…}` or `${proof.…}` is sent as its JSON text, like a saved value. A missing or null value is not sent: it ends the call (a missing proof field answers 400, a missing input field is a flow error).
 - **Idempotency key:** `<challengeId>:initiate` for the first call, and `<challengeId>:confirm:<hash of the proof>` for the second. A code sent again keeps its key, and a corrected code gets a new one, so a provider that replays an answer per key never replays the rejection of a different code.
 - **In a URL,** values from `${input.…}`, `${proof.…}` and `${stored.…}` are encoded, so a `+` or an `&` in a phone number or code cannot change the query. Values from `env.…` are inserted as written.
 - **`storeResponse` is not supported in a challenge call;** a flow that sets it is refused when it loads.
-- **Checked when the flow loads:** a `REST` option needs both calls, and other providers must not have them. A `confirm` rule needs an `outcome`, an `initiate` rule or a step's integration must not have one, and `${input.<field>}` must name a property of the step's schema.
+- **Checked when the flow loads:** a `REST` option needs both calls, and other providers must not have them. A `confirm` rule needs an `outcome`, an `initiate` rule or a step's integration must not have one, and `${input.<field>}` must name a property of the step's schema that is not in the step's `storeConfig.ignoredFields`.
 
 ## Tampering protection and what is saved
 

@@ -105,6 +105,7 @@ class FlowRegistryShould {
         "rest-confirm-rule-without-outcome.json, needs an outcome",
         "rest-initiate-rule-with-outcome.json, must not have an outcome",
         "rest-unknown-input-field.json, uses unknown placeholder",
+        "rest-input-field-is-ignored.json, uses unknown placeholder",
         "rest-call-with-store-response.json, storeResponse is not supported in a challenge call",
         "provider-that-is-not-rest-with-initiate.json, its provider is not REST",
         "integration-rule-with-outcome.json, must not have an outcome",

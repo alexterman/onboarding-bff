@@ -56,6 +56,7 @@ class RestChallengeShould {
         dataSource.insertFlow("rest-challenge.json")
         dataSource.insertFlow("rest-challenge-later-step.json")
         dataSource.insertFlow("rest-challenge-url-value.json")
+        dataSource.insertFlow("rest-challenge-structured-value.json")
         thirdParty.stubFor(
             post(urlEqualTo("/otp/send")).willReturn(aResponse().withBody(integrationAnswer("otp-sent.json"))),
         )
@@ -117,6 +118,25 @@ class RestChallengeShould {
         // Then
         assertThat(refused.errorCode()).isEqualTo("CHALLENGE_FAILED")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'COMPLETED'")).isZero()
+    }
+
+    @Test
+    fun `send a structured input value as its JSON text`() {
+        // Given
+        val started = post("", """{"type": "RESTCHALLENGE_STRUCT"}""", 200)
+        val waiting =
+            post(
+                "/steps",
+                """{"stepId": "phone", "session": {"jwt": "${started.jwt()}"},
+                    "userInput": {"phone": "+31612345678", "details": {"city": "Tallinn"}}}""",
+                200,
+            )
+
+        // When
+        initiate(waiting.jwt(), waiting.challengeId(), 200)
+
+        // Then
+        thirdParty.verify(postRequestedFor(urlEqualTo("/otp/send")).withRequestBody(containing("Tallinn")))
     }
 
     @Test
