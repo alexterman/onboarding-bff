@@ -277,4 +277,16 @@ A condition reads `stored.<stepId>.input` and `stored.<stepId>.result` for every
 
 ### Decision — the first step may have an integration (2026-12-05)
 
-The first step is a normal step: it may have an integration, which runs every time the step is shown (at start, on resume, and when its challenge is initiated). This supersedes the rule that refused it. Start is open before any CAPTCHA, so a flow that wants protection puts a CAPTCHA-only step first and the integration on the second step; a flow that puts an integration on the first step accepts that every start calls the third party.
+The first step is a normal step: it may have an integration, which runs every time the step is returned (at start, on resume, and when its challenge is initiated). This supersedes the rule that refused it. Start is open before any CAPTCHA, so a flow that wants protection puts a CAPTCHA-only step first and the integration on the second step; a flow that puts an integration on the first step accepts that every start calls the third party.
+
+### Decision — tampering protection for what a step sent (2026-12-05)
+
+A step may declare `tamperingProtection: { target, store }`, naming two payload fields. When the step is sent to the app, the engine keeps a signature (a SHA-256 hash) of those two values, with the step id, in the encrypted session. When the app submits, the engine signatures the same two fields of the request and compares; a mismatch answers 403 `INPUT_TAMPERED` and saves nothing. On success only the `store` value (such as the terms version) is saved, in the step's `result`, not the shown text. The integration is not called again at submit. The session is built in one place, so every response carries the signature of the step it shows, and the app must send the latest session. The check runs after the input schema (400) and before the transition decides what an unticked box means.
+
+### Decision — protected fields and ignored fields are separate settings (2026-12-05)
+
+`tamperingProtection` now lists the fields to sign (`fields`), and a separate `storeConfig.ignoredFields` lists fields that are not saved. This replaces `tamperingProtection: { target, store }` and the copy of a stored value into `result`: the saved input is simply the request minus the ignored fields, so the terms version stays in `input` and the long text is dropped. `storeConfig` works on any step, not only protected ones, and saving everything stays the default. A flow is refused at load when a protected field is not a required field of the step's schema, or an ignored field is not a property of it.
+
+### Decision — protected fields are strings (2026-12-05)
+
+Only string fields can be protected. Numbers can be written differently by different clients (`3` and `3.0`), objects can reorder their keys, and normalizing all of that adds code for no gain: a version is a string such as `"v3"`. A flow is refused at load when a protected field is not a required string field of the step's schema, and signing a payload value that is not a string fails.

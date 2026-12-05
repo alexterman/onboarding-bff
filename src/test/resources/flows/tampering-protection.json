@@ -1,0 +1,96 @@
+{
+  "id": "tampering-protection",
+  "type": "PROTECTED",
+  "version": 1,
+  "steps": [
+    {
+      "id": "welcome",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "terms",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "required": [
+          "accepted",
+          "termsText",
+          "termsVersion"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "termsText": {
+            "type": "string"
+          },
+          "termsVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "tamperingProtection": {
+        "fields": [
+          "termsText",
+          "termsVersion"
+        ]
+      },
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:18101/terms",
+          "method": "GET",
+          "retries": 0,
+          "timeoutSeconds": 5
+        },
+        "dataContract": {
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "termsText": {
+                  "from": "body",
+                  "path": "$.text"
+                },
+                "termsVersion": {
+                  "from": "body",
+                  "path": "$.version"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "storeConfig": {
+        "ignoredFields": [
+          "termsText"
+        ]
+      }
+    },
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    },
+    {
+      "id": "rejected",
+      "type": "REJECT_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "welcome",
+      "to": "terms"
+    },
+    {
+      "from": "terms",
+      "if": "stored.terms.input.accepted == true",
+      "then": "done",
+      "else": "rejected"
+    }
+  ]
+}

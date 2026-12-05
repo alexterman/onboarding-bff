@@ -16,6 +16,8 @@ internal object FlowValidator {
             addAll(this@FlowValidator.validateAtMostOneChallengeOptionPerStep(flow))
             addAll(this@FlowValidator.validateTransitionsConnectExistingSteps(flow))
             addAll(this@FlowValidator.validateOneTransitionLeavesEachStep(flow))
+            addAll(this@FlowValidator.validateTamperingProtectionFieldsAreRequiredStrings(flow))
+            addAll(this@FlowValidator.validateIgnoredFieldsAreInSchema(flow))
             addAll(this@FlowValidator.validateConditionsAreValid(flow))
             addAll(this@FlowValidator.validateTerminalStepsHaveNoOutgoingTransition(flow))
             addAll(this@FlowValidator.validateOtherStepsHaveOutgoingTransition(flow))
@@ -61,6 +63,51 @@ internal object FlowValidator {
             .keys
             .sorted()
             .map { "step '$it' has more than one outgoing transition; use if, then and else in one transition" }
+
+    private fun validateTamperingProtectionFieldsAreRequiredStrings(flow: Flow): List<String> =
+        flow.steps.flatMap { step ->
+            val required =
+                step.schema
+                    ?.path("required")
+                    ?.map { it.asText() }
+                    .orEmpty()
+
+            step.tamperingProtection
+                ?.fields
+                .orEmpty()
+                .distinct()
+                .flatMap { field ->
+                    val type =
+                        step.schema
+                            ?.path("properties")
+                            ?.path(field)
+                            ?.path("type")
+                            ?.asText()
+                    listOfNotNull(
+                        "step '${step.id}': tamperingProtection field '$field' must be a required field of its schema"
+                            .takeIf { field !in required },
+                        "step '${step.id}': tamperingProtection field '$field' must be a string in its schema"
+                            .takeIf { type != "string" },
+                    )
+                }
+        }
+
+    private fun validateIgnoredFieldsAreInSchema(flow: Flow): List<String> =
+        flow.steps.flatMap { step ->
+            val described =
+                step.schema
+                    ?.path("properties")
+                    ?.fieldNames()
+                    ?.asSequence()
+                    ?.toSet()
+                    .orEmpty()
+
+            step.storeConfig
+                ?.ignoredFields
+                .orEmpty()
+                .filterNot { it in described }
+                .map { "step '${step.id}': storeConfig ignored field '$it' is not a property of its schema" }
+        }
 
     private fun validateConditionsAreValid(flow: Flow): List<String> =
         flow.transitions.mapNotNull { transition ->

@@ -1,5 +1,6 @@
 package onboarding.bff.security
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
@@ -15,8 +16,10 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import io.quarkus.runtime.Startup
 import io.smallrye.config.ConfigMapping
 import jakarta.enterprise.context.ApplicationScoped
+import onboarding.bff.core.exceptions.InputTamperedException
 import onboarding.bff.core.exceptions.InputTooLargeException
 import onboarding.bff.core.exceptions.InvalidSessionException
+import onboarding.bff.core.flow.StepDefinition
 import java.security.MessageDigest
 import java.text.ParseException
 import java.time.Duration
@@ -57,11 +60,34 @@ data class FirstStepState(
     }
 }
 
+data class TextSignature(
+    val stepId: String,
+    val signature: String,
+)
+
 data class OnboardingSession(
     val onboardingId: UUID,
     val expiresAt: Instant,
     val firstStepState: FirstStepState? = null,
-)
+    val textSignature: TextSignature? = null,
+) {
+    fun copyWithStepTextSignature(step: StepDefinition): OnboardingSession =
+        copy(
+            textSignature =
+                step.tamperingProtection?.let {
+                    TextSignature(step.id, it.signText(step.payload ?: JsonNodeFactory.instance.objectNode()))
+                },
+        )
+
+    fun checkInputMatchesTextSignature(
+        step: StepDefinition,
+        input: ObjectNode,
+    ) {
+        val protection = step.tamperingProtection ?: return
+        val matchesSignature = textSignature?.let { it.stepId == step.id && it.signature == protection.signText(input) }
+        if (matchesSignature != true) throw InputTamperedException(step.id)
+    }
+}
 
 @Startup
 @ApplicationScoped
@@ -97,6 +123,7 @@ class SessionJwtCodec(
                 UUID.fromString(claims.getStringClaim(ONBOARDING_ID)),
                 expiresAt,
                 toFirstStepState(claims),
+                toTextSignature(claims),
             )
         logger.debug { "read returns $session" }
 
@@ -132,7 +159,15 @@ class SessionJwtCodec(
             state.input?.let { claims.claim(INPUT, it.toString()) }
         }
 
+        session.textSignature?.let { claims.claim(SIGNATURE_STEP_ID, it.stepId).claim(SIGNATURE_VALUE, it.signature) }
+
         return claims.build()
+    }
+
+    private fun toTextSignature(claims: JWTClaimsSet): TextSignature? {
+        val stepId = claims.getStringClaim(SIGNATURE_STEP_ID) ?: return null
+
+        return TextSignature(stepId, claims.getStringClaim(SIGNATURE_VALUE))
     }
 
     private fun toFirstStepState(claims: JWTClaimsSet): FirstStepState? {
@@ -152,6 +187,8 @@ class SessionJwtCodec(
         const val FLOW_VERSION = "flowVersion"
         const val CHALLENGE_ID = "challengeId"
         const val INPUT = "input"
+        const val SIGNATURE_STEP_ID = "textSignatureStepId"
+        const val SIGNATURE_VALUE = "textSignatureValue"
         const val MINIMUM_SECRET_LENGTH = 32
     }
 }

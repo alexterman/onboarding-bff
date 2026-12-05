@@ -34,6 +34,10 @@ open class IntegrationUnavailableException(
     reason: String,
 ) : RuntimeException("Integration failed: $reason")
 
+class InputTamperedException(
+    stepId: String,
+) : RuntimeException("Input of step '$stepId' is not what the step sent")
+
 class ConditionEvaluationException(
     reason: String,
 ) : RuntimeException("A flow condition could not be evaluated: $reason")

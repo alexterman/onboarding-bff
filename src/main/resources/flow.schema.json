@@ -20,6 +20,22 @@
         "id": { "type": "string", "minLength": 1 },
         "type": { "enum": ["USER_INPUT", "INTERNAL", "COMPLETE_ONBOARDING", "REJECT_ONBOARDING"] },
         "schema": { "type": "object", "$ref": "https://json-schema.org/draft/2020-12/schema" },
+        "tamperingProtection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fields"],
+          "properties": {
+            "fields": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+          }
+        },
+        "storeConfig": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ignoredFields"],
+          "properties": {
+            "ignoredFields": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          }
+        },
         "integration": {
       "type": "object",
       "required": ["type", "connectivity", "dataContract"],

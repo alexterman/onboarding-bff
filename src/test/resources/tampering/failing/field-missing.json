@@ -1,0 +1,11 @@
+{
+  "config": {
+    "fields": [
+      "termsText",
+      "termsVersion"
+    ]
+  },
+  "values": {
+    "termsText": "The text"
+  }
+}
