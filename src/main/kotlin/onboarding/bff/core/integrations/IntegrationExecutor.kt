@@ -8,7 +8,10 @@ import com.fasterxml.jackson.databind.node.TextNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.enterprise.context.ApplicationScoped
+import onboarding.bff.core.exceptions.PermanentIntegrationFailureException
 import onboarding.bff.core.flow.ChallengeOption
+import onboarding.bff.core.flow.CompletedStep
+import onboarding.bff.core.flow.Flow
 import onboarding.bff.core.flow.Integration
 import onboarding.bff.core.flow.ResponseRule
 import onboarding.bff.core.flow.StepDefinition
@@ -28,11 +31,13 @@ private const val ENVIRONMENT_PREFIX = "env."
 private val DATA_PREFIXES = listOf("input.", "proof.", "stored.")
 
 const val REST_PROVIDER = "REST"
+private const val STORED_PREFIX = "stored."
 
 data class IntegrationContext(
     val onboardingId: UUID,
     val flowType: String,
     val flowVersion: Int,
+    val storedSteps: List<CompletedStep> = emptyList(),
 ) {
     fun values(): Map<String, String> =
         mapOf(
@@ -81,11 +86,15 @@ class IntegrationExecutor(
         return IntegrationOutcome(step.copy(payload = payload), response)
     }
 
-    fun findProblems(step: StepDefinition): List<String> {
+    fun findProblems(
+        flow: Flow,
+        step: StepDefinition,
+    ): List<String> {
         val label = "step '${step.id}'"
         val stepProblems =
             step.integration?.let {
-                findProblems(label, it, isExtraNameKnown = { false }) + findOutcomeProblems(label, it, false)
+                findProblems(label, it, isExtraNameKnown = { name -> isStoredNameKnown(flow, step, name) }) +
+                    findOutcomeProblems(label, it, false)
             }
         val challengeProblems =
             step.challenge
@@ -206,7 +215,9 @@ class IntegrationExecutor(
         findExtraValue: (String) -> String?,
     ): RestAnswer {
         val values = context.values()
-        val resolve = { name: String -> findExtraValue(name) ?: values[name] ?: environmentValue(name) }
+        val resolve = { name: String ->
+            findExtraValue(name) ?: values[name] ?: findStoredValue(context, name) ?: environmentValue(name)
+        }
         val connectivity = integration.connectivity
         val request = integration.dataContract.request
         val rules = integration.dataContract.response
@@ -272,6 +283,54 @@ class IntegrationExecutor(
         } else {
             value
         }
+
+    private fun isStoredNameKnown(
+        flow: Flow,
+        step: StepDefinition,
+        name: String,
+    ): Boolean {
+        val parts = name.split(".")
+        if (parts.size < 4 || parts[0] != "stored" || step.id == flow.entryStep.id) return false
+
+        val source = flow.steps.firstOrNull { it.id == parts[1] && it.id != step.id } ?: return false
+        val savedFields =
+            source.schema
+                ?.path("properties")
+                ?.fieldNames()
+                ?.asSequence()
+                ?.toSet()
+                .orEmpty() -
+                source.storeConfig
+                    ?.ignoredFields
+                    .orEmpty()
+                    .toSet()
+
+        return when (parts[2]) {
+            "input" -> parts[3] in savedFields
+            "result" -> true
+            else -> false
+        }
+    }
+
+    private fun findStoredValue(
+        context: IntegrationContext,
+        name: String,
+    ): String? {
+        if (!name.startsWith(STORED_PREFIX)) return null
+
+        val parts = name.removePrefix(STORED_PREFIX).split(".")
+        val saved = context.storedSteps.firstOrNull { it.stepId == parts[0] }
+        val root =
+            when (parts.getOrNull(1)) {
+                "input" -> saved?.input
+                "result" -> saved?.result
+                else -> null
+            }
+        val value = parts.drop(2).fold<String, JsonNode?>(root) { node, field -> node?.get(field) }
+
+        return value?.takeUnless { it.isNull }?.let { if (it.isValueNode) it.asText() else it.toString() }
+            ?: throw PermanentIntegrationFailureException("there is no saved value for '$name'")
+    }
 
     private fun isKnown(name: String): Boolean =
         name in IntegrationContext.NAMES ||

@@ -309,14 +309,14 @@ class OnboardingService(
             nextStep.onboardingStatus,
         )
 
-        val context = IntegrationContext(onboardingId, flow.type, flow.version)
         val visibleStep =
             runInternalSteps(onboardingId, flow, nextStep, listOf(firstStepSubmission.toCompletedStep()))
+        val context = buildIntegrationContext(onboardingId, flow)
         logger.debug { "createOnboarding returns [nextStep: ${visibleStep.id}]" }
 
         return buildResponse(
             OnboardingSession(onboardingId, expiresAt),
-            integrationExecutor.invoke(visibleStep, context),
+            runIntegrationOrFailOnboarding(onboardingId, visibleStep, context),
         )
     }
 
@@ -452,7 +452,8 @@ class OnboardingService(
     ): StepDefinition {
         if (nextStep.type != INTERNAL) return nextStep
 
-        val context = IntegrationContext(onboardingId, flow.type, flow.version)
+        val context =
+            IntegrationContext(onboardingId, flow.type, flow.version, flow.effectiveHistory(completedSteps))
         val outcome =
             try {
                 integrationExecutor.run(nextStep, context)
@@ -501,16 +502,41 @@ class OnboardingService(
         return OnboardingFailedException(cause)
     }
 
+    private fun runIntegrationOrFailOnboarding(
+        onboardingId: UUID,
+        step: StepDefinition,
+        context: IntegrationContext,
+    ): StepDefinition =
+        try {
+            integrationExecutor.invoke(step, context)
+        } catch (e: PermanentIntegrationFailureException) {
+            if (step.isTerminal) throw e
+
+            throw markOnboardingFailed(onboardingId, e)
+        }
+
+    private fun buildIntegrationContext(
+        onboardingId: UUID,
+        flow: Flow,
+    ): IntegrationContext =
+        IntegrationContext(
+            onboardingId,
+            flow.type,
+            flow.version,
+            flow.effectiveHistory(onboardingRepository.completedSteps(onboardingId)),
+        )
+
     private fun toOnboardingNextStep(
         onboarding: Onboarding,
         nextStep: StepDefinition,
         challenge: StepChallenge? = null,
     ): OnboardingNextStep {
-        val context = IntegrationContext(onboarding.onboardingId, onboarding.flowType, onboarding.flowVersion)
+        val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
+        val context = buildIntegrationContext(onboarding.onboardingId, flow)
 
         return buildResponse(
             OnboardingSession(onboarding.onboardingId, onboarding.expiresAt),
-            integrationExecutor.invoke(nextStep, context),
+            runIntegrationOrFailOnboarding(onboarding.onboardingId, nextStep, context),
             challenge,
         )
     }

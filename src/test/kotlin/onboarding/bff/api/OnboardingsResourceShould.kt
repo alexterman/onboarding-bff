@@ -2,6 +2,7 @@ package onboarding.bff.api
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.containing
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.matching
@@ -468,6 +469,58 @@ class OnboardingsResourceShould {
         assertThat(
             dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = '$expectedStatus'"),
         ).isEqualTo(1)
+    }
+
+    @Test
+    fun `send values saved by earlier steps to a step's integration and to an internal step`() {
+        // Given
+        dataSource.insertFlow("stored-values.json")
+        thirdParty.stubFor(
+            post(urlEqualTo("/review")).willReturn(aResponse().withBody(integrationAnswer("review-summary.json"))),
+        )
+        thirdParty.stubFor(
+            post(urlEqualTo("/fraud")).willReturn(aResponse().withBody(integrationAnswer("score-90.json"))),
+        )
+        val jwt = post("", """{"type": "STORED"}""", 200).extract().path<String>("session.jwt")
+
+        // When
+        val review = submit(jwt, "contact-details", """{"phone": "+31612345678", "name": "Alex Example"}""", 200)
+        val approved = submit(jwt, "review", "{}", 200)
+
+        // Then
+        assertThat(review.extract().path<String>("nextStep.payload.summary")).isEqualTo("Reviewed")
+        assertThat(approved.extract().path<String>("nextStep.id")).isEqualTo("approved")
+        thirdParty.verify(
+            postRequestedFor(urlEqualTo("/review")).withRequestBody(containing("\"name\":\"Alex Example\"")),
+        )
+        thirdParty.verify(
+            postRequestedFor(urlEqualTo("/fraud"))
+                .withRequestBody(containing("\"phone\":\"+31612345678\""))
+                .withRequestBody(containing("\"name\":\"Alex Example\"")),
+        )
+    }
+
+    @ParameterizedTest
+    @CsvSource("STORED_OPTIONAL, true", "STORED_OPTIONAL_FIRST, false")
+    fun `fail the onboarding for good when a step needs a saved value that was never entered`(
+        flowType: String,
+        hasWelcomeStep: Boolean,
+    ) {
+        // Given
+        dataSource.insertFlow("stored-optional-value.json")
+        dataSource.insertFlow("stored-optional-value-first-step.json")
+        val started = post("", """{"type": "$flowType"}""", 200)
+        val jwt = started.extract().path<String>("session.jwt")
+        if (hasWelcomeStep) submit(jwt, "welcome", "{}", 200)
+
+        // When
+        val failed = submit(jwt, "contact-details", """{"phone": "+31612345678"}""", 409)
+        val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 409)
+
+        // Then
+        assertThat(failed.errorCode()).isEqualTo("ONBOARDING_FAILED")
+        assertThat(resumed.errorCode()).isEqualTo("ONBOARDING_FAILED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'FAILED'")).isEqualTo(1)
     }
 
     @ParameterizedTest

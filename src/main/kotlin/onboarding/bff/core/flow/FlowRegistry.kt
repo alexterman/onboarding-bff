@@ -74,7 +74,14 @@ class FlowRegistry(
         flow: Flow,
         flowDocument: FlowDocument,
     ) {
-        val problems = flow.steps.flatMap { integrationExecutor.findProblems(it) }.map { "${flowDocument.name}: $it" }
+        val problems =
+            flow.steps
+                .flatMap {
+                    integrationExecutor.findProblems(
+                        flow,
+                        it,
+                    )
+                }.map { "${flowDocument.name}: $it" }
         if (problems.isNotEmpty()) throw InvalidFlowException(problems)
     }
 

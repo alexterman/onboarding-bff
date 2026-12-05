@@ -1,0 +1,133 @@
+{
+  "id": "stored-optional-value",
+  "type": "STORED_OPTIONAL",
+  "version": 1,
+  "steps": [
+    {
+      "id": "welcome",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "contact-details",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "review",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      },
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:18101/review",
+          "method": "POST",
+          "retries": 0,
+          "timeoutSeconds": 5
+        },
+        "dataContract": {
+          "request": {
+            "payload": {
+              "nickname": "${stored.contact-details.input.nickname}"
+            }
+          },
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "summary": {
+                  "from": "body",
+                  "path": "$.summary"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fraud-check",
+      "type": "INTERNAL",
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:18101/fraud",
+          "method": "POST",
+          "retries": 0,
+          "timeoutSeconds": 5
+        },
+        "dataContract": {
+          "request": {
+            "payload": {
+              "phone": "${stored.contact-details.input.phone}",
+              "name": "${stored.contact-details.input.name}"
+            }
+          },
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "score": {
+                  "from": "body",
+                  "path": "$.score"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "approved",
+      "type": "COMPLETE_ONBOARDING"
+    },
+    {
+      "id": "rejected",
+      "type": "REJECT_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "welcome",
+      "to": "contact-details"
+    },
+    {
+      "from": "contact-details",
+      "to": "review"
+    },
+    {
+      "from": "review",
+      "to": "fraud-check"
+    },
+    {
+      "from": "fraud-check",
+      "if": "result.score >= 70",
+      "then": "approved",
+      "else": "rejected"
+    }
+  ]
+}

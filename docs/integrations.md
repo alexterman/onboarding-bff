@@ -142,8 +142,16 @@ Only these names work in the URL and in `dataContract.request`:
 |---|---|
 | `onboardingId`, `flowType`, `flowVersion` | From the onboarding |
 | `env.NAME` | The environment variable or setting `NAME`, so secrets never live in a flow |
+| `stored.<stepId>.input.<field>` | A field of the input saved for an earlier step, for example `${stored.contact-details.input.phone}` |
+| `stored.<stepId>.result.<field>` | A field of the result saved for an earlier step, for example an `INTERNAL` step's `score` |
 
 A flow using any other name, or an `env.` name that is not set, is refused when it loads.
+
+**Saved values** are the data collected so far, in the order the user went (a step submitted again counts once, with its latest data). They work in every integration, on any step including `INTERNAL` ones.
+- **Checked when the flow loads:** the step must exist and not be the step itself, an `input` field must be a property of that step's schema, and it must not be listed in that step's `storeConfig.ignoredFields`, because an ignored field is never saved.
+- **The first step cannot use saved values,** because nothing was saved before it.
+- **If a value is missing at the time of the call,** for example an optional field the user left out, or an earlier step that is not on this path, the call ends the onboarding as `FAILED` (409 `ONBOARDING_FAILED`), on an `INTERNAL` step and on any step that is not the last. On a last step, a completing or rejecting one, the onboarding keeps its status and the call answers 500.
+- **Step ids and fields are separated by dots,** so an id used in a placeholder must not contain a dot. Hyphens are fine. In a CEL condition write a hyphenated id as `stored["contact-details"]`.
 
 ## What the app sees
 
@@ -164,7 +172,7 @@ Every time the engine returns that step: when the step before it completes, and 
 | Situation | Result |
 |---|---|
 | Timeout, or a 5xx no rule covers | Retried, up to `retries` times, without a pause |
-| Any other status no rule covers, or a required value missing | Not retried. On an `INTERNAL` step this is permanent: the onboarding ends as `FAILED` and the call answers 409 `ONBOARDING_FAILED` |
+| Any other status no rule covers, or a required value missing | Not retried. On an `INTERNAL` step, or any step that is not the last, this is permanent: the onboarding ends as `FAILED` and the call answers 409 `ONBOARDING_FAILED` |
 | A status a rule covers, even 4xx or 5xx | An answer, not retried |
 | More calls to one host at the same time than `INTEGRATION_BULKHEAD_LIMIT` | The extra calls are refused at once, 500 `INTEGRATION_UNAVAILABLE` |
 | A host failed too often (see below) | Calls to it are refused for a while without reaching it, 500 `INTEGRATION_UNAVAILABLE` |
