@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import com.fasterxml.jackson.databind.node.TextNode
 
 internal object PlaceholderResolver {
-    private val placeholder = Regex("""\$\{([\w.]+)}""")
+    private val placeholder = Regex("""\$\{([\w.-]+)}""")
 
     fun names(text: String): List<String> = placeholder.findAll(text).map { it.groupValues[1] }.toList()
 

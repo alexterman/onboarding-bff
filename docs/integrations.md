@@ -116,8 +116,15 @@ Only these names work in the URL and in `dataContract.request`:
 |---|---|
 | `onboardingId`, `flowType`, `flowVersion` | From the onboarding |
 | `env.NAME` | The environment variable or setting `NAME`, so secrets never live in a flow |
+| `stored.<stepId>.input.<field>` | A field of the input saved for an earlier step, for example `${stored.contact-details.input.phone}` |
+| `stored.<stepId>.result.<field>` | A field of the result saved for an earlier step, for example an `INTERNAL` step's `score` |
 
 A flow using any other name, or an `env.` name that is not set, is refused when it loads.
+
+**Saved values** are the data collected so far, in the order the user went (a step submitted again counts once, with its latest data). They work in every integration, on any step including `INTERNAL` ones.
+- **Checked when the flow loads:** the step must exist and not be the step itself, an `input` field must be a property of that step's schema, and it must not be listed in that step's `storeConfig.ignoredFields`, because an ignored field is never saved.
+- **If a value is missing at the time of the call,** for example the earlier step was never completed on this path, the call ends the onboarding as `FAILED`, like any permanent integration failure.
+- **Step ids and fields are separated by dots,** so an id used in a placeholder must not contain a dot. Hyphens are fine. In a CEL condition write a hyphenated id as `stored["contact-details"]`.
 
 ## What the app sees
 

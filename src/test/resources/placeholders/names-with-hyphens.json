@@ -1,0 +1,10 @@
+{
+  "template": "${stored.contact-details.input.phone}",
+  "values": {
+    "stored.contact-details.input.phone": "+31612345678"
+  },
+  "names": [
+    "stored.contact-details.input.phone"
+  ],
+  "rendered": "+31612345678"
+}

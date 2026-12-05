@@ -307,9 +307,9 @@ class OnboardingService(
             nextStep.onboardingStatus,
         )
 
-        val context = IntegrationContext(onboardingId, flow.type, flow.version)
         val visibleStep =
             runInternalSteps(onboardingId, flow, nextStep, listOf(firstStepSubmission.toCompletedStep()))
+        val context = buildIntegrationContext(onboardingId, flow)
         logger.debug { "createOnboarding returns [nextStep: ${visibleStep.id}]" }
 
         return buildResponse(
@@ -439,7 +439,8 @@ class OnboardingService(
     ): StepDefinition {
         if (nextStep.type != INTERNAL) return nextStep
 
-        val context = IntegrationContext(onboardingId, flow.type, flow.version)
+        val context =
+            IntegrationContext(onboardingId, flow.type, flow.version, flow.effectiveHistory(completedSteps))
         val outcome =
             try {
                 integrationExecutor.run(nextStep, context)
@@ -488,12 +489,24 @@ class OnboardingService(
         return OnboardingFailedException(cause)
     }
 
+    private fun buildIntegrationContext(
+        onboardingId: UUID,
+        flow: Flow,
+    ): IntegrationContext =
+        IntegrationContext(
+            onboardingId,
+            flow.type,
+            flow.version,
+            flow.effectiveHistory(onboardingRepository.completedSteps(onboardingId)),
+        )
+
     private fun toOnboardingNextStep(
         onboarding: Onboarding,
         nextStep: StepDefinition,
         challenge: StepChallenge? = null,
     ): OnboardingNextStep {
-        val context = IntegrationContext(onboarding.onboardingId, onboarding.flowType, onboarding.flowVersion)
+        val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
+        val context = buildIntegrationContext(onboarding.onboardingId, flow)
 
         return buildResponse(
             OnboardingSession(onboarding.onboardingId, onboarding.expiresAt),
