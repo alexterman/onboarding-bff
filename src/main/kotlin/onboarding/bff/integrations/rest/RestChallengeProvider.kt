@@ -12,6 +12,7 @@ import onboarding.bff.core.exceptions.PermanentIntegrationFailureException
 import onboarding.bff.core.integrations.IntegrationExecutor
 import onboarding.bff.core.integrations.REST_PROVIDER
 import onboarding.bff.core.integrations.ResponseMapper
+import java.security.MessageDigest
 
 private val logger = KotlinLogging.logger {}
 
@@ -43,7 +44,7 @@ class RestChallengeProvider(
             "confirm [challengeId: ${call.challengeId}, proofFields: ${proof.fieldNames().asSequence().toList()}]"
         }
         val matched =
-            executor.callMatching(checkNotNull(call.option.confirm), call.context, "${call.challengeId}:confirm") {
+            executor.callMatching(checkNotNull(call.option.confirm), call.context, buildConfirmKey(call, proof)) {
                 findValue(call, proof, it)
             }
         val result =
@@ -54,6 +55,15 @@ class RestChallengeProvider(
         logger.debug { "confirm returns $result" }
 
         return result
+    }
+
+    private fun buildConfirmKey(
+        call: ChallengeCall,
+        proof: ObjectNode,
+    ): String {
+        val proofHash = MessageDigest.getInstance("SHA-256").digest(proof.toString().toByteArray()).take(8)
+
+        return "${call.challengeId}:confirm:" + proofHash.joinToString("") { "%02x".format(it) }
     }
 
     private fun findValue(

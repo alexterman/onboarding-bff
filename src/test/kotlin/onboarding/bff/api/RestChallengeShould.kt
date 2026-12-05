@@ -55,6 +55,7 @@ class RestChallengeShould {
         thirdParty.resetAll()
         dataSource.insertFlow("rest-challenge.json")
         dataSource.insertFlow("rest-challenge-later-step.json")
+        dataSource.insertFlow("rest-challenge-url-value.json")
         thirdParty.stubFor(
             post(urlEqualTo("/otp/send")).willReturn(aResponse().withBody(integrationAnswer("otp-sent.json"))),
         )
@@ -119,6 +120,45 @@ class RestChallengeShould {
     }
 
     @Test
+    fun `encode the phone when it is part of the url`() {
+        // Given
+        thirdParty.stubFor(
+            post(
+                urlEqualTo("/otp/lookup?phone=%2B316%26x%3D1"),
+            ).willReturn(aResponse().withBody(integrationAnswer("otp-sent.json"))),
+        )
+        val waiting = submitPhone("RESTCHALLENGE_URL", hasWelcomeStep = false, phone = "+316&x=1")
+
+        // When
+        val initiated = initiate(waiting.jwt(), waiting.challengeId(), 200)
+
+        // Then
+        assertThat(initiated.extract().path<Int>("nextStep.data.expiresIn")).isEqualTo(300)
+    }
+
+    @Test
+    fun `send another idempotency key for another code, and the same key when the code is sent again`() {
+        // Given
+        thirdParty.stubFor(post(urlEqualTo("/otp/check")).willReturn(aResponse().withStatus(400)))
+        val waiting = submitPhone("RESTCHALLENGE", hasWelcomeStep = false)
+        val initiated = initiate(waiting.jwt(), waiting.challengeId(), 200)
+
+        // When
+        confirm(initiated.jwt(), waiting.challengeId(), "0000", 400)
+        confirm(initiated.jwt(), waiting.challengeId(), "0000", 400)
+        confirm(initiated.jwt(), waiting.challengeId(), "1111", 400)
+
+        // Then
+        val keys =
+            thirdParty.allServeEvents
+                .filter {
+                    it.request.url == "/otp/check"
+                }.map { it.request.getHeader("Idempotency-Key") }
+        assertThat(keys).hasSize(3)
+        assertThat(keys.toSet()).hasSize(2)
+    }
+
+    @Test
     fun `answer 500 when the third party cannot send the code`() {
         // Given
         thirdParty.stubFor(post(urlEqualTo("/otp/send")).willReturn(aResponse().withStatus(500)))
@@ -134,6 +174,7 @@ class RestChallengeShould {
     private fun submitPhone(
         flowType: String,
         hasWelcomeStep: Boolean,
+        phone: String = "+31612345678",
     ): ValidatableResponse {
         val started = post("", """{"type": "$flowType"}""", 200)
         val jwt =
@@ -149,7 +190,7 @@ class RestChallengeShould {
 
         return post(
             "/steps",
-            """{"stepId": "phone", "session": {"jwt": "$jwt"}, "userInput": {"phone": "+31612345678"}}""",
+            """{"stepId": "phone", "session": {"jwt": "$jwt"}, "userInput": {"phone": "$phone"}}""",
             200,
         )
     }

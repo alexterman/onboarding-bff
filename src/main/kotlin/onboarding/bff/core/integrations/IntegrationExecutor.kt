@@ -16,6 +16,7 @@ import onboarding.bff.integrations.rest.RestAnswer
 import onboarding.bff.integrations.rest.RestCall
 import onboarding.bff.integrations.rest.RestIntegrationClient
 import org.eclipse.microprofile.config.Config
+import java.net.URLEncoder
 import java.time.Duration
 import java.util.UUID
 
@@ -23,6 +24,8 @@ private val logger = KotlinLogging.logger {}
 private val mapper = jacksonObjectMapper()
 
 private const val ENVIRONMENT_PREFIX = "env."
+
+private val DATA_PREFIXES = listOf("input.", "proof.", "stored.")
 
 const val REST_PROVIDER = "REST"
 
@@ -132,13 +135,18 @@ class IntegrationExecutor(
                 option.confirm?.let { Triple("confirm", it, true) },
             ).flatMap { (name, call, isConfirm) ->
                 val callLabel = "$label $name"
+                val storeResponseProblem =
+                    "$callLabel: storeResponse is not supported in a challenge call".takeIf {
+                        call.dataContract.storeResponse
+                    }
                 val known = { placeholder: String ->
                     placeholder == "challengeId" ||
                         (placeholder.startsWith("input.") && placeholder.removePrefix("input.") in schemaFields) ||
                         (isConfirm && placeholder.startsWith("proof."))
                 }
 
-                findProblems(callLabel, call, known) + findOutcomeProblems(callLabel, call, isConfirm)
+                findProblems(callLabel, call, known) + findOutcomeProblems(callLabel, call, isConfirm) +
+                    listOfNotNull(storeResponseProblem)
             }
 
         return missing + unexpected + calls
@@ -210,7 +218,7 @@ class IntegrationExecutor(
                 )
         val restCall =
             RestCall(
-                PlaceholderResolver.render(connectivity.url, resolve),
+                PlaceholderResolver.render(connectivity.url) { encodeDataValueForUrl(it, resolve(it)) },
                 connectivity.method,
                 headers,
                 PlaceholderResolver.render(request.payload, resolve),
@@ -248,6 +256,21 @@ class IntegrationExecutor(
             mapper.readTree(body) ?: TextNode(body)
         } catch (e: JsonProcessingException) {
             TextNode(body)
+        }
+
+    private fun encodeDataValueForUrl(
+        name: String,
+        value: String,
+    ): String =
+        if (DATA_PREFIXES.any {
+                name.startsWith(
+                    it,
+                )
+            }
+        ) {
+            URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")
+        } else {
+            value
         }
 
     private fun isKnown(name: String): Boolean =
