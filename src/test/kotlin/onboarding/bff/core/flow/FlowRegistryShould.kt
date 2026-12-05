@@ -104,6 +104,7 @@ class FlowRegistryShould {
         "stored-value-from-unknown-step.json, uses unknown placeholder",
         "stored-value-not-in-schema.json, uses unknown placeholder",
         "stored-value-from-ignored-field.json, uses unknown placeholder",
+        "stored-value-on-first-step.json, uses unknown placeholder",
         "duplicate-challenge-types.json, step 'phone' has more than one challenge option of type 'OTP_SMS'",
         "challenge-on-terminal-step.json, /steps/1/challenge",
         "challenge-step-type.json, /steps/0/type",

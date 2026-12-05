@@ -166,7 +166,7 @@ class IntegrationExecutor(
         name: String,
     ): Boolean {
         val parts = name.split(".")
-        if (parts.size < 4 || parts[0] != "stored") return false
+        if (parts.size < 4 || parts[0] != "stored" || step.id == flow.entryStep.id) return false
 
         val source = flow.steps.firstOrNull { it.id == parts[1] && it.id != step.id } ?: return false
         val savedFields =

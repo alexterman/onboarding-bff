@@ -314,7 +314,7 @@ class OnboardingService(
 
         return buildResponse(
             OnboardingSession(onboardingId, expiresAt),
-            integrationExecutor.invoke(visibleStep, context),
+            runIntegrationOrFailOnboarding(onboardingId, visibleStep, context),
         )
     }
 
@@ -489,6 +489,19 @@ class OnboardingService(
         return OnboardingFailedException(cause)
     }
 
+    private fun runIntegrationOrFailOnboarding(
+        onboardingId: UUID,
+        step: StepDefinition,
+        context: IntegrationContext,
+    ): StepDefinition =
+        try {
+            integrationExecutor.invoke(step, context)
+        } catch (e: PermanentIntegrationFailureException) {
+            if (step.isTerminal) throw e
+
+            throw markOnboardingFailed(onboardingId, e)
+        }
+
     private fun buildIntegrationContext(
         onboardingId: UUID,
         flow: Flow,
@@ -510,7 +523,7 @@ class OnboardingService(
 
         return buildResponse(
             OnboardingSession(onboarding.onboardingId, onboarding.expiresAt),
-            integrationExecutor.invoke(nextStep, context),
+            runIntegrationOrFailOnboarding(onboarding.onboardingId, nextStep, context),
             challenge,
         )
     }

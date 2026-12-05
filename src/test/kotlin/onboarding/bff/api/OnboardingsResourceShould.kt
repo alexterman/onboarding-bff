@@ -501,6 +501,29 @@ class OnboardingsResourceShould {
     }
 
     @ParameterizedTest
+    @CsvSource("STORED_OPTIONAL, true", "STORED_OPTIONAL_FIRST, false")
+    fun `fail the onboarding for good when a step needs a saved value that was never entered`(
+        flowType: String,
+        hasWelcomeStep: Boolean,
+    ) {
+        // Given
+        dataSource.insertFlow("stored-optional-value.json")
+        dataSource.insertFlow("stored-optional-value-first-step.json")
+        val started = post("", """{"type": "$flowType"}""", 200)
+        val jwt = started.extract().path<String>("session.jwt")
+        if (hasWelcomeStep) submit(jwt, "welcome", "{}", 200)
+
+        // When
+        val failed = submit(jwt, "contact-details", """{"phone": "+31612345678"}""", 409)
+        val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 409)
+
+        // Then
+        assertThat(failed.errorCode()).isEqualTo("ONBOARDING_FAILED")
+        assertThat(resumed.errorCode()).isEqualTo("ONBOARDING_FAILED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'FAILED'")).isEqualTo(1)
+    }
+
+    @ParameterizedTest
     @CsvSource("90, approved, COMPLETED", "40, rejected, REJECTED")
     fun `run an internal step and choose the next step from its result`(
         score: Int,
