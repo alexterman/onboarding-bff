@@ -8,7 +8,9 @@ import com.fasterxml.jackson.databind.node.TextNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.enterprise.context.ApplicationScoped
+import onboarding.bff.core.flow.ChallengeOption
 import onboarding.bff.core.flow.Integration
+import onboarding.bff.core.flow.ResponseRule
 import onboarding.bff.core.flow.StepDefinition
 import onboarding.bff.integrations.rest.RestAnswer
 import onboarding.bff.integrations.rest.RestCall
@@ -21,6 +23,8 @@ private val logger = KotlinLogging.logger {}
 private val mapper = jacksonObjectMapper()
 
 private const val ENVIRONMENT_PREFIX = "env."
+
+const val REST_PROVIDER = "REST"
 
 data class IntegrationContext(
     val onboardingId: UUID,
@@ -38,6 +42,11 @@ data class IntegrationContext(
         val NAMES = setOf("onboardingId", "flowType", "flowVersion")
     }
 }
+
+data class MatchedAnswer(
+    val answer: RestAnswer,
+    val rule: ResponseRule,
+)
 
 data class IntegrationOutcome(
     val step: StepDefinition,
@@ -62,7 +71,7 @@ class IntegrationExecutor(
         logger.debug { "run [stepId: ${step.id}, hasIntegration: ${integration != null}]" }
         if (integration == null) return IntegrationOutcome(step, null)
 
-        val answer = callIntegration(step, integration, context)
+        val answer = call(integration, context, "${context.onboardingId}:${step.id}") { null }
         val payload = mapAnswer(step, integration, answer)
         val response = answer.takeIf { integration.dataContract.storeResponse }?.let { toResponseNode(it) }
 
@@ -70,7 +79,97 @@ class IntegrationExecutor(
     }
 
     fun findProblems(step: StepDefinition): List<String> {
-        val integration = step.integration ?: return emptyList()
+        val label = "step '${step.id}'"
+        val stepProblems =
+            step.integration?.let {
+                findProblems(label, it, isExtraNameKnown = { false }) + findOutcomeProblems(label, it, false)
+            }
+        val challengeProblems =
+            step.challenge
+                ?.options
+                .orEmpty()
+                .flatMap { option -> findChallengeProblems(step, option) }
+
+        return stepProblems.orEmpty() + challengeProblems
+    }
+
+    fun callMatching(
+        integration: Integration,
+        context: IntegrationContext,
+        idempotencyKey: String,
+        findExtraValue: (String) -> String?,
+    ): MatchedAnswer {
+        val answer = call(integration, context, idempotencyKey, findExtraValue)
+        val rule = checkNotNull(ResponseMapper.findRule(integration.dataContract.response, answer.status))
+
+        return MatchedAnswer(answer, rule)
+    }
+
+    private fun findChallengeProblems(
+        step: StepDefinition,
+        option: ChallengeOption,
+    ): List<String> {
+        val label = "step '${step.id}' challenge option '${option.type}'"
+        val schemaFields =
+            step.schema
+                ?.path("properties")
+                ?.fieldNames()
+                ?.asSequence()
+                ?.toSet()
+                .orEmpty()
+        val isRest = option.provider == REST_PROVIDER
+        val missing =
+            listOf("initiate" to option.initiate, "confirm" to option.confirm)
+                .filter { (_, call) -> isRest && call == null }
+                .map { (name, _) -> "$label uses provider $REST_PROVIDER and needs $name" }
+        val unexpected =
+            listOf("initiate" to option.initiate, "confirm" to option.confirm)
+                .filter { (_, call) -> !isRest && call != null }
+                .map { (name, _) -> "$label has $name but its provider is not $REST_PROVIDER" }
+        val calls =
+            listOfNotNull(
+                option.initiate?.let { Triple("initiate", it, false) },
+                option.confirm?.let { Triple("confirm", it, true) },
+            ).flatMap { (name, call, isConfirm) ->
+                val callLabel = "$label $name"
+                val known = { placeholder: String ->
+                    placeholder == "challengeId" ||
+                        (placeholder.startsWith("input.") && placeholder.removePrefix("input.") in schemaFields) ||
+                        (isConfirm && placeholder.startsWith("proof."))
+                }
+
+                findProblems(callLabel, call, known) + findOutcomeProblems(callLabel, call, isConfirm)
+            }
+
+        return missing + unexpected + calls
+    }
+
+    private fun findOutcomeProblems(
+        label: String,
+        integration: Integration,
+        isOutcomeRequired: Boolean,
+    ): List<String> =
+        integration.dataContract.response.mapIndexedNotNull { index, rule ->
+            when {
+                isOutcomeRequired && rule.outcome == null -> {
+                    "$label: response rule ${index + 1} needs an outcome"
+                }
+
+                !isOutcomeRequired && rule.outcome != null -> {
+                    "$label: response rule ${index + 1} must not have an outcome"
+                }
+
+                else -> {
+                    null
+                }
+            }
+        }
+
+    private fun findProblems(
+        label: String,
+        integration: Integration,
+        isExtraNameKnown: (String) -> Boolean,
+    ): List<String> {
         val connectivity = integration.connectivity
         val request = integration.dataContract.request
         val names =
@@ -80,38 +179,36 @@ class IntegrationExecutor(
                 addAll(PlaceholderResolver.names(request.payload))
             }
 
-        val responseProblems = ResponseMapper.findProblems(step.id, integration.dataContract.response)
+        val responseProblems = ResponseMapper.findProblems(label, integration.dataContract.response)
         val typeProblems =
-            listOf("step '${step.id}' uses integration type '${integration.type}', which is not supported yet")
+            listOf("$label uses integration type '${integration.type}', which is not supported yet")
                 .filter { integration.type != "sync-rest" }
 
         return typeProblems + responseProblems +
             names
                 .distinct()
-                .filterNot {
-                    isKnown(
-                        it,
-                    )
-                }.map { $$"step '$${step.id}' uses unknown placeholder '${$$it}'" }
+                .filterNot { isKnown(it) || isExtraNameKnown(it) }
+                .map { $$"$$label uses unknown placeholder '${$$it}'" }
     }
 
-    private fun callIntegration(
-        step: StepDefinition,
+    fun call(
         integration: Integration,
         context: IntegrationContext,
+        idempotencyKey: String,
+        findExtraValue: (String) -> String?,
     ): RestAnswer {
         val values = context.values()
-        val resolve = { name: String -> values[name] ?: environmentValue(name) }
+        val resolve = { name: String -> findExtraValue(name) ?: values[name] ?: environmentValue(name) }
         val connectivity = integration.connectivity
         val request = integration.dataContract.request
         val rules = integration.dataContract.response
         val headers =
             request.headers.mapValues { PlaceholderResolver.render(it.value, resolve) } +
                 mapOf(
-                    "Idempotency-Key" to "${context.onboardingId}:${step.id}",
+                    "Idempotency-Key" to idempotencyKey,
                     "X-Onboarding-ID" to values.getValue("onboardingId"),
                 )
-        val call =
+        val restCall =
             RestCall(
                 PlaceholderResolver.render(connectivity.url, resolve),
                 connectivity.method,
@@ -121,7 +218,7 @@ class IntegrationExecutor(
                 connectivity.retries,
             ) { ResponseMapper.findRule(rules, it) != null }
 
-        return client.call(call)
+        return client.call(restCall)
     }
 
     private fun mapAnswer(

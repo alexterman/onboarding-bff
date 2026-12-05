@@ -290,3 +290,7 @@ A step may declare `tamperingProtection: { target, store }`, naming two payload 
 ### Decision — protected fields are strings (2026-12-05)
 
 Only string fields can be protected. Numbers can be written differently by different clients (`3` and `3.0`), objects can reorder their keys, and normalizing all of that adds code for no gain: a version is a string such as `"v3"`. A flow is refused at load when a protected field is not a required string field of the step's schema, and signing a payload value that is not a string fails.
+
+### Decision — the REST challenge provider is configured in the flow (2026-12-05)
+
+One `REST` provider is code; each challenge using it is configuration. A challenge option with provider `REST` carries an `initiate` and a `confirm` call in the integration format, run through the existing client with its retries, bulkhead and breaker. Request templates can use `${challengeId}`, `${input.<field>}` and, in `confirm`, `${proof.<field>}`; a response rule of a `confirm` call has an `outcome` (`PASSED`, `FAILED`, `ERROR`) that decides the result, and a rule of any other integration must not have one. The provider interface now receives a `ChallengeCall` (challenge id, option, saved input, onboarding context), so the saved input reaches every provider.

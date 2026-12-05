@@ -3,64 +3,223 @@
   "title": "Onboarding flow",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "type", "version", "steps", "transitions"],
+  "required": [
+    "id",
+    "type",
+    "version",
+    "steps",
+    "transitions"
+  ],
   "properties": {
-    "id": { "type": "string", "minLength": 1 },
-    "type": { "type": "string", "minLength": 1 },
-    "version": { "type": "integer", "minimum": 1 },
-    "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
-    "transitions": { "type": "array", "items": { "$ref": "#/$defs/transition" } }
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/transition"
+      }
+    }
   },
   "$defs": {
     "step": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "type"],
+      "required": [
+        "id",
+        "type"
+      ],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "type": { "enum": ["USER_INPUT", "INTERNAL", "COMPLETE_ONBOARDING", "REJECT_ONBOARDING"] },
-        "schema": { "type": "object", "$ref": "https://json-schema.org/draft/2020-12/schema" },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "USER_INPUT",
+            "INTERNAL",
+            "COMPLETE_ONBOARDING",
+            "REJECT_ONBOARDING"
+          ]
+        },
+        "schema": {
+          "type": "object",
+          "$ref": "https://json-schema.org/draft/2020-12/schema"
+        },
         "tamperingProtection": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["fields"],
+          "required": [
+            "fields"
+          ],
           "properties": {
-            "fields": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+            "fields": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
           }
         },
         "storeConfig": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["ignoredFields"],
+          "required": [
+            "ignoredFields"
+          ],
           "properties": {
-            "ignoredFields": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+            "ignoredFields": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
           }
         },
         "integration": {
+          "$ref": "#/$defs/integration"
+        },
+        "challenge": {
+          "$ref": "#/$defs/challenge"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "USER_INPUT"
+              }
+            }
+          },
+          "then": {
+            "anyOf": [
+              {
+                "required": [
+                  "schema"
+                ]
+              },
+              {
+                "required": [
+                  "challenge"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "not": {
+                  "const": "USER_INPUT"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "challenge": false
+            }
+          }
+        }
+      ]
+    },
+    "integration": {
       "type": "object",
-      "required": ["type", "connectivity", "dataContract"],
+      "required": [
+        "type",
+        "connectivity",
+        "dataContract"
+      ],
       "properties": {
-        "type": { "enum": ["sync-rest", "async-rest"] },
+        "type": {
+          "enum": [
+            "sync-rest",
+            "async-rest"
+          ]
+        },
         "connectivity": {
           "type": "object",
-          "required": ["url", "method", "retries", "timeoutSeconds"],
+          "required": [
+            "url",
+            "method",
+            "retries",
+            "timeoutSeconds"
+          ],
           "properties": {
-            "url": { "type": "string", "minLength": 1 },
-            "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
-            "retries": { "type": "integer", "minimum": 0 },
-            "timeoutSeconds": { "type": "integer", "minimum": 1 }
+            "url": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "enum": [
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE"
+              ]
+            },
+            "retries": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "timeoutSeconds": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         },
         "dataContract": {
           "type": "object",
-          "required": ["response"],
+          "required": [
+            "response"
+          ],
           "properties": {
-            "storeResponse": { "type": "boolean" },
+            "storeResponse": {
+              "type": "boolean"
+            },
             "request": {
               "type": "object",
               "properties": {
-                "headers": { "type": "object", "additionalProperties": { "type": "string" } },
-                "payload": { "type": "object" }
+                "headers": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "payload": {
+                  "type": "object"
+                }
               }
             },
             "response": {
@@ -69,19 +228,37 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["status", "map"],
+                "required": [
+                  "status"
+                ],
                 "properties": {
                   "status": {
                     "type": "array",
                     "minItems": 1,
                     "items": {
                       "anyOf": [
-                        { "type": "integer", "minimum": 100, "maximum": 599 },
-                        { "type": "string", "pattern": "^[1-5]xx$" }
+                        {
+                          "type": "integer",
+                          "minimum": 100,
+                          "maximum": 599
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[1-5]xx$"
+                        }
                       ]
                     }
                   },
-                  "map": { "type": "object" }
+                  "map": {
+                    "type": "object"
+                  },
+                  "outcome": {
+                    "enum": [
+                      "PASSED",
+                      "FAILED",
+                      "ERROR"
+                    ]
+                  }
                 }
               }
             }
@@ -89,57 +266,48 @@
         }
       }
     },
-    "challenge": { "$ref": "#/$defs/challenge" },
-        "payload": { "type": "object" }
-      },
-      "allOf": [
-        {
-          "if": { "required": ["type"], "properties": { "type": { "const": "USER_INPUT" } } },
-          "then": { "anyOf": [{ "required": ["schema"] }, { "required": ["challenge"] }] }
-        },
-        {
-          "if": { "required": ["type"], "properties": { "type": { "not": { "const": "USER_INPUT" } } } },
-          "then": { "properties": { "challenge": false } }
-        }
-      ]
-    },
-    "integration": {
-      "type": "object",
-      "required": ["type", "connectivity", "response"],
-      "properties": {
-        "type": { "enum": ["sync-rest", "async-rest"] },
-        "mapping": { "type": "object" },
-        "connectivity": {
-          "type": "object",
-          "required": ["url", "method", "retries", "timeoutSeconds"],
-          "properties": {
-            "url": { "type": "string", "minLength": 1 },
-            "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
-            "headers": { "type": "object", "additionalProperties": { "type": "string" } },
-            "payload": { "type": "object" },
-            "retries": { "type": "integer", "minimum": 0 },
-            "timeoutSeconds": { "type": "integer", "minimum": 1 }
-          }
-        },
-        "response": { "type": "object" }
-      }
-    },
     "challenge": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["options", "passThroughOnTechnicalError"],
+      "required": [
+        "options",
+        "passThroughOnTechnicalError"
+      ],
       "properties": {
-        "options": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/challengeOption" } },
-        "passThroughOnTechnicalError": { "type": "boolean" }
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/challengeOption"
+          }
+        },
+        "passThroughOnTechnicalError": {
+          "type": "boolean"
+        }
       }
     },
     "challengeOption": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "provider"],
+      "required": [
+        "type",
+        "provider"
+      ],
       "properties": {
-        "type": { "type": "string", "minLength": 1 },
-        "provider": { "type": "string", "minLength": 1 }
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "initiate": {
+          "$ref": "#/$defs/integration"
+        },
+        "confirm": {
+          "$ref": "#/$defs/integration"
+        }
       }
     },
     "transition": {
@@ -147,21 +315,47 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["from", "to"],
+          "required": [
+            "from",
+            "to"
+          ],
           "properties": {
-            "from": { "type": "string", "minLength": 1 },
-            "to": { "type": "string", "minLength": 1 }
+            "from": {
+              "type": "string",
+              "minLength": 1
+            },
+            "to": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["from", "if", "then", "else"],
+          "required": [
+            "from",
+            "if",
+            "then",
+            "else"
+          ],
           "properties": {
-            "from": { "type": "string", "minLength": 1 },
-            "if": { "type": "string", "minLength": 1 },
-            "then": { "type": "string", "minLength": 1 },
-            "else": { "type": "string", "minLength": 1 }
+            "from": {
+              "type": "string",
+              "minLength": 1
+            },
+            "if": {
+              "type": "string",
+              "minLength": 1
+            },
+            "then": {
+              "type": "string",
+              "minLength": 1
+            },
+            "else": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         }
       ]

@@ -153,7 +153,8 @@ data class DataContract(
 
 data class ResponseRule(
     val status: List<String>,
-    val map: ObjectNode,
+    val map: ObjectNode = JsonNodeFactory.instance.objectNode(),
+    val outcome: String? = null,
 )
 
 data class RequestContract(
@@ -172,6 +173,8 @@ data class Challenge(
 data class ChallengeOption(
     val type: String,
     val provider: String,
+    val initiate: Integration? = null,
+    val confirm: Integration? = null,
 ) {
     fun accepts(challengeType: String): Boolean = type == challengeType
 }

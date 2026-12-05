@@ -1,0 +1,198 @@
+package onboarding.bff.api
+
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.containing
+import com.github.tomakehurst.wiremock.client.WireMock.post
+import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import io.agroal.api.AgroalDataSource
+import io.quarkus.cache.Cache
+import io.quarkus.cache.CacheName
+import io.quarkus.test.common.QuarkusTestResource
+import io.quarkus.test.common.http.TestHTTPEndpoint
+import io.quarkus.test.junit.QuarkusTest
+import io.restassured.RestAssured.given
+import io.restassured.http.ContentType
+import io.restassured.response.ValidatableResponse
+import jakarta.inject.Inject
+import onboarding.bff.api.resources.OnboardingsResource
+import onboarding.bff.configs.IntegrationMockTestResource
+import onboarding.bff.configs.PostgresTestResource
+import onboarding.bff.configs.RecaptchaTestResource
+import onboarding.bff.configs.RestAssuredTestResource
+import onboarding.bff.core.flow.countRows
+import onboarding.bff.core.flow.insertFlow
+import onboarding.bff.core.flow.integrationAnswer
+import onboarding.bff.core.flow.runSql
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+
+@QuarkusTest
+@QuarkusTestResource(RestAssuredTestResource::class)
+@QuarkusTestResource(PostgresTestResource::class)
+@QuarkusTestResource(RecaptchaTestResource::class)
+@QuarkusTestResource(IntegrationMockTestResource::class)
+@TestHTTPEndpoint(OnboardingsResource::class)
+class RestChallengeShould {
+    @Inject
+    private lateinit var dataSource: AgroalDataSource
+
+    @CacheName("flows")
+    private lateinit var flowCache: Cache
+
+    @CacheName("newest-flows")
+    private lateinit var newestFlowCache: Cache
+
+    private lateinit var thirdParty: WireMockServer
+
+    @BeforeEach
+    fun seedFlows() {
+        thirdParty.resetAll()
+        dataSource.insertFlow("rest-challenge.json")
+        dataSource.insertFlow("rest-challenge-later-step.json")
+        thirdParty.stubFor(
+            post(urlEqualTo("/otp/send")).willReturn(aResponse().withBody(integrationAnswer("otp-sent.json"))),
+        )
+    }
+
+    @AfterEach
+    fun cleanUp() {
+        dataSource.runSql("DELETE FROM onboardings")
+        dataSource.runSql("DELETE FROM flow_definitions")
+        flowCache.invalidateAll().await().indefinitely()
+        newestFlowCache.invalidateAll().await().indefinitely()
+    }
+
+    @ParameterizedTest
+    @CsvSource("RESTCHALLENGE, false", "RESTCHALLENGE_LATER, true")
+    fun `run a challenge through a third party, sending the phone, the challenge id and the code`(
+        flowType: String,
+        hasWelcomeStep: Boolean,
+    ) {
+        // Given
+        thirdParty.stubFor(post(urlEqualTo("/otp/check")).willReturn(aResponse().withStatus(200)))
+        val waiting = submitPhone(flowType, hasWelcomeStep)
+        val challengeId = waiting.challengeId()
+
+        // When
+        val initiated = initiate(waiting.jwt(), challengeId, 200)
+        val confirmed = confirm(initiated.jwt(), challengeId, "4422", 200)
+
+        // Then
+        assertThat(initiated.extract().path<Int>("nextStep.data.expiresIn")).isEqualTo(300)
+        assertThat(confirmed.extract().path<String>("nextStep.id")).isEqualTo("done")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'COMPLETED'")).isEqualTo(1)
+        thirdParty.verify(
+            postRequestedFor(urlEqualTo("/otp/send"))
+                .withRequestBody(containing("\"phone\":\"+31612345678\""))
+                .withRequestBody(containing("\"challengeId\":\"$challengeId\"")),
+        )
+        thirdParty.verify(
+            postRequestedFor(urlEqualTo("/otp/check"))
+                .withRequestBody(containing("\"code\":\"4422\""))
+                .withRequestBody(containing("\"challengeId\":\"$challengeId\"")),
+        )
+    }
+
+    @ParameterizedTest
+    @CsvSource("RESTCHALLENGE, false", "RESTCHALLENGE_LATER, true")
+    fun `refuse a code the third party rejects, and complete nothing`(
+        flowType: String,
+        hasWelcomeStep: Boolean,
+    ) {
+        // Given
+        thirdParty.stubFor(post(urlEqualTo("/otp/check")).willReturn(aResponse().withStatus(400)))
+        val waiting = submitPhone(flowType, hasWelcomeStep)
+        val initiated = initiate(waiting.jwt(), waiting.challengeId(), 200)
+
+        // When
+        val refused = confirm(initiated.jwt(), waiting.challengeId(), "0000", 400)
+
+        // Then
+        assertThat(refused.errorCode()).isEqualTo("CHALLENGE_FAILED")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'COMPLETED'")).isZero()
+    }
+
+    @Test
+    fun `answer 500 when the third party cannot send the code`() {
+        // Given
+        thirdParty.stubFor(post(urlEqualTo("/otp/send")).willReturn(aResponse().withStatus(500)))
+        val waiting = submitPhone("RESTCHALLENGE", hasWelcomeStep = false)
+
+        // When
+        val failed = initiate(waiting.jwt(), waiting.challengeId(), 500)
+
+        // Then
+        assertThat(failed.errorCode()).isEqualTo("INTEGRATION_UNAVAILABLE")
+    }
+
+    private fun submitPhone(
+        flowType: String,
+        hasWelcomeStep: Boolean,
+    ): ValidatableResponse {
+        val started = post("", """{"type": "$flowType"}""", 200)
+        val jwt =
+            if (hasWelcomeStep) {
+                post(
+                    "/steps",
+                    """{"stepId": "welcome", "session": {"jwt": "${started.jwt()}"}, "userInput": {}}""",
+                    200,
+                ).jwt()
+            } else {
+                started.jwt()
+            }
+
+        return post(
+            "/steps",
+            """{"stepId": "phone", "session": {"jwt": "$jwt"}, "userInput": {"phone": "+31612345678"}}""",
+            200,
+        )
+    }
+
+    private fun initiate(
+        jwt: String,
+        challengeId: String,
+        expectedStatus: Int,
+    ): ValidatableResponse =
+        post(
+            "/challenges/initiate",
+            """{"session": {"jwt": "$jwt"}, "challengeId": "$challengeId", "challengeType": "OTP_SMS"}""",
+            expectedStatus,
+        )
+
+    private fun confirm(
+        jwt: String,
+        challengeId: String,
+        code: String,
+        expectedStatus: Int,
+    ): ValidatableResponse =
+        post(
+            "/challenges/confirm",
+            """{"session": {"jwt": "$jwt"}, "challengeId": "$challengeId", "data": {"code": "$code"}}""",
+            expectedStatus,
+        )
+
+    private fun post(
+        path: String,
+        body: String,
+        expectedStatus: Int,
+    ): ValidatableResponse =
+        given()
+            .contentType(ContentType.JSON)
+            .body(body)
+            .`when`()
+            .post(path)
+            .then()
+            .statusCode(expectedStatus)
+
+    private fun ValidatableResponse.jwt(): String = extract().path("session.jwt")
+
+    private fun ValidatableResponse.challengeId(): String = extract().path("nextStep.challengeId")
+
+    private fun ValidatableResponse.errorCode(): String = extract().path("error.code")
+}
