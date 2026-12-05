@@ -286,3 +286,7 @@ A step may declare `tamperingProtection: { target, store }`, naming two payload 
 ### Decision — protected fields and ignored fields are separate settings (2026-12-05)
 
 `tamperingProtection` now lists the fields to sign (`fields`), and a separate `storeConfig.ignoredFields` lists fields that are not saved. This replaces `tamperingProtection: { target, store }` and the copy of a stored value into `result`: the saved input is simply the request minus the ignored fields, so the terms version stays in `input` and the long text is dropped. `storeConfig` works on any step, not only protected ones, and saving everything stays the default. A flow is refused at load when a protected field is not a required field of the step's schema, or an ignored field is not a property of it.
+
+### Decision — protected fields are strings (2026-12-05)
+
+Only string fields can be protected. Numbers can be written differently by different clients (`3` and `3.0`), objects can reorder their keys, and normalizing all of that adds code for no gain: a version is a string such as `"v3"`. A flow is refused at load when a protected field is not a required string field of the step's schema, and signing a payload value that is not a string fails.

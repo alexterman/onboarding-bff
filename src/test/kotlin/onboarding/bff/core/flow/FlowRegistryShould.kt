@@ -100,6 +100,7 @@ class FlowRegistryShould {
         "async-integration.json, which is not supported yet",
         "tampering-field-not-required.json, must be a required field of its schema",
         "ignored-field-not-in-schema.json, is not a property of its schema",
+        "tampering-field-not-a-string.json, must be a string in its schema",
         "duplicate-challenge-types.json, step 'phone' has more than one challenge option of type 'OTP_SMS'",
         "challenge-on-terminal-step.json, /steps/1/challenge",
         "challenge-step-type.json, /steps/0/type",

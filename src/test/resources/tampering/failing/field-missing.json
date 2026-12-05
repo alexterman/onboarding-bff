@@ -6,11 +6,6 @@
     ]
   },
   "values": {
-    "termsText": "The text",
-    "termsVersion": "v3"
-  },
-  "other": {
     "termsText": "The text"
-  },
-  "same": false
+  }
 }

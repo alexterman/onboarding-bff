@@ -5,6 +5,7 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.treeToValue
 import onboarding.bff.core.integrations.jsonExample
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
@@ -19,11 +20,6 @@ class TamperingProtectionShould {
             "unrelated-field-differs",
             "text-differs",
             "version-differs",
-            "field-missing",
-            "nested-key-order",
-            "number-written-with-a-decimal-point",
-            "numbers-inside-an-object-and-an-array",
-            "different-numbers",
         ],
     )
     fun `give one signature for the same protected values and another when they change`(case: String) {
@@ -37,5 +33,19 @@ class TamperingProtectionShould {
 
         // Then
         assertThat(sentSignature == receivedSignature).isEqualTo(example.get("same").asBoolean())
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["field-missing", "field-is-a-number"])
+    fun `refuse to sign a protected field that is not a string`(case: String) {
+        // Given
+        val example = jsonExample("tampering/failing/$case.json")
+        val protection: TamperingProtection = mapper.treeToValue(example.get("config"))
+
+        // When
+        val signing = { protection.signText(example.get("values") as ObjectNode) }
+
+        // Then
+        assertThatThrownBy { signing() }.isInstanceOf(IllegalArgumentException::class.java)
     }
 }

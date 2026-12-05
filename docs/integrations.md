@@ -31,11 +31,11 @@ A step can prove that what the app sends back is what the step sent, for example
 
 - **When the step is sent to the app:** the engine reads the `fields` from the step's payload (the integration's mapped answer), makes one signature (a SHA-256 hash) from them, and keeps it in the encrypted session with the step id. The app never sees it.
 - **When the app submits:** it sends those fields back with the rest of its input. The engine reads the same `fields` from the request, makes the same signature and compares. The input schema is checked first (400), then the signature (403), then the transition.
-- **Equal values give the same signature:** the order of object keys does not matter, and numbers are compared by value, so `3` and `3.0` are the same, as a client may write either.
+- **Protected fields are strings:** a number can be written as `3` or `3.0` by different clients, so only strings are signed. Make a version a string (`\"v3\"`, not `3`). Each protected field must be a required field of the step's schema with `\"type\": \"string\"`, or the flow is refused when it loads. The order of the fields in the request does not matter.
 - **A different value, or a session that did not carry this step's signature:** 403 `INPUT_TAMPERED`, and nothing is saved.
 - **What is saved:** the request's input, minus the `ignoredFields` of `storeConfig`. Without `storeConfig` everything is saved. The ignored fields are removed before anything is written, also while the step waits for its challenge. The app still receives the whole payload.
 - **`result` stays empty for such a step:** it holds what the system produced (a challenge's outcome, an `INTERNAL` step's answer), not the user's input.
-- **Both settings are checked when the flow loads:** every protected field must be a required field of the step's schema, and every ignored field must be a property of it, so a typo cannot silently save a field you meant to leave out.
+- **Both settings are checked when the flow loads:** every protected field must be a required string field of the step's schema, and every ignored field must be a property of it, so a typo cannot silently save a field you meant to leave out.
 - **The app must send the latest session:** every response carries a new session, and the signature lives in it. A session from an earlier response does not match.
 
 ## Flow format
