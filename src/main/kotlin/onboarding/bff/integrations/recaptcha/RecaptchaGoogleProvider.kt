@@ -13,6 +13,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import io.quarkus.runtime.Startup
 import jakarta.annotation.PreDestroy
 import jakarta.enterprise.context.ApplicationScoped
+import onboarding.bff.core.challenges.ChallengeCall
 import onboarding.bff.core.challenges.ChallengeProvider
 import onboarding.bff.core.challenges.ChallengeResult
 import onboarding.bff.core.challenges.ChallengeStatus
@@ -33,8 +34,8 @@ class RecaptchaGoogleProvider(
 
     override val isConfigured = settings != null
 
-    override fun initiate(challengeId: UUID): ObjectNode {
-        logger.debug { "initiate [challengeId: $challengeId]" }
+    override fun initiate(call: ChallengeCall): ObjectNode {
+        logger.debug { "initiate [challengeId: ${call.challengeId}]" }
         val data =
             JsonNodeFactory.instance
                 .objectNode()
@@ -47,9 +48,10 @@ class RecaptchaGoogleProvider(
     }
 
     override fun confirm(
-        challengeId: UUID,
+        call: ChallengeCall,
         proof: ObjectNode,
     ): ChallengeResult {
+        val challengeId = call.challengeId
         logger.debug { "confirm [challengeId: $challengeId, proofFields: ${proof.fieldNames().asSequence().toList()}]" }
         val token = proof.path("token").asText()
         val result =

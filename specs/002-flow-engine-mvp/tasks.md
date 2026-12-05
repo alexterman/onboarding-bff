@@ -13,7 +13,7 @@
 - [x] **M004** Save attempts that reach a provider in `step_submissions` with a `status` (see the CAPTCHA plan below). Input rejected by schema validation is not recorded.
 - [x] **M005** Add the `CHALLENGE` step handler and the challenge provider interface (see the CAPTCHA plan below).
 - [x] **M006** Verify CAPTCHA with Google reCAPTCHA and return its public settings to the app (see the CAPTCHA plan below).
-- [ ] **M007** Add the generic `REST` challenge provider, following the [provider contract](../../docs/challenge-provider-contract.md), on the REST client built in M021. Integrations on other steps, `async-rest`, entered values and secrets in the call are still to design.
+- [x] **M007** The generic `REST` challenge provider: a challenge option with provider `REST` carries an `initiate` and a `confirm` call in the flow, run through the integration client; the saved input, the `challengeId` and the user's proof are available to the requests; a `confirm` rule's `outcome` decides passed, failed or error. See [integrations](../../docs/integrations.md).
 - [x] **M021** Integrations: a `sync-rest` integration on any step but the first, called whenever the step is returned, its answer mapped by per-status rules into the step's `payload`; `${}` values, secrets from the environment, retries on timeouts and 5xx set in the flow, 500 `INTEGRATION_UNAVAILABLE`, and a WireMock third party in the demo. See [integrations](../../docs/integrations.md).
 - [ ] **M008** Enforce CAPTCHA-before-SMS flow progression plus destination/global rate limits and cost controls.
 - [ ] **M009** Consistent error envelopes for challenge outcomes. Retry and attempt limits belong to the challenge providers (see the [provider contract](../../docs/challenge-provider-contract.md)).

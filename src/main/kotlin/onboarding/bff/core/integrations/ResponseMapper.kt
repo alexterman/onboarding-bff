@@ -46,21 +46,21 @@ internal object ResponseMapper {
     ): ObjectNode = mapObject(rule.map, AnswerView(answer))
 
     fun findProblems(
-        stepId: String,
+        where: String,
         rules: List<ResponseRule>,
     ): List<String> {
         val statuses = rules.flatMap { it.status }
         val problems = mutableListOf<String>()
         statuses
             .filterNot { exactStatus.matches(it) || statusClass.matches(it) }
-            .forEach { problems += "step '$stepId': '$it' is not a status code or a class such as 4xx" }
+            .forEach { problems += "$where: '$it' is not a status code or a class such as 4xx" }
         statuses
             .groupBy { it }
             .filterValues { it.size > 1 }
             .keys
-            .forEach { problems += "step '$stepId': status '$it' is in more than one response rule" }
+            .forEach { problems += "$where: status '$it' is in more than one response rule" }
         rules.forEachIndexed { index, rule ->
-            findObjectProblems(rule.map).forEach { problems += "step '$stepId': response rule ${index + 1}: $it" }
+            findObjectProblems(rule.map).forEach { problems += "$where: response rule ${index + 1}: $it" }
         }
 
         return problems

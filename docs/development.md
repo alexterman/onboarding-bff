@@ -58,6 +58,7 @@ A `USER_INPUT` step can have a `challenge` with a list of `options` (`type`, `pr
 
 | Provider | Settings |
 |---|---|
+| `REST` | None: the `initiate` and `confirm` calls are in the flow, see [integrations](integrations.md) |
 | `RECAPTCHA_GOOGLE` | `RECAPTCHA_PROJECT_ID`, `RECAPTCHA_SITE_KEY` and `GOOGLE_APPLICATION_CREDENTIALS` (service account file with the reCAPTCHA Enterprise Agent role). Action and minimum score are in `application.yml`. |
 
 Set all three or none. An incomplete set stops the startup. With none, flows using the provider are invalid.

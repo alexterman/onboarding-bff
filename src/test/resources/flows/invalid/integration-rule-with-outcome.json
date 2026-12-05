@@ -1,0 +1,63 @@
+{
+  "id": "rest-challenge",
+  "type": "PERSONAL",
+  "version": 1,
+  "steps": [
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "properties": {
+          "phone": {
+            "type": "string"
+          }
+        }
+      },
+      "challenge": {
+        "options": [
+          {
+            "type": "OTP_SMS",
+            "provider": "RECAPTCHA_GOOGLE"
+          }
+        ],
+        "passThroughOnTechnicalError": false
+      },
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:18101/terms",
+          "method": "POST",
+          "retries": 0,
+          "timeoutSeconds": 5
+        },
+        "dataContract": {
+          "request": {
+            "payload": {}
+          },
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "outcome": "PASSED"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "phone",
+      "to": "done"
+    }
+  ]
+}

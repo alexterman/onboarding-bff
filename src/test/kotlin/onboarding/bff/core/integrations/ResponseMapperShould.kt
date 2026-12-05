@@ -83,7 +83,7 @@ class ResponseMapperShould {
         val expectedParts = example.get("contains")?.map { it.asText() }
 
         // When
-        val problems = ResponseMapper.findProblems("done", rules)
+        val problems = ResponseMapper.findProblems("step 'done'", rules)
 
         // Then
         expected?.let { assertThat(problems).containsExactlyInAnyOrderElementsOf(it) }

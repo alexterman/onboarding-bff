@@ -1,0 +1,113 @@
+{
+  "id": "rest-challenge-later-step",
+  "type": "RESTCHALLENGE_LATER",
+  "version": 1,
+  "steps": [
+    {
+      "id": "welcome",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "properties": {
+          "phone": {
+            "type": "string"
+          }
+        }
+      },
+      "challenge": {
+        "options": [
+          {
+            "type": "OTP_SMS",
+            "provider": "REST",
+            "initiate": {
+              "type": "sync-rest",
+              "connectivity": {
+                "url": "http://localhost:18101/otp/send",
+                "method": "POST",
+                "retries": 0,
+                "timeoutSeconds": 5
+              },
+              "dataContract": {
+                "request": {
+                  "payload": {
+                    "challengeId": "${challengeId}",
+                    "phone": "${input.phone}"
+                  }
+                },
+                "response": [
+                  {
+                    "status": [
+                      200
+                    ],
+                    "map": {
+                      "expiresIn": {
+                        "from": "body",
+                        "path": "$.expiresIn"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "confirm": {
+              "type": "sync-rest",
+              "connectivity": {
+                "url": "http://localhost:18101/otp/check",
+                "method": "POST",
+                "retries": 0,
+                "timeoutSeconds": 5
+              },
+              "dataContract": {
+                "request": {
+                  "payload": {
+                    "challengeId": "${challengeId}",
+                    "code": "${proof.code}"
+                  }
+                },
+                "response": [
+                  {
+                    "status": [
+                      200
+                    ],
+                    "outcome": "PASSED"
+                  },
+                  {
+                    "status": [
+                      400
+                    ],
+                    "outcome": "FAILED"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "passThroughOnTechnicalError": false
+      }
+    },
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "welcome",
+      "to": "phone"
+    },
+    {
+      "from": "phone",
+      "to": "done"
+    }
+  ]
+}

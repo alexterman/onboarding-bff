@@ -1,6 +1,6 @@
 # Challenge provider contract
 
-**Status:** agreed 2026-11-29. Implemented so far: initiate receives the `challengeId`, confirm the `challengeId` and proof. See the [challenge design](challenge-design.md).
+**Status:** agreed 2026-11-29. Implemented so far: initiate and confirm receive the `challengeId`, the saved step input and the option, and confirm the proof. The `REST` provider runs both calls from the flow; `REFUSED`, `EXHAUSTED` and `NOT_FOUND` are not mapped yet (M019). See the [challenge design](challenge-design.md).
 
 ## Calls
 

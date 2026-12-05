@@ -1,6 +1,8 @@
 package onboarding.bff.core.challenges
 
 import com.fasterxml.jackson.databind.node.ObjectNode
+import onboarding.bff.core.flow.ChallengeOption
+import onboarding.bff.core.integrations.IntegrationContext
 import java.util.UUID
 
 enum class ChallengeStatus {
@@ -14,15 +16,22 @@ data class ChallengeResult(
     val details: ObjectNode,
 )
 
+data class ChallengeCall(
+    val challengeId: UUID,
+    val option: ChallengeOption,
+    val input: ObjectNode,
+    val context: IntegrationContext,
+)
+
 interface ChallengeProvider {
     val name: String
 
     val isConfigured: Boolean
 
-    fun initiate(challengeId: UUID): ObjectNode
+    fun initiate(call: ChallengeCall): ObjectNode
 
     fun confirm(
-        challengeId: UUID,
+        call: ChallengeCall,
         proof: ObjectNode,
     ): ChallengeResult
 }

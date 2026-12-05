@@ -7,6 +7,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.inject.Instance
 import onboarding.bff.core.challenges.ChallengeAction
+import onboarding.bff.core.challenges.ChallengeCall
 import onboarding.bff.core.challenges.ChallengeProviders
 import onboarding.bff.core.challenges.ChallengeResult
 import onboarding.bff.core.challenges.ChallengeStatus
@@ -195,7 +196,8 @@ class OnboardingService(
         challengeType: String,
     ): OnboardingNextStep {
         val pending = findPendingStepChallenge(onboardingId, challengeId)
-        val challenge = toInitiatedChallenge(pending.step, pending.option, challengeId, challengeType)
+        val challenge =
+            toInitiatedChallenge(pending.step, pending.buildChallengeCall(challengeId), challengeType)
 
         logger.debug { "initiateStepChallenge returns [stepId: ${pending.step.id}, next: ${challenge.next}]" }
         return toOnboardingNextStep(pending.onboarding, pending.step, challenge)
@@ -207,7 +209,7 @@ class OnboardingService(
         proof: ObjectNode,
     ): OnboardingNextStep {
         val pending = findPendingStepChallenge(onboardingId, challengeId)
-        val result = verifyProof(pending.option, challengeId, proof)
+        val result = verifyProof(pending.buildChallengeCall(challengeId), proof)
 
         val details = result.details
         val completed =
@@ -239,7 +241,7 @@ class OnboardingService(
         val stepChallenge = StepChallenge(challengeId, ChallengeAction.INITIATE, challenge.types)
 
         logger.debug { "submitStep returns [stepId: ${firstStep.id}, next: ${stepChallenge.next}]" }
-        val textSignature =
+        val presentedStep =
             runFirstStepIntegration(
                 session.onboardingId,
                 firstStepState.flowType,
@@ -247,7 +249,7 @@ class OnboardingService(
                 firstStep,
             )
 
-        return buildResponse(waitingSession, textSignature, stepChallenge)
+        return buildResponse(waitingSession, presentedStep, stepChallenge)
     }
 
     private fun initiateFirstStepChallenge(
@@ -258,13 +260,13 @@ class OnboardingService(
     ): OnboardingNextStep {
         checkOnboardingDoesNotExist(session.onboardingId, challengeId)
         val flow = flowRegistry.getFlow(firstStepState.flowType, firstStepState.flowVersion)
-        val option = flow.entryStep.challengeOption
-        val challenge = toInitiatedChallenge(flow.entryStep, option, challengeId, challengeType)
+        val call = buildFirstStepChallengeCall(session.onboardingId, flow, firstStepState, challengeId)
+        val challenge = toInitiatedChallenge(flow.entryStep, call, challengeType)
 
         logger.debug { "initiateChallenge returns [stepId: ${flow.entryStep.id}, next: ${challenge.next}]" }
-        val textSignature = runFirstStepIntegration(session.onboardingId, flow.type, flow.version, flow.entryStep)
+        val presentedStep = runFirstStepIntegration(session.onboardingId, flow.type, flow.version, flow.entryStep)
 
-        return buildResponse(session, textSignature, challenge)
+        return buildResponse(session, presentedStep, challenge)
     }
 
     private fun confirmFirstStepChallenge(
@@ -275,8 +277,8 @@ class OnboardingService(
     ): OnboardingNextStep {
         checkOnboardingDoesNotExist(onboardingId, challengeId)
         val flow = flowRegistry.getFlow(firstStepState.flowType, firstStepState.flowVersion)
-        val option = flow.entryStep.challengeOption
-        val result = verifyProof(option, challengeId, proof)
+        val call = buildFirstStepChallengeCall(onboardingId, flow, firstStepState, challengeId)
+        val result = verifyProof(call, proof)
 
         val input = checkNotNull(firstStepState.input)
         val submission =
@@ -349,24 +351,35 @@ class OnboardingService(
 
     private fun toInitiatedChallenge(
         step: StepDefinition,
-        option: ChallengeOption,
-        challengeId: UUID,
+        call: ChallengeCall,
         challengeType: String,
     ): StepChallenge {
-        if (!option.accepts(challengeType)) {
+        if (!call.option.accepts(challengeType)) {
             throw ChallengeFailedException("type '$challengeType' is not an option of step '${step.id}'")
         }
-        val data = challengeProviders.get(option.provider).initiate(challengeId)
+        val data = challengeProviders.get(call.option.provider).initiate(call)
 
-        return StepChallenge(challengeId, ChallengeAction.CONFIRM, data = data)
+        return StepChallenge(call.challengeId, ChallengeAction.CONFIRM, data = data)
     }
 
-    private fun verifyProof(
-        option: ChallengeOption,
+    private fun buildFirstStepChallengeCall(
+        onboardingId: UUID,
+        flow: Flow,
+        firstStepState: FirstStepState,
         challengeId: UUID,
+    ): ChallengeCall =
+        ChallengeCall(
+            challengeId,
+            flow.entryStep.challengeOption,
+            checkNotNull(firstStepState.input),
+            IntegrationContext(onboardingId, flow.type, flow.version),
+        )
+
+    private fun verifyProof(
+        call: ChallengeCall,
         proof: ObjectNode,
     ): ChallengeResult {
-        val result = challengeProviders.get(option.provider).confirm(challengeId, proof)
+        val result = challengeProviders.get(call.option.provider).confirm(call, proof)
         if (result.status != ChallengeStatus.PASSED) {
             throw ChallengeFailedException("provider answered ${result.status}")
         }
@@ -530,13 +543,13 @@ class OnboardingService(
 
     private fun buildResponse(
         session: OnboardingSession,
-        textSignature: StepDefinition,
+        presentedStep: StepDefinition,
         challenge: StepChallenge? = null,
     ): OnboardingNextStep =
         OnboardingNextStep(
             session.onboardingId,
-            sessionJwtCodec.issue(session.copyWithStepTextSignature(textSignature)),
-            textSignature,
+            sessionJwtCodec.issue(session.copyWithStepTextSignature(presentedStep)),
+            presentedStep,
             challenge,
         )
 }
