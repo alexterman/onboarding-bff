@@ -16,6 +16,7 @@ class PlaceholderResolverShould {
             "no-names",
             "nested-objects-and-arrays",
             "dotted-names-in-nested-values",
+            "names-with-hyphens",
         ],
     )
     fun `list the names of a template and replace them, keeping other values as they are`(case: String) {

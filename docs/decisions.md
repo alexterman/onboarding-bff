@@ -290,3 +290,7 @@ A step may declare `tamperingProtection: { target, store }`, naming two payload 
 ### Decision — protected fields are strings (2026-12-05)
 
 Only string fields can be protected. Numbers can be written differently by different clients (`3` and `3.0`), objects can reorder their keys, and normalizing all of that adds code for no gain: a version is a string such as `"v3"`. A flow is refused at load when a protected field is not a required string field of the step's schema, and signing a payload value that is not a string fails.
+
+### Decision — integrations can send the data collected so far (2026-12-05)
+
+A request of any step integration can use `${stored.<stepId>.input.<field>}` and `${stored.<stepId>.result.<field>}`, the same saved data conditions read, taken from the steps that still count on the user's path. Names are checked when the flow loads: the source step must exist and differ from the current step, an input field must be in that step's schema and not in its `storeConfig.ignoredFields`. A value missing at call time is a permanent failure. Placeholder names may contain hyphens; challenge calls of the `REST` provider do not read `stored` yet, only the saved input of their own step.
