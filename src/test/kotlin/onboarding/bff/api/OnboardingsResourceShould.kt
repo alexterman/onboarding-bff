@@ -89,14 +89,17 @@ class OnboardingsResourceShould {
         val jwt = started.extract().path<String>("session.jwt")
 
         // When / Then
-        assertThat(started.extract().path<String>("nextStep.id")).isEqualTo("phone")
-        assertThat(started.extract().path<String>("nextStep.type")).isEqualTo("USER_INPUT")
-        assertThat(started.extract().path<List<String>>("nextStep.schema.required")).containsExactly("phone")
+        assertThat(started.extract().path<String>("step.id")).isEqualTo("phone")
+        assertThat(started.extract().path<String>("step.type")).isEqualTo("USER_INPUT")
+        assertThat(started.extract().path<List<String>>("action.schema.required")).containsExactly("phone")
+        assertThat(started.extract().path<String>("action.type")).isEqualTo("SUBMIT_INPUT")
+        assertThat(started.asMap()).containsOnlyKeys("session", "step", "action")
+        assertThat(started.extract().path<Map<String, Any>>("step")).doesNotContainKeys("schema", "next", "challengeId")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
 
         val phoneSubmitted = submit(jwt, "phone", """{"phone": "+37255512345"}""", 200)
-        assertThat(phoneSubmitted.extract().path<String>("nextStep.id")).isEqualTo("address")
-        assertThat(phoneSubmitted.extract().path<String>("nextStep.payload.accessCode")).isEqualTo("acc-1")
+        assertThat(phoneSubmitted.extract().path<String>("step.id")).isEqualTo("address")
+        assertThat(phoneSubmitted.extract().path<String>("step.payload.accessCode")).isEqualTo("acc-1")
         thirdParty.verify(
             1,
             postRequestedFor(urlEqualTo("/post-onboarding"))
@@ -114,12 +117,14 @@ class OnboardingsResourceShould {
         completeSteps("address")
 
         val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
-        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("pin")
+        assertThat(resumed.extract().path<String>("step.id")).isEqualTo("pin")
 
         val completed = submit(jwt, "pin", """{"code": "1234"}""", 200)
-        assertThat(completed.extract().path<String>("nextStep.type")).isEqualTo("COMPLETE_ONBOARDING")
-        assertThat(completed.extract().path<String>("nextStep.payload.call.url")).isEqualTo("/api/v1/home")
-        assertThat(completed.extract().path<String>("nextStep.payload.jwt")).isEqualTo("example-app-token")
+        assertThat(completed.extract().path<String>("step.type")).isEqualTo("COMPLETE_ONBOARDING")
+        assertThat(completed.extract().path<String>("step.payload.call.url")).isEqualTo("/api/v1/home")
+        assertThat(completed.extract().path<String>("step.payload.jwt")).isEqualTo("example-app-token")
+        assertThat(completed.extract().path<Map<String, Any>>("action")).containsOnlyKeys("type")
+        assertThat(completed.extract().path<String>("action.type")).isEqualTo("NONE")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'COMPLETED'"))
             .isEqualTo(1)
         assertThat(
@@ -147,7 +152,7 @@ class OnboardingsResourceShould {
 
         // Then
         assertThat(response.errorCode()).isEqualTo("INVALID_INPUT")
-        assertThat(response.asMap()).doesNotContainKey("nextStep")
+        assertThat(response.asMap()).doesNotContainKeys("step", "action")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
     }
 
@@ -160,7 +165,7 @@ class OnboardingsResourceShould {
         val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
 
         // Then
-        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("phone")
+        assertThat(resumed.extract().path<String>("step.id")).isEqualTo("phone")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
     }
 
@@ -196,7 +201,7 @@ class OnboardingsResourceShould {
         val response = submit(jwt, stepId.trim(), userInput.trim(), 400)
 
         assertThat(response.errorCode()).isEqualTo("INVALID_INPUT")
-        assertThat(response.asMap()).doesNotContainKey("nextStep")
+        assertThat(response.asMap()).doesNotContainKeys("step", "action")
         assertThat(dataSource.countRows("SELECT count(*) FROM step_submissions")).isEqualTo(completedStepIds.size)
     }
 
@@ -211,9 +216,9 @@ class OnboardingsResourceShould {
         val resubmitted = submit(jwt, "phone", """{"phone": "+37255599999"}""", 200)
 
         // Then
-        assertThat(resubmitted.extract().path<String>("nextStep.id")).isEqualTo("address")
+        assertThat(resubmitted.extract().path<String>("step.id")).isEqualTo("address")
         assertThat(
-            post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200).extract().path<String>("nextStep.id"),
+            post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200).extract().path<String>("step.id"),
         ).isEqualTo("address")
         assertThat(
             dataSource.countRows(
@@ -270,9 +275,9 @@ class OnboardingsResourceShould {
         val startedAfterwards = post("", """{"type": "PERSONAL"}""", 200)
 
         // Then
-        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("phone")
-        assertThat(submitted.extract().path<String>("nextStep.id")).isEqualTo("address")
-        assertThat(startedAfterwards.extract().path<String>("nextStep.id")).isEqualTo("email")
+        assertThat(resumed.extract().path<String>("step.id")).isEqualTo("phone")
+        assertThat(submitted.extract().path<String>("step.id")).isEqualTo("address")
+        assertThat(startedAfterwards.extract().path<String>("step.id")).isEqualTo("email")
         assertThat(
             dataSource.countRows(
                 "SELECT count(*) FROM onboardings WHERE flow_type = 'PERSONAL' AND flow_version = 1",
@@ -287,7 +292,7 @@ class OnboardingsResourceShould {
 
         // Then
         assertThat(response.errorCode()).isEqualTo("UNKNOWN_FLOW_TYPE")
-        assertThat(response.asMap()).doesNotContainKey("nextStep")
+        assertThat(response.asMap()).doesNotContainKeys("step", "action")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
     }
 
@@ -306,7 +311,7 @@ class OnboardingsResourceShould {
 
         val response = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
 
-        assertThat(response.extract().path<String>("nextStep.id")).isEqualTo(expectedNextStepId.trim())
+        assertThat(response.extract().path<String>("step.id")).isEqualTo(expectedNextStepId.trim())
     }
 
     @Test
@@ -319,9 +324,10 @@ class OnboardingsResourceShould {
         val response = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
 
         // Then
-        assertThat(response.extract().path<String>("nextStep.type")).isEqualTo("REJECT_ONBOARDING")
+        assertThat(response.extract().path<String>("step.type")).isEqualTo("REJECT_ONBOARDING")
+        assertThat(response.extract().path<String>("action.type")).isEqualTo("NONE")
         assertThat(
-            response.extract().path<String>("nextStep.payload.message"),
+            response.extract().path<String>("step.payload.message"),
         ).isEqualTo("We could not open an account for you.")
     }
 
@@ -341,8 +347,8 @@ class OnboardingsResourceShould {
         val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
 
         // Then
-        assertThat(routed.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
-        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
+        assertThat(routed.extract().path<String>("step.id")).isEqualTo(expectedStepId)
+        assertThat(resumed.extract().path<String>("step.id")).isEqualTo(expectedStepId)
     }
 
     @Test
@@ -379,7 +385,7 @@ class OnboardingsResourceShould {
         val accepted = submit(received.jwt, "terms", received.answer(accepted = true), 200)
 
         // Then
-        assertThat(accepted.extract().path<String>("nextStep.id")).isEqualTo("done")
+        assertThat(accepted.extract().path<String>("step.id")).isEqualTo("done")
         assertThat(
             dataSource.countRows(
                 "SELECT count(*) FROM step_submissions WHERE step_id = 'terms' " +
@@ -421,7 +427,7 @@ class OnboardingsResourceShould {
         val waiting = submit(received.jwt, "terms", received.answer(accepted = true), 200)
 
         // Then
-        assertThat(waiting.extract().path<String>("nextStep.next")).isEqualTo("INITIATE")
+        assertThat(waiting.extract().path<String>("action.type")).isEqualTo("INITIATE_CHALLENGE")
         assertThat(
             dataSource.countRows(
                 "SELECT count(*) FROM step_submissions WHERE step_id = 'terms' AND status = 'PENDING' " +
@@ -463,9 +469,14 @@ class OnboardingsResourceShould {
 
         // Then
         assertThat(
-            started.extract().path<String>("nextStep.payload.text"),
+            started.extract().path<String>("step.payload.text"),
         ).isEqualTo("The long terms and conditions text")
-        assertThat(submitted.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
+        assertThat(started.extract().path<String>("action.type")).isEqualTo("SUBMIT_INPUT")
+        assertThat(started.extract().path<List<String>>("action.schema.required")).containsExactly("accepted")
+        assertThat(
+            started.extract().path<Map<String, Any>>("action"),
+        ).doesNotContainKeys("challengeId", "challengeTypes")
+        assertThat(submitted.extract().path<String>("step.id")).isEqualTo(expectedStepId)
         assertThat(
             dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = '$expectedStatus'"),
         ).isEqualTo(1)
@@ -488,8 +499,8 @@ class OnboardingsResourceShould {
         val approved = submit(jwt, "review", "{}", 200)
 
         // Then
-        assertThat(review.extract().path<String>("nextStep.payload.summary")).isEqualTo("Reviewed")
-        assertThat(approved.extract().path<String>("nextStep.id")).isEqualTo("approved")
+        assertThat(review.extract().path<String>("step.payload.summary")).isEqualTo("Reviewed")
+        assertThat(approved.extract().path<String>("step.id")).isEqualTo("approved")
         thirdParty.verify(
             postRequestedFor(urlEqualTo("/review")).withRequestBody(containing("\"name\":\"Alex Example\"")),
         )
@@ -542,7 +553,7 @@ class OnboardingsResourceShould {
         val answer = submit(jwt, "phone", """{"number": "+31612345678"}""", 200)
 
         // Then
-        assertThat(answer.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
+        assertThat(answer.extract().path<String>("step.id")).isEqualTo(expectedStepId)
         assertThat(
             dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = '$expectedStatus'"),
         ).isEqualTo(1)
@@ -574,8 +585,8 @@ class OnboardingsResourceShould {
         val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
 
         // Then
-        assertThat(answer.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
-        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
+        assertThat(answer.extract().path<String>("step.id")).isEqualTo(expectedStepId)
+        assertThat(resumed.extract().path<String>("step.id")).isEqualTo(expectedStepId)
         assertThat(
             dataSource.countRows(
                 "SELECT count(*) FROM step_submissions WHERE step_id = 'risk' AND (result ->> 'score')::int = $score",
@@ -617,7 +628,7 @@ class OnboardingsResourceShould {
         assertThat(earlierStep.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
         assertThat(terminalStep.errorCode()).isEqualTo("STEP_NOT_ALLOWED")
         assertThat(
-            post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200).extract().path<String>("nextStep.id"),
+            post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200).extract().path<String>("step.id"),
         ).isEqualTo(terminalStepId.trim())
         assertThat(
             dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = '${expectedStatus.trim()}'"),
@@ -633,7 +644,7 @@ class OnboardingsResourceShould {
 
         // Then
         assertThat(response.errorCode()).isEqualTo("INVALID_SESSION")
-        assertThat(response.asMap()).doesNotContainKey("nextStep")
+        assertThat(response.asMap()).doesNotContainKeys("step", "action")
     }
 
     @Test
@@ -668,7 +679,7 @@ class OnboardingsResourceShould {
 
         // Then
         assertThat(response.errorCode()).isEqualTo("INVALID_REQUEST")
-        assertThat(response.asMap()).doesNotContainKey("nextStep")
+        assertThat(response.asMap()).doesNotContainKeys("step", "action")
     }
 
     @Test
@@ -703,8 +714,8 @@ class OnboardingsResourceShould {
         return ReceivedTerms(
             startJwt,
             received.extract().path("session.jwt"),
-            received.extract().path("nextStep.payload.termsText"),
-            received.extract().path("nextStep.payload.termsVersion"),
+            received.extract().path("step.payload.termsText"),
+            received.extract().path("step.payload.termsVersion"),
         )
     }
 

@@ -86,8 +86,8 @@ class RestChallengeShould {
         val confirmed = confirm(initiated.jwt(), challengeId, "4422", 200)
 
         // Then
-        assertThat(initiated.extract().path<Int>("nextStep.data.expiresIn")).isEqualTo(300)
-        assertThat(confirmed.extract().path<String>("nextStep.id")).isEqualTo("done")
+        assertThat(initiated.extract().path<Int>("action.data.expiresIn")).isEqualTo(300)
+        assertThat(confirmed.extract().path<String>("step.id")).isEqualTo("done")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'COMPLETED'")).isEqualTo(1)
         thirdParty.verify(
             postRequestedFor(urlEqualTo("/otp/send"))
@@ -118,6 +118,66 @@ class RestChallengeShould {
         // Then
         assertThat(refused.errorCode()).isEqualTo("CHALLENGE_FAILED")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'COMPLETED'")).isZero()
+    }
+
+    @ParameterizedTest
+    @CsvSource("RESTCHALLENGE, false", "RESTCHALLENGE_LATER, true")
+    fun `send the proof schema the flow configures with the confirm action`(
+        flowType: String,
+        hasWelcomeStep: Boolean,
+    ) {
+        // Given
+        val waiting = submitPhone(flowType, hasWelcomeStep)
+
+        // When
+        val initiated = initiate(waiting.jwt(), waiting.challengeId(), 200)
+
+        // Then
+        assertThat(initiated.extract().path<String>("action.type")).isEqualTo("CONFIRM_CHALLENGE")
+        assertThat(initiated.extract().path<String>("step.id")).isEqualTo("phone")
+        assertThat(initiated.extract().path<List<String>>("action.schema.required")).containsExactly("code")
+        assertThat(initiated.extract().path<Int>("action.data.expiresIn")).isEqualTo(300)
+    }
+
+    @ParameterizedTest
+    @CsvSource("RESTCHALLENGE, false", "RESTCHALLENGE_LATER, true")
+    fun `refuse a proof that does not match the configured schema, without asking the third party`(
+        flowType: String,
+        hasWelcomeStep: Boolean,
+    ) {
+        // Given
+        thirdParty.stubFor(post(urlEqualTo("/otp/check")).willReturn(aResponse().withStatus(200)))
+        val waiting = submitPhone(flowType, hasWelcomeStep)
+        val initiated = initiate(waiting.jwt(), waiting.challengeId(), 200)
+
+        // When
+        val refused = confirmWith(initiated.jwt(), waiting.challengeId(), """{"pin": "4422"}""", 400)
+        val confirmed = confirm(initiated.jwt(), waiting.challengeId(), "4422", 200)
+
+        // Then
+        assertThat(refused.errorCode()).isEqualTo("INVALID_INPUT")
+        assertThat(confirmed.extract().path<String>("step.id")).isEqualTo("done")
+        thirdParty.verify(1, postRequestedFor(urlEqualTo("/otp/check")))
+    }
+
+    @Test
+    fun `send no proof schema and enforce none when the flow configures none`() {
+        // Given
+        thirdParty.stubFor(
+            post(
+                urlEqualTo("/otp/lookup?phone=%2B31612345678"),
+            ).willReturn(aResponse().withBody(integrationAnswer("otp-sent.json"))),
+        )
+        thirdParty.stubFor(post(urlEqualTo("/otp/check")).willReturn(aResponse().withStatus(200)))
+        val waiting = submitPhone("RESTCHALLENGE_URL", hasWelcomeStep = false)
+
+        // When
+        val initiated = initiate(waiting.jwt(), waiting.challengeId(), 200)
+        val confirmed = confirmWith(initiated.jwt(), waiting.challengeId(), """{"code": 4422}""", 200)
+
+        // Then
+        assertThat(initiated.extract().path<Map<String, Any>>("action")).doesNotContainKey("schema")
+        assertThat(confirmed.extract().path<String>("step.id")).isEqualTo("done")
     }
 
     @Test
@@ -153,7 +213,7 @@ class RestChallengeShould {
         val initiated = initiate(waiting.jwt(), waiting.challengeId(), 200)
 
         // Then
-        assertThat(initiated.extract().path<Int>("nextStep.data.expiresIn")).isEqualTo(300)
+        assertThat(initiated.extract().path<Int>("action.data.expiresIn")).isEqualTo(300)
     }
 
     @Test
@@ -231,10 +291,17 @@ class RestChallengeShould {
         challengeId: String,
         code: String,
         expectedStatus: Int,
+    ): ValidatableResponse = confirmWith(jwt, challengeId, """{"code": "$code"}""", expectedStatus)
+
+    private fun confirmWith(
+        jwt: String,
+        challengeId: String,
+        data: String,
+        expectedStatus: Int,
     ): ValidatableResponse =
         post(
             "/challenges/confirm",
-            """{"session": {"jwt": "$jwt"}, "challengeId": "$challengeId", "data": {"code": "$code"}}""",
+            """{"session": {"jwt": "$jwt"}, "challengeId": "$challengeId", "data": $data}""",
             expectedStatus,
         )
 
@@ -253,7 +320,7 @@ class RestChallengeShould {
 
     private fun ValidatableResponse.jwt(): String = extract().path("session.jwt")
 
-    private fun ValidatableResponse.challengeId(): String = extract().path("nextStep.challengeId")
+    private fun ValidatableResponse.challengeId(): String = extract().path("action.challengeId")
 
     private fun ValidatableResponse.errorCode(): String = extract().path("error.code")
 }

@@ -34,9 +34,9 @@ The client supplies a flow `type`; the server resolves the configured flow and a
 ```json
 {
   "session": { "jwt": "eyJ..." },
-  "nextStep": {
-    "id": "address",
-    "type": "USER_INPUT",
+  "step": { "id": "address", "type": "USER_INPUT" },
+  "action": {
+    "type": "SUBMIT_INPUT",
     "schema": {
       "type": "object",
       "properties": { "street": { "type": "string" }, "city": { "type": "string" } },
@@ -46,29 +46,23 @@ The client supplies a flow `type`; the server resolves the configured flow and a
 }
 ```
 
-`nextStep.schema` is the complete schema, not a field list or reference. The engine validates against the same version. Only the fields a flow maps into a step's `payload` reach the app.
+`action.schema` is the complete schema, not a field list or reference. The engine validates against the same version. Only the fields a flow maps into a step's `payload` reach the app.
 
 ## Waiting (not implemented)
 
-```json
-{
-  "session": { "jwt": "eyJ..." },
-  "nextStep": { "type": "WAIT", "retryAfterSeconds": 3 }
-}
-```
-
-The app polls the next-step endpoint; `retryAfterSeconds` is optional advice. `WAIT` is a response, **not** a step type.
+Not produced yet, and its shape is not decided. It will be an `action` of the current step, not a step type: the app polls the next-step endpoint, and `retryAfterSeconds` is optional advice.
 
 ## End of the journey
 
 ```json
 {
   "session": { "jwt": "eyJ..." },
-  "nextStep": {
+  "step": {
     "id": "onboarding-completed",
     "type": "COMPLETE_ONBOARDING",
     "payload": { "call": { "method": "GET", "url": "/api/v1/home" } }
-  }
+  },
+  "action": { "type": "NONE" }
 }
 ```
 
@@ -76,7 +70,7 @@ The ending is a terminal step, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`, ret
 
 ## Errors
 
-Failures return a separate body with no `nextStep`:
+Failures return a separate body with no `step` or `action`:
 
 ```json
 { "error": { "code": "INVALID_SESSION", "message": "The session is not valid." } }

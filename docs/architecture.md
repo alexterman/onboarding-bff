@@ -31,7 +31,7 @@ The **business designer determines step boundaries** (one screen with one or man
 
 1. On reaching `assess-risk`, the engine makes a configured REST request to a customer-owned async connector.
 2. The connector starts background work (Kafka, RabbitMQ, etc. are **outside** the engine) and returns a polling ID.
-3. The engine stores the polling ID, marks the step waiting, and polls the connector independently of mobile polling. The mobile receives `nextStep: WAIT` while pending.
+3. The engine stores the polling ID, marks the step waiting, and polls the connector independently of mobile polling. The mobile receives a `WAIT` instruction while pending (planned; not produced yet).
 4. When the connector reports HTTP `200`, the engine stores mapped results and resolves the forward transition. Connector errors follow explicit business/technical failure policies.
 5. Timeout or expiry must not revive an expired onboarding. **Open:** the exact HTTP status/payload indicating still-processing; `202 Accepted` is only a candidate.
 
@@ -73,7 +73,7 @@ See the [decision](decisions.md) for the reasons.
 - **Async:** call a customer-owned REST connector to start background work, store the returned polling ID, and poll the connector while `WAITING`. No native broker client is required.
 - **Terminal:** successful completion and rejection are terminal steps (`COMPLETE_ONBOARDING`, `REJECT_ONBOARDING`) with a generic `payload`; they have no outgoing transitions.
 
-A customer-input step may require a challenge and may invoke an action before advancing. A challenge is part of its step, never a separately injected `nextStep`; a step counts as completed only after its challenge. Independent spending, rate, and abuse limits still protect chargeable actions. A business step can contain one or many fields.
+A customer-input step may require a challenge and may invoke an action before advancing. A challenge is part of its step, never a separately injected step; a step counts as completed only after its challenge. Independent spending, rate, and abuse limits still protect chargeable actions. A business step can contain one or many fields.
 
 
 ### Forward branching expression

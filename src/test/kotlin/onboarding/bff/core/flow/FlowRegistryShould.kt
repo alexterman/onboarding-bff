@@ -77,6 +77,7 @@ class FlowRegistryShould {
     @CsvSource(
         "unknown-property.json, verzion",
         "user-input-without-schema.json, schema",
+        "challenge-confirm-schema-invalid.json, /steps/0/challenge/options/0/confirmSchema/type: does not have a value in the enumeration",
         "invalid-step-schema.json, /steps/0/schema/type: does not have a value in the enumeration",
         "duplicate-step-ids.json, duplicate step id 'phone'",
         "multiple-entry-steps.json, more than one entry step: email; phone",

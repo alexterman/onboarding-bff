@@ -5,8 +5,8 @@ info:
   description: |
     Generic onboarding API. The client talks only to this API; the server decides which step is allowed next.
     Paths and field names are candidates pending the open decisions in `specs/002-flow-engine-mvp/contracts/README.md`.
-    Dynamic payloads (`userInput`, `nextStep.schema`) are free-form JSON objects;
-    `userInput` is validated at runtime against the complete JSON Schema returned for that step.
+    Dynamic payloads (`userInput`, `data`, `step.payload`, `action.schema`) are free-form JSON objects;
+    `userInput` is validated at runtime against the complete JSON Schema returned in `action.schema`.
     Submitting a step type that is not supported yet answers 501.
 servers:
   - url: /
@@ -37,7 +37,7 @@ paths:
     post:
       tags: [onboardings]
       operationId: getNextStep
-      summary: Fetch the current next step (also used to poll while the step is WAIT)
+      summary: Fetch the current step and action (WAIT is not emitted yet)
       requestBody:
         required: true
         content:
@@ -136,13 +136,13 @@ paths:
 components:
   responses:
     NextStepResponse:
-      description: Refreshed session and the next user action
+      description: Refreshed session, the current step and what the app does next
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/OnboardingResponse'
     Error:
-      description: Failure; never contains `nextStep`
+      description: Failure; never contains `step` or `action`
       content:
         application/json:
           schema:
@@ -183,7 +183,7 @@ components:
         userInput:
           allOf:
             - $ref: '#/components/schemas/JsonObject'
-          description: Dynamic input; must validate against the complete JSON Schema returned for the step.
+          description: Dynamic input; must validate against the complete JSON Schema returned in `action.schema`.
     InitiateChallengeRequest:
       type: object
       required: [session, challengeId, challengeType]
@@ -195,9 +195,11 @@ components:
           format: uuid
         challengeType:
           type: string
-          description: One of the `challengeTypes` offered by the step.
+          description: One of the `challengeTypes` offered by the action.
         data:
-          $ref: '#/components/schemas/JsonObject'
+          allOf:
+            - $ref: '#/components/schemas/JsonObject'
+          description: Accepted but currently ignored; initiation does not use client data.
     ConfirmChallengeRequest:
       type: object
       required: [session, challengeId, data]
@@ -210,23 +212,23 @@ components:
         data:
           allOf:
             - $ref: '#/components/schemas/JsonObject'
-          description: The user's proof, for example a CAPTCHA token.
+          description: |
+            The user's proof, for example a CAPTCHA token. When the challenge option configures a `confirmSchema`, it is
+            checked first: a proof that does not match answers 400 `INVALID_INPUT` and the provider is not called.
     OnboardingResponse:
       type: object
-      required: [session, nextStep]
+      required: [session, step, action]
+      description: |
+        Every successful answer has the same three fields. `step` says where the customer is in the flow and keeps
+        its identity while a challenge runs. `action` says what the app does next.
       properties:
         session:
           $ref: '#/components/schemas/Session'
-        nextStep:
-          $ref: '#/components/schemas/NextStep'
-    NextStep:
-      oneOf:
-        - $ref: '#/components/schemas/InputStep'
-        - $ref: '#/components/schemas/ChallengeStep'
-        - $ref: '#/components/schemas/WaitStep'
-        - $ref: '#/components/schemas/CompleteOnboardingStep'
-        - $ref: '#/components/schemas/RejectOnboardingStep'
-    InputStep:
+        step:
+          $ref: '#/components/schemas/Step'
+        action:
+          $ref: '#/components/schemas/Action'
+    Step:
       type: object
       required: [id, type]
       properties:
@@ -234,28 +236,41 @@ components:
           type: string
         type:
           type: string
-          enum: [USER_INPUT]
-        schema:
-          allOf:
-            - $ref: '#/components/schemas/JsonObject'
-          description: Complete JSON Schema for the step input (not a field list or a reference). Absent when the step asks for nothing, for example a challenge only. Dialect is still open.
+          enum: [USER_INPUT, COMPLETE_ONBOARDING, REJECT_ONBOARDING]
         payload:
           allOf:
             - $ref: '#/components/schemas/JsonObject'
-          description: Flow-defined content for the app, filled from the step's integration when it has one. Absent when the step has none.
-    ChallengeStep:
+          description: |
+            Flow-defined content for the app, filled from the step's integration when it has one. Absent when the step has none.
+            For `COMPLETE_ONBOARDING` the documented fields are `message` (text to show), `call` (`method` and `url`
+            the app makes next) and `accessCode` (what the app exchanges for a token).
+            For `REJECT_ONBOARDING` it helps the user understand what to do next.
+    Action:
       type: object
-      required: [id, type, next, challengeId]
-      description: A step that completes only after its challenge.
+      required: [type]
+      description: |
+        What the app does next, within the same step. Only the fields that apply to the type are present.
+        The app does not send `type` back; it calls the endpoint named below.
+
+        | `type` | The app | Fields |
+        |---|---|---|
+        | `SUBMIT_INPUT` | collects the input and calls `POST /api/v1/onboardings/steps` | `schema` (absent when the step asks for nothing) |
+        | `INITIATE_CHALLENGE` | calls `POST /api/v1/onboardings/challenges/initiate` | `challengeId`, `challengeTypes` |
+        | `CONFIRM_CHALLENGE` | collects the proof and calls `POST /api/v1/onboardings/challenges/confirm` | `challengeId`, `data`, `schema` when the flow configures one |
+        | `NONE` | does nothing more with this API (the step is `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`) | none |
+
+        `WAIT` is not emitted yet.
       properties:
-        id:
-          type: string
         type:
           type: string
-          enum: [USER_INPUT]
-        next:
-          type: string
-          enum: [INITIATE, CONFIRM]
+          enum: [SUBMIT_INPUT, INITIATE_CHALLENGE, CONFIRM_CHALLENGE, NONE]
+        schema:
+          allOf:
+            - $ref: '#/components/schemas/JsonObject'
+          description: |
+            Complete JSON Schema of the data the app sends next: `userInput` for `SUBMIT_INPUT`, the `data` proof
+            for `CONFIRM_CHALLENGE`. It never describes the request's own fields (`session`, `stepId`, `challengeId`,
+            `challengeType`). Dialect is still open.
         challengeId:
           type: string
           format: uuid
@@ -263,54 +278,11 @@ components:
           type: array
           items:
             type: string
-          description: Offered with `INITIATE`.
+          description: Offered with `INITIATE_CHALLENGE`.
         data:
           allOf:
             - $ref: '#/components/schemas/JsonObject'
-          description: Returned with `CONFIRM`; what the app needs to collect the proof.
-        payload:
-          allOf:
-            - $ref: '#/components/schemas/JsonObject'
-          description: Flow-defined content for the app, filled from the step's integration when it has one. Absent when the step has none.
-    WaitStep:
-      type: object
-      required: [type]
-      properties:
-        type:
-          type: string
-          enum: [WAIT]
-        retryAfterSeconds:
-          type: integer
-          minimum: 0
-          description: Optional polling advice, not a guarantee
-    CompleteOnboardingStep:
-      type: object
-      required: [id, type]
-      properties:
-        id:
-          type: string
-        type:
-          type: string
-          enum: [COMPLETE_ONBOARDING]
-        payload:
-          allOf:
-            - $ref: '#/components/schemas/JsonObject'
-          description: |
-            Flow-defined content telling the app what to do next. The documented fields are `message` (text to show),
-            `call` (`method` and `url` the app makes next) and `accessCode` (what the app exchanges for a token).
-    RejectOnboardingStep:
-      type: object
-      required: [id, type]
-      properties:
-        id:
-          type: string
-        type:
-          type: string
-          enum: [REJECT_ONBOARDING]
-        payload:
-          allOf:
-            - $ref: '#/components/schemas/JsonObject'
-          description: Flow-defined content helping the user understand what to do next.
+          description: Returned with `CONFIRM_CHALLENGE` by the provider; what the app needs to show the user, for example an expiry. Not a schema.
     ErrorResponse:
       type: object
       required: [error]

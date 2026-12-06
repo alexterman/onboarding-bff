@@ -25,4 +25,17 @@ class StepInputValidator {
         logger.debug { "validate returns violations ${violations.map { "${it.instanceLocation} ${it.keyword}" }}" }
         if (violations.isNotEmpty()) throw InvalidInputException(step.id)
     }
+
+    fun validateProof(
+        step: StepDefinition,
+        confirmSchema: ObjectNode?,
+        proof: ObjectNode,
+    ) {
+        if (confirmSchema == null) return
+
+        logger.debug { "validateProof [stepId: ${step.id}, proofFields: ${proof.fieldNames().asSequence().toList()}]" }
+        val violations = schemaRegistry.getSchema(confirmSchema).validate(proof)
+        logger.debug { "validateProof returns violations ${violations.map { "${it.instanceLocation} ${it.keyword}" }}" }
+        if (violations.isNotEmpty()) throw InvalidInputException(step.id)
+    }
 }

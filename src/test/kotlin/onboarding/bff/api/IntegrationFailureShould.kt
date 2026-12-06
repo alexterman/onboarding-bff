@@ -83,8 +83,8 @@ class IntegrationFailureShould {
         val challenge = post("/steps", """{"stepId": "details", "session": {"jwt": "$jwt"}, "userInput": {}}""", 200)
 
         // Then
-        assertThat(challenge.extract().path<String>("nextStep.next")).isEqualTo("INITIATE")
-        assertThat(challenge.extract().path<Map<String, Any>>("nextStep.payload"))
+        assertThat(challenge.extract().path<String>("action.type")).isEqualTo("INITIATE_CHALLENGE")
+        assertThat(challenge.extract().path<Map<String, Any>>("step.payload"))
             .containsEntry("message", "Tell us more")
             .containsEntry("accessCode", "acc-1")
     }
@@ -102,7 +102,7 @@ class IntegrationFailureShould {
         val completed = submitEmail(start(), 200)
 
         // Then
-        assertThat(completed.extract().path<Map<String, Any>>("nextStep.payload"))
+        assertThat(completed.extract().path<Map<String, Any>>("step.payload"))
             .containsOnlyKeys("message", "code", "httpStatus")
             .containsEntry("message", "no such customer")
             .containsEntry("code", "C42")
@@ -123,7 +123,7 @@ class IntegrationFailureShould {
         val completed = submitEmail(start(), 200)
 
         // Then
-        assertThat(completed.extract().path<String>("nextStep.payload.call.url")).isEqualTo("/elsewhere")
+        assertThat(completed.extract().path<String>("step.payload.call.url")).isEqualTo("/elsewhere")
         thirdParty.verify(1, postRequestedFor(urlEqualTo(INTEGRATION_PATH)))
         thirdParty.verify(0, getRequestedFor(urlEqualTo("/elsewhere")))
     }
@@ -137,7 +137,7 @@ class IntegrationFailureShould {
         val completed = submitEmail(start(), 200)
 
         // Then
-        assertThat(completed.extract().path<String>("nextStep.payload.message")).isEqualTo("try later")
+        assertThat(completed.extract().path<String>("step.payload.message")).isEqualTo("try later")
         thirdParty.verify(1, postRequestedFor(urlEqualTo(INTEGRATION_PATH)))
     }
 
@@ -154,7 +154,7 @@ class IntegrationFailureShould {
         val resumed = post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200)
 
         // Then
-        assertThat(resumed.extract().path<String>("nextStep.payload.accessCode")).isEqualTo("acc-1")
+        assertThat(resumed.extract().path<String>("step.payload.accessCode")).isEqualTo("acc-1")
         val keys = thirdParty.allServeEvents.map { it.request.getHeader("Idempotency-Key") }
         assertThat(keys).hasSize(2).containsOnly(keys.first())
     }
@@ -180,7 +180,7 @@ class IntegrationFailureShould {
         val completed = submitEmail(start(), 200)
 
         // Then
-        assertThat(completed.extract().path<String>("nextStep.payload.accessCode")).isEqualTo("acc-1")
+        assertThat(completed.extract().path<String>("step.payload.accessCode")).isEqualTo("acc-1")
         thirdParty.verify(
             2,
             postRequestedFor(
@@ -273,7 +273,7 @@ class IntegrationFailureShould {
 
         // Then
         assertThat(failed.errorCode()).isEqualTo("INTEGRATION_UNAVAILABLE")
-        assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo("approved")
+        assertThat(resumed.extract().path<String>("step.id")).isEqualTo("approved")
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings WHERE status = 'COMPLETED'")).isEqualTo(1)
     }
 

@@ -160,6 +160,14 @@ class OnboardingRepository(
         challengeId: UUID,
     ): StepSubmission? {
         logger.debug { "findPendingStep [onboardingId: $onboardingId, challengeId: $challengeId]" }
+        val pendingStep = findLatestPendingStep(onboardingId)?.takeIf { it.challengeId == challengeId }
+        logger.debug { "findPendingStep returns ${pendingStep?.stepId}" }
+
+        return pendingStep
+    }
+
+    fun findLatestPendingStep(onboardingId: UUID): StepSubmission? {
+        logger.debug { "findLatestPendingStep [onboardingId: $onboardingId]" }
         val latestSubmission =
             dsl
                 .select(
@@ -175,16 +183,15 @@ class OnboardingRepository(
         val pendingStep =
             latestSubmission
                 ?.takeIf { it[STEP_SUBMISSIONS.STATUS] == SubmissionStatus.PENDING.name }
-                ?.takeIf { it[STEP_SUBMISSIONS.CHALLENGE_ID] == challengeId }
                 ?.let {
                     StepSubmission(
                         it[STEP_SUBMISSIONS.STEP_ID]!!,
                         SubmissionStatus.PENDING,
                         toObject(it[STEP_SUBMISSIONS.INPUT]!!),
-                        challengeId = challengeId,
+                        challengeId = it[STEP_SUBMISSIONS.CHALLENGE_ID],
                     )
                 }
-        logger.debug { "findPendingStep returns ${pendingStep?.stepId}" }
+        logger.debug { "findLatestPendingStep returns ${pendingStep?.stepId}" }
 
         return pendingStep
     }

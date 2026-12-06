@@ -17,7 +17,7 @@ Run the first valuable configurable onboarding journey, end to end, through the 
 5. An OTP challenge on the phone step sends the code only to the saved number; the provider owns codes, expiry and attempt limits.
 6. Persist the onboarding and every submitted step with integer `submission_version`, timestamp, data and status. A step with a challenge stays `PENDING` until the challenge is done. Resume by the `onboardingId` of a valid, unexpired session when the onboarding exists.
 7. Return a new session on each successful call; only completed steps renew expiry. Client polling does not renew expiry; expired data is deleted.
-8. The ending is a terminal step: success returns `nextStep.type: COMPLETE_ONBOARDING`, rejection returns `nextStep.type: REJECT_ONBOARDING`, both HTTP 200 with a generic flow-defined `payload`. No internal step is surfaced as `nextStep`.
+8. The ending is a terminal step: success returns `step.type: COMPLETE_ONBOARDING`, rejection returns `step.type: REJECT_ONBOARDING`, both HTTP 200 with `action.type: NONE` and a generic flow-defined `payload`. No internal step is surfaced as a `step`.
 9. Preserve the architecture for future async REST steps (`WAIT`), backend polling, CEL transitions and later provisioning without requiring that entire feature in the initial slice.
 
 Challenge messages, errors and limits are in the [challenge design](../../docs/challenge-design.md). Progress is tracked in the [tasks](tasks.md).

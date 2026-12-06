@@ -26,7 +26,7 @@ It adds `demo-flow.json` (type `DEMO`). Running it again changes nothing.
 
 In Postman, run the requests of the `Onboarding BFF - DEMO flow` collection in order. The session JWT is saved automatically.
 
-| Request | Expected `nextStep` |
+| Request | Expected `step.id` |
 |---|---|
 | 1. Start onboarding | `first-name` |
 | 2. Submit first name | `last-name` |

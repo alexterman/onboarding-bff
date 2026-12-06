@@ -16,7 +16,7 @@ scripts:
     code: |-
       pm.test('status is 200', () => pm.response.to.have.status(200));
       const body = pm.response.json();
-      pm.test('next step is onboarding-completed', () => pm.expect(body.nextStep.id).to.eql('onboarding-completed'));
+      pm.test('next step is onboarding-completed', () => pm.expect(body.step.id).to.eql('onboarding-completed'));
       pm.collectionVariables.set('jwt', body.session.jwt);
     language: text/javascript
 order: 4000

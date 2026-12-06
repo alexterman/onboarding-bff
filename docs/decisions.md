@@ -47,9 +47,9 @@
 | ID | Decision | Status |
 |---|---|---|
 | ADR-021 | Step request includes `stepId`, `session`, `userInput` object and `additionalAttributes` | Agreed |
-| ADR-022 | Step response includes refreshed `session.jwt`, `nextStep`, `additionalAttributes`; no separate `status` or duplicated JWT `expiresAt` | Agreed |
-| ADR-023 | Form `nextStep` returns full JSON Schema, not a list of fields; `userInput` validated server-side | Agreed |
-| ADR-024 | `WAIT` is a `nextStep` instruction with optional poll interval | Agreed |
+| ADR-022 | Step response includes refreshed `session.jwt`, `nextStep`, `additionalAttributes`; no separate `status` or duplicated JWT `expiresAt` | Agreed; response shape superseded by ADR-056 |
+| ADR-023 | Form `nextStep` returns full JSON Schema, not a list of fields; `userInput` validated server-side | Agreed; response shape superseded by ADR-056 |
+| ADR-024 | `WAIT` is a `nextStep` instruction with optional poll interval | Agreed; response shape superseded by ADR-056 |
 | ADR-025 | `COMPLETE_ONBOARDING` is a success instruction; terminal rejection is a separate HTTP error payload with no `nextStep` | Superseded 2026-11-19 by the decision below |
 | ADR-026 | Client and server may exchange dynamic `additionalAttributes`; integrations must use explicit mappings and trust boundaries | Agreed |
 | ADR-027 | `session.jwt` refreshed on each successful request, subject to absolute expiry / concurrent refresh safeguards | Agreed direction |
@@ -130,7 +130,7 @@ Superseded by the 2026-11-19 decision: the ending is a terminal step. After a ri
 |---|---|---|
 | ADR-046 | The end of an onboarding is a **terminal step** defined in the flow: type `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`. A transition leads to it like to any step. | Agreed |
 | ADR-047 | A terminal step has no outgoing transitions; every other step must have at least one. The validator enforces both. | Agreed |
-| ADR-048 | Both terminal steps are returned as HTTP 200 `nextStep` with `id`, `type` and a generic flow-defined `payload` (what the app should call next, a new token, an explanation for the user). The engine does not interpret the payload. | Agreed |
+| ADR-048 | Both terminal steps are returned as HTTP 200 `nextStep` with `id`, `type` and a generic flow-defined `payload` (what the app should call next, a new token, an explanation for the user). The engine does not interpret the payload. | Agreed; response shape superseded by ADR-056 |
 | ADR-049 | Business rejection is no longer a separate HTTP error payload; it is a `REJECT_ONBOARDING` step. Technical failures and invalid sessions remain error responses. | Agreed, reverses ADR-025 |
 | ADR-050 | Testing approach: integration tests through the API first, JSON fixtures, per-test data setup and cleanup, unit tests only as approved exceptions. See [testing-strategy.md](testing-strategy.md) | Agreed 2026-11-19 |
 
@@ -323,3 +323,35 @@ A request of any step integration can use `${stored.<stepId>.input.<field>}` and
 - A stored flow that still sets `storeResponse`, or a condition that reads `response`, is refused when it loads.
 
 **Current behavior and intention.** The behavior above is implemented and covered by the tests. Keeping diagnostics out of the database is the intention behind it; no log or audit store for raw answers exists, and none is decided.
+
+### Decision — a response has a stable step and an action (2026-12-06)
+
+ADR-056 supersedes the response shape of ADR-022, ADR-023, ADR-024 and ADR-048 (`nextStep`). Requests, endpoints and error bodies are unchanged.
+
+**Problem.** A normal input step was sent as `InputStep` with `nextStep.schema`. After the user submitted a challenged step, the same business step was sent as `ChallengeStep` with `next` and no schema. Both said `type = USER_INPUT`, so the app had to guess a form or a challenge from which fields were present. Sending the phone form's schema again during initiation would have been wrong too, because the next request no longer carries the phone.
+
+**Decision.** Every successful response is `session`, `step` and `action`.
+
+- `step` is the business step: `id`, `type` and an optional `payload`. It keeps its identity while a challenge runs.
+- `action` says what the app does next in that step: `SUBMIT_INPUT`, `INITIATE_CHALLENGE`, `CONFIRM_CHALLENGE` or `NONE` (a terminal step). The app calls the endpoint that goes with it and does not send `action.type` back.
+- The schema of the next app-supplied data is `action.schema`, never `step.schema`. It is the step's input schema for `SUBMIT_INPUT`, and the configured `confirmSchema` for `CONFIRM_CHALLENGE`. `INITIATE_CHALLENGE` has none. Nothing is inferred from the challenge type or from provider placeholders.
+- `action.data` is provider output for the screen, not a schema.
+- A challenged phone is one `phone` step. Passing the challenge returns the next step directly.
+- A proof is checked against `confirmSchema` before the provider is called: a mismatch is 400 `INVALID_INPUT`, a well-formed proof the provider does not pass is 400 `CHALLENGE_FAILED`.
+- The step definition's `schema` in the flow file still validates `userInput` on the server.
+
+**Why.** A step says where the customer is. An action says which request to make next and what to put in it. Keeping them apart removes the guessing, and a challenge needs no extra business step.
+
+**Rejected.**
+
+- Modelling collect, initiate and confirm as three business steps: more steps and transitions for one screen of the customer's journey.
+- Keeping `nextStep` and adding a discriminator: the shapes would still differ, and the old schema would still describe data already submitted.
+- `initiateSchema`: initiate `data` is accepted but ignored by the engine, so validating it would promise something that is not used.
+
+**Consequences.**
+
+- The response change is breaking. Clients move from `nextStep` to `step` and `action`; both shapes are not sent side by side. The mapping is in the [API doc](api.md).
+- A flow without `confirmSchema` keeps working and enforces no proof shape.
+- Resume: `POST /next-step` returns a pending challenge as the same step with `INITIATE_CHALLENGE` and the same `challengeId`, from the `PENDING` row or, for the first step, from the session. It never calls a provider.
+- **Known limit.** The engine saves neither that a challenge was initiated nor the provider's answer. After a lost initiate response it cannot rebuild `CONFIRM_CHALLENGE` and shows `INITIATE_CHALLENGE`, which does not say whether a message was sent. Fixing this needs a saved phase, and is not part of this change.
+- No database change.
