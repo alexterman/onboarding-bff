@@ -137,6 +137,26 @@ A challenge does not add steps. The step keeps its `id` and `type`; the `action`
 | The challenge was initiated | `phone`, `USER_INPUT` | `CONFIRM_CHALLENGE` with `challengeId`, provider `data`, and the proof `schema` when configured |
 | The proof passed | the next step | its own action |
 
+A step has two static payloads in the flow file:
+
+- `payload`: sent with every action of the step.
+- `inputPayload`: added only while the action is `SUBMIT_INPUT`. If both define a field, `payload` wins. Only a `USER_INPUT` step can have it.
+- Fields an integration maps into the payload follow `payload`: they are sent with every action.
+
+A task for the app to run once, such as starting an SDK, goes in `inputPayload`. The task for the next phase goes in the provider data, for example a constant in the initiate rule's `map`, so it arrives as `action.data` with `CONFIRM_CHALLENGE`:
+
+```json
+{
+  "id": "identity-verification",
+  "type": "USER_INPUT",
+  "inputPayload": { "clientTask": "INITIALIZE_IDENTITY_SDK" },
+  "challenge": { "options": [ { "type": "KYC_IDENTITY", "provider": "REST",
+    "initiate": { "dataContract": { "response": [ { "status": [200], "map": {
+      "sdkToken": { "from": "body", "path": "$.sdkToken" },
+      "clientTask": "CAPTURE_SELFIE" } } ] } } } ] }
+}
+```
+
 Initiate has no schema because the phone number was already submitted. The optional `data` of an initiate request is accepted but ignored today: it is not validated and not sent to the provider.
 
 An option can configure `confirmSchema`, a full JSON Schema of the proof:

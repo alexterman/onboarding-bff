@@ -1,5 +1,6 @@
 package onboarding.bff.api.resources
 
+import com.fasterxml.jackson.databind.node.ObjectNode
 import com.fasterxml.jackson.module.kotlin.convertValue
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -118,15 +119,28 @@ class OnboardingsResource(
 
     private fun toOnboardingResponse(onboardingNextStep: OnboardingNextStep): OnboardingResponse {
         val step = onboardingNextStep.nextStep
+        val action = toAction(step, onboardingNextStep.challenge)
 
         return OnboardingResponse(
             Session(onboardingNextStep.sessionJwt),
-            toStep(step),
-            toAction(step, onboardingNextStep.challenge),
+            toStep(step, action.type == Action.Type.SUBMIT_INPUT),
+            action,
         )
     }
 
-    private fun toStep(step: StepDefinition): Step {
+    private fun buildStepPayload(
+        step: StepDefinition,
+        isInputAction: Boolean,
+    ): ObjectNode? {
+        val inputPayload = step.inputPayload?.takeIf { isInputAction } ?: return step.payload
+
+        return inputPayload.deepCopy().apply { step.payload?.let { setAll<ObjectNode>(it) } }
+    }
+
+    private fun toStep(
+        step: StepDefinition,
+        isInputAction: Boolean,
+    ): Step {
         if (step.type !in
             PRESENTED_STEP_TYPES
         ) {
@@ -136,7 +150,7 @@ class OnboardingsResource(
         return Step(
             step.id,
             Step.Type.valueOf(step.type),
-            step.payload?.let { mapper.convertValue<Map<String, Any>>(it) },
+            buildStepPayload(step, isInputAction)?.let { mapper.convertValue<Map<String, Any>>(it) },
         )
     }
 

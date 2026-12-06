@@ -242,6 +242,7 @@ components:
             - $ref: '#/components/schemas/JsonObject'
           description: |
             Flow-defined content for the app, filled from the step's integration when it has one. Absent when the step has none.
+            A flow can add fields that are sent only while `action.type` is `SUBMIT_INPUT`, for example a task for the app to run once.
             For `COMPLETE_ONBOARDING` the documented fields are `message` (text to show), `call` (`method` and `url`
             the app makes next) and `accessCode` (what the app exchanges for a token).
             For `REJECT_ONBOARDING` it helps the user understand what to do next.

@@ -1,0 +1,120 @@
+{
+  "id": "rest-challenge-input-payload",
+  "type": "RESTCHALLENGE_PAYLOAD",
+  "version": 1,
+  "steps": [
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "properties": {
+          "phone": {
+            "type": "string"
+          }
+        }
+      },
+      "challenge": {
+        "options": [
+          {
+            "type": "OTP_SMS",
+            "provider": "REST",
+            "initiate": {
+              "type": "sync-rest",
+              "connectivity": {
+                "url": "http://localhost:18101/otp/send",
+                "method": "POST",
+                "retries": 0,
+                "timeoutSeconds": 5
+              },
+              "dataContract": {
+                "request": {
+                  "payload": {
+                    "challengeId": "${challengeId}",
+                    "phone": "${input.phone}"
+                  }
+                },
+                "response": [
+                  {
+                    "status": [
+                      200
+                    ],
+                    "map": {
+                      "expiresIn": {
+                        "from": "body",
+                        "path": "$.expiresIn"
+                      },
+                      "clientTask": "CAPTURE"
+                    }
+                  }
+                ]
+              }
+            },
+            "confirm": {
+              "type": "sync-rest",
+              "connectivity": {
+                "url": "http://localhost:18101/otp/check",
+                "method": "POST",
+                "retries": 0,
+                "timeoutSeconds": 5
+              },
+              "dataContract": {
+                "request": {
+                  "payload": {
+                    "challengeId": "${challengeId}",
+                    "code": "${proof.code}"
+                  }
+                },
+                "response": [
+                  {
+                    "status": [
+                      200
+                    ],
+                    "outcome": "PASSED"
+                  },
+                  {
+                    "status": [
+                      400
+                    ],
+                    "outcome": "FAILED"
+                  }
+                ]
+              }
+            },
+            "confirmSchema": {
+              "type": "object",
+              "required": [
+                "code"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "passThroughOnTechnicalError": false
+      },
+      "payload": {
+        "brand": "ACME"
+      },
+      "inputPayload": {
+        "clientTask": "INITIALIZE"
+      }
+    },
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "phone",
+      "to": "done"
+    }
+  ]
+}

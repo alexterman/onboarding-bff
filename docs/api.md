@@ -31,6 +31,7 @@ A **step** says where the customer is in the flow. An **action** says what the a
 ```
 
 - `step`: `id`, `type` (`USER_INPUT`, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`) and an optional `payload`. It never has a `schema`.
+- `step.payload` comes with every action of the step, except the fields a flow lists in the step's `inputPayload`: those are sent only while `action.type` is `SUBMIT_INPUT`, so a task for the app to run once is not repeated during a challenge.
 - `action.type` says which endpoint the app calls next. The app does not send `action.type` back.
 
 | `action.type` | The app | Other action fields |

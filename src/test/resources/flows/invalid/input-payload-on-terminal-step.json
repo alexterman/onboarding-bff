@@ -1,0 +1,27 @@
+{
+  "id": "invalid",
+  "type": "PERSONAL",
+  "version": 1,
+  "steps": [
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING",
+      "inputPayload": {
+        "clientTask": "INITIALIZE"
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "phone",
+      "to": "done"
+    }
+  ]
+}

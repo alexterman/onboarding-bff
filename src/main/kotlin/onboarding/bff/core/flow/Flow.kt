@@ -112,6 +112,7 @@ data class StepDefinition(
     val payload: ObjectNode? = null,
     val tamperingProtection: TamperingProtection? = null,
     val storeConfig: StoreConfig? = null,
+    val inputPayload: ObjectNode? = null,
 ) {
     fun buildInputToSave(input: ObjectNode): ObjectNode = storeConfig?.removeIgnoredFields(input) ?: input
 
