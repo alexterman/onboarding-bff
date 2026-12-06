@@ -103,6 +103,7 @@ class FlowRegistryShould {
         "tampering-field-not-required.json, must be a required field of its schema",
         "ignored-field-not-in-schema.json, is not a property of its schema",
         "tampering-field-not-a-string.json, must be a string in its schema",
+        "tampering-field-in-input-payload.json, tamperingProtection field 'termsText' is in inputPayload",
         "rest-option-without-confirm.json, uses provider REST and needs confirm",
         "rest-confirm-rule-without-outcome.json, needs an outcome",
         "rest-initiate-rule-with-outcome.json, must not have an outcome",

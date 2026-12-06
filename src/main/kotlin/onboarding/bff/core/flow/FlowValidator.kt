@@ -17,6 +17,7 @@ internal object FlowValidator {
             addAll(this@FlowValidator.validateTransitionsConnectExistingSteps(flow))
             addAll(this@FlowValidator.validateOneTransitionLeavesEachStep(flow))
             addAll(this@FlowValidator.validateTamperingProtectionFieldsAreRequiredStrings(flow))
+            addAll(this@FlowValidator.validateTamperingProtectionFieldsAreNotOnlyInInputPayload(flow))
             addAll(this@FlowValidator.validateIgnoredFieldsAreInSchema(flow))
             addAll(this@FlowValidator.validateConditionsAreValid(flow))
             addAll(this@FlowValidator.validateTerminalStepsHaveNoOutgoingTransition(flow))
@@ -89,6 +90,32 @@ internal object FlowValidator {
                         "step '${step.id}': tamperingProtection field '$field' must be a string in its schema"
                             .takeIf { type != "string" },
                     )
+                }
+        }
+
+    private fun validateTamperingProtectionFieldsAreNotOnlyInInputPayload(flow: Flow): List<String> =
+        flow.steps.flatMap { step ->
+            val inputPayloadFields =
+                step.inputPayload
+                    ?.fieldNames()
+                    ?.asSequence()
+                    ?.toSet()
+                    .orEmpty()
+            val payloadFields =
+                step.payload
+                    ?.fieldNames()
+                    ?.asSequence()
+                    ?.toSet()
+                    .orEmpty()
+
+            step.tamperingProtection
+                ?.fields
+                .orEmpty()
+                .distinct()
+                .filter { it in inputPayloadFields && it !in payloadFields }
+                .map {
+                    "step '${step.id}': tamperingProtection field '$it' is in inputPayload, which is not sent " +
+                        "with every action; put it in payload"
                 }
         }
 

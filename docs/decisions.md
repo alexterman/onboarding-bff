@@ -364,6 +364,8 @@ A step can have `inputPayload`, static fields added to `step.payload` only while
 
 **Why a field and not a rule.** Dropping the whole payload during a challenge would also drop fields the app still needs, such as a brand or a text. The flow author says which fields are for the input action only.
 
+A field of the step's `tamperingProtection` must not be only in `inputPayload`: the signature is made for every response of the step, and the field would be missing from the others. The flow is refused when it loads.
+
 **Rejected.** Dropping `payload` from challenge responses; a payload per action type for every action: more configuration than one case needs.
 
 **Consequences.** The response shape is unchanged, and flows without `inputPayload` behave as before. For a flow that uses it, `step.payload` depends on `action.type`. The task for the confirm phase is provider data (`action.data`), set as a constant in the initiate rule's `map`. Resume is unchanged: a pending challenge comes back as `INITIATE_CHALLENGE` with `payload` only.
