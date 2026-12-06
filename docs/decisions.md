@@ -273,7 +273,7 @@ An `INTERNAL` step is a normal step that the engine runs instead of the app: rig
 
 ### Decision — what a condition can read (2026-12-05)
 
-A condition reads `stored.<stepId>.input` and `stored.<stepId>.result` for every completed step, `result` (the mapped result of the step being left) and `response` (its raw answer: status, headers and body). The raw answer is stored with the step only when the flow sets `dataContract.storeResponse`, so third-party data is not kept by default; a condition that reads `response` without it fails when evaluated and ends the onboarding as `FAILED`. The request an integration sent is not exposed, since no routing decision needs it. The onboarding's own fields are not exposed yet; they come with `StartedOnboarding` (M024).
+A condition reads `stored.<stepId>.input` and `stored.<stepId>.result` for every completed step, and `result` (the mapped result of the step being left). A condition that reads anything else, such as the raw answer, is refused when the flow loads. The request an integration sent is not exposed, since no routing decision needs it. The onboarding's own fields are not exposed yet; they come with `StartedOnboarding` (M024).
 
 ### Decision — the first step may have an integration (2026-12-05)
 
@@ -298,3 +298,28 @@ One `REST` provider is code; each challenge using it is configuration. A challen
 ### Decision — integrations can send the data collected so far (2026-12-05)
 
 A request of any step integration can use `${stored.<stepId>.input.<field>}` and `${stored.<stepId>.result.<field>}`, the same saved data conditions read, taken from the steps that still count on the user's path. Names are checked when the flow loads: the source step must exist and differ from the current step, an input field must be in that step's schema and not in its `storeConfig.ignoredFields`. A value missing at call time is a permanent failure. Placeholder names may contain hyphens; challenge calls of the `REST` provider do not read `stored` yet, only the saved input of their own step.
+
+### Decision — raw integration answers are not saved (2026-12-06)
+
+**Context.** `step_submissions` had three data columns: `input`, `result` and `response`. `response` held the raw answer (status, headers, body) of an `INTERNAL` step's integration, only when its flow set `dataContract.storeResponse`, so a condition could read `response`.
+
+**Principle.** Store only the business state needed for orchestration, recovery and downstream decisions. Logs are for diagnostics, not the database.
+
+**Decision.**
+
+- `input` is the validated data the user submitted, needed by the flow.
+- `result` is the business data the flow maps from an integration answer: an `INTERNAL` step's answer, or a challenge's confirmation when it passes.
+- The raw answer is not saved. Status, headers and body are transport details, not business state.
+- Routing and later steps use `result`. A value they need is mapped into `result` by the flow's response rules.
+- `step_submissions.response`, `dataContract.storeResponse` and the `response` name in conditions are removed (migration `010`).
+
+**Why.** Keeping both the mapped result and the raw answer stores the same data twice, in two shapes, and keeps third-party data the engine does not use. One representation is easier to read, test and secure.
+
+**Trade-offs.**
+
+- A flow author must map every value a decision needs. A forgotten field is found when the flow is written, not by reading a stored answer later.
+- The raw answer is not available afterwards for audit or replay. Diagnosis relies on logs and metrics, which today record the call, the status and failures, not the body.
+- Data already saved in `response` is dropped by the migration. Its rollback restores the column, not the data.
+- A stored flow that still sets `storeResponse`, or a condition that reads `response`, is refused when it loads.
+
+**Current behavior and intention.** The behavior above is implemented and covered by the tests. Keeping diagnostics out of the database is the intention behind it; no log or audit store for raw answers exists, and none is decided.

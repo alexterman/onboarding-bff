@@ -148,7 +148,6 @@ data class Connectivity(
 data class DataContract(
     val response: List<ResponseRule>,
     val request: RequestContract = RequestContract(),
-    val storeResponse: Boolean = false,
 )
 
 data class ResponseRule(

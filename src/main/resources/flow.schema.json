@@ -201,13 +201,11 @@
         },
         "dataContract": {
           "type": "object",
+          "additionalProperties": false,
           "required": [
             "response"
           ],
           "properties": {
-            "storeResponse": {
-              "type": "boolean"
-            },
             "request": {
               "type": "object",
               "properties": {

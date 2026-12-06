@@ -50,6 +50,22 @@ Planned; see the [challenge design](challenge-design.md).
 5. The provider owns codes, expiry, resends and attempt limits. Rate and spending limits apply independently.
 6. The mobile does not integrate directly with the OTP service, supply a verification JWT or see provider names.
 
+## What the database stores
+
+The principle: **store only the business state needed for orchestration, recovery and downstream decisions. Logs are for diagnostics, not the database.**
+
+Current behavior, in `step_submissions`:
+
+- **`input`:** the validated data the user submitted, minus the fields a step lists in `storeConfig.ignoredFields`.
+- **`result`:** business data the engine produced for the step, already mapped by the flow's response rules.
+  - An `INTERNAL` step saves the fields its integration maps.
+  - A challenge saves the fields its `confirm` call maps, when the confirmation passes.
+  - A step the user submits without a challenge leaves `result` empty.
+- **The raw answer of a third party is not saved.** Status, headers and body are transport details.
+- **Routing and later steps read `input` and `result` only.** A value from an answer that a decision needs must be mapped into `result` by the flow.
+
+See the [decision](decisions.md) for the reasons.
+
 ## Step execution model
 
 - **Storage-only:** persist the schema-validated input and advance.
@@ -63,7 +79,7 @@ A customer-input step may require a challenge and may invoke an action before ad
 ### Forward branching expression
 
 - Each step has at most one outgoing transition. It is either `{"from": "a", "to": "b"}` or one branching transition, `{"from": "a", "if": "<CEL>", "then": "b", "else": "c"}`, so the whole decision is one logical step.
-- Conditions use **CEL (Common Expression Language)**, evaluated against server-held data, not arbitrary executable code. The context is `stored.<stepId>.input` and `stored.<stepId>.result` for every completed step, `result`, the mapped result of the step being left, and `response`, its raw answer (`status`, `headers`, `body`), which exists only when that step's `dataContract.storeResponse` is true. Example: `{"from":"phone","if":"stored.phone.input.number.startsWith('+31')","then":"domestic","else":"foreign"}`.
+- Conditions use **CEL (Common Expression Language)**, evaluated against server-held data, not arbitrary executable code. The context is `stored.<stepId>.input` and `stored.<stepId>.result` for every completed step, and `result`, the mapped result of the step being left. The raw answer of a third party is not available to conditions; a flow maps the fields it needs into `result`. Example: `{"from":"phone","if":"stored.phone.input.number.startsWith('+31')","then":"domestic","else":"foreign"}`.
 - Conditions are compiled and type-checked when a flow loads, so a bad condition, an unknown name, a non-boolean result or an unknown target refuses the flow. A condition that cannot be evaluated at runtime, for example a missing field, is a flow bug and ends the onboarding as `FAILED`.
 - The library is Google CEL-Java 0.13.1. Newer versions need a newer protobuf than the Quarkus platform pins.
 - All referenced steps must exist and move forward; loops and backward transitions are out of scope for v1.

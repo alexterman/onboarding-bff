@@ -13,4 +13,5 @@
     <include file="/db/007_add_step_submissions_result.xml"/>
     <include file="/db/008_add_step_submissions_challenge_id.xml"/>
     <include file="/db/009_add_step_submissions_response.xml"/>
+    <include file="/db/010_drop_step_submissions_response.xml"/>
 </databaseChangeLog>
