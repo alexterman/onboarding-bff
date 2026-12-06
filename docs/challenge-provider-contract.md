@@ -6,10 +6,10 @@
 
 | Call | The engine passes | The provider returns |
 |---|---|---|
-| Initiate | `challengeId`, saved step input, initiate data | Data for the app, `REFUSED` or `ERROR` |
+| Initiate | `challengeId`, saved step input | Data for the app, `REFUSED` or `ERROR` |
 | Confirm | `challengeId`, proof | `PASSED`, `FAILED`, `EXHAUSTED`, `NOT_FOUND` or `ERROR` |
 
-Saved step input and initiate data are passed separately. Saved input was validated against the step schema; initiate data was not.
+The `data` an app may send with initiate is ignored by the engine today, so the provider only sees the saved step input, which was validated against the step schema.
 
 `REFUSED` means the provider will not initiate this request, for example because the destination differs from the saved input or a send limit is reached. `ERROR` means a technical problem.
 
@@ -24,12 +24,18 @@ Saved step input and initiate data are passed separately. Saved input was valida
 
 ## Destination check
 
-The engine does **not** compare the saved input with the initiate data. Every provider, whether in-house code or an external integration, MUST do the following before it sends or spends anything:
+Because initiate data is not passed on, the destination always comes from the saved input. If initiate data is passed on one day, every provider, whether in-house code or an external integration, MUST do the following before it sends or spends anything:
 
 - take the destination (such as a phone number or email address) from the saved input, or refuse an initiate value that differs from it;
 - never use a destination that exists only in the initiate data.
 
 An external integration meets this either by building its call from the saved input, or by receiving both values and comparing them itself.
+
+## Client data and schemas
+
+- **Proof:** an option may configure `confirmSchema`, a JSON Schema of the proof the app sends to confirm (for example `{ "code": "…" }`). The engine shows it as `action.schema` of `CONFIRM_CHALLENGE` and checks the proof against it before it calls the provider; a mismatch answers 400 `INVALID_INPUT`. The provider still verifies the proof, and still owns retries and attempt counts: a proof that fails the schema is never sent to it, so it costs no attempt.
+- **Provider data:** what initiate returns (an expiry, a site key) reaches the app as `action.data`. It is for the app's screen, not a schema.
+- **Initiate:** there is no `initiateSchema`, because initiate data is not used yet.
 
 ## Configuration
 

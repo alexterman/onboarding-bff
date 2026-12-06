@@ -58,7 +58,7 @@
       if (!answer) throw new Error(`The service failed (HTTP ${response.status}). Check its log or restart it.`);
       if (!response.ok) throw new Error(`${answer.error.message} (${answer.error.code})`);
       session = answer.session;
-      return answer.nextStep;
+      return answer;
     }
 
     function log(heading, body) {
@@ -85,21 +85,22 @@
       element("content").hidden = true;
     }
 
-    function show(step) {
+    function show({ step, action }) {
       element("busy").hidden = true;
       element("content").hidden = false;
       element("badge").hidden = true;
       element("subtitle").textContent = "";
       element("form").replaceChildren();
 
-      if (step.type === "USER_INPUT") showForm(step);
-      else showEnd(step);
+      if (action.type === "SUBMIT_INPUT") showForm(step, action);
+      else if (action.type === "NONE") showEnd(step);
+      else report(async () => show(await continueChallenge(action)));
     }
 
-    function showForm(step) {
-      element("title").textContent = step.schema?.title ?? step.id;
-      const properties = step.schema?.properties ?? {};
-      const required = step.schema?.required ?? [];
+    function showForm(step, action) {
+      element("title").textContent = action.schema?.title ?? step.id;
+      const properties = action.schema?.properties ?? {};
+      const required = action.schema?.required ?? [];
       const names = new Set([...required, ...Object.keys(properties)]);
 
       for (const name of names) {
@@ -119,11 +120,11 @@
         element("form").append(label);
       }
 
-      onContinue("Continue", step, () => Object.fromEntries(new FormData(element("form"))));
+      onContinue("Continue", step, action, () => Object.fromEntries(new FormData(element("form"))));
       element("form").querySelector("input")?.focus();
     }
 
-    function onContinue(text, step, readInput) {
+    function onContinue(text, step, action, readInput) {
       const button = document.createElement("button");
       button.className = "primary";
       button.textContent = text;
@@ -131,18 +132,17 @@
 
       element("form").onsubmit = (event) => {
         event.preventDefault();
-        report(() => submit(step, readInput(), button));
+        report(() => submit(step, action, readInput(), button));
       };
     }
 
-    async function submit(step, userInput, button) {
+    async function submit(step, action, userInput, button) {
       button.disabled = true;
       try {
-        let nextStep = await call("/steps", { session, stepId: step.id, userInput });
-        if (nextStep.next === "INITIATE") nextStep = await passChallenge(nextStep);
+        const answer = await call("/steps", { session, stepId: step.id, userInput });
 
-        remember(step.schema, userInput);
-        show(nextStep);
+        remember(action.schema, userInput);
+        show(answer);
       } finally {
         button.disabled = false;
       }
@@ -173,17 +173,24 @@
       setTimeout(() => location.assign(call.url), 2500);
     }
 
-    async function passChallenge(step) {
+    function continueChallenge(action) {
       showBusy("Checking that you are human…");
-      const { challengeId, challengeTypes } = step;
+
+      return action.type === "INITIATE_CHALLENGE" ? initiateChallenge(action) : confirmChallenge(action);
+    }
+
+    async function initiateChallenge({ challengeId, challengeTypes }) {
       const initiated = await call("/challenges/initiate", {
         session,
         challengeId,
         challengeType: challengeTypes[0],
-        data: {},
       });
 
-      const token = await recaptchaToken(initiated.data);
+      return confirmChallenge(initiated.action);
+    }
+
+    async function confirmChallenge({ challengeId, data }) {
+      const token = await recaptchaToken(data);
 
       return call("/challenges/confirm", { session, challengeId, data: { token } });
     }

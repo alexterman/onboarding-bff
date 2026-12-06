@@ -1,7 +1,6 @@
 package onboarding.bff.core.flow
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
-import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import com.fasterxml.jackson.databind.node.ObjectNode
 import dev.cel.runtime.CelRuntime
@@ -174,6 +173,7 @@ data class ChallengeOption(
     val provider: String,
     val initiate: Integration? = null,
     val confirm: Integration? = null,
+    val confirmSchema: ObjectNode? = null,
 ) {
     fun accepts(challengeType: String): Boolean = type == challengeType
 }

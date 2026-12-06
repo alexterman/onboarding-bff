@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import java.util.UUID
 
 enum class ChallengeAction {
-    INITIATE,
-    CONFIRM,
+    INITIATE_CHALLENGE,
+    CONFIRM_CHALLENGE,
 }
 
 data class StepChallenge(
@@ -13,4 +13,5 @@ data class StepChallenge(
     val next: ChallengeAction,
     val challengeTypes: List<String>? = null,
     val data: ObjectNode? = null,
+    val schema: ObjectNode? = null,
 )

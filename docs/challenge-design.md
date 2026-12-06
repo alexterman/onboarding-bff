@@ -126,6 +126,30 @@ sequenceDiagram
     Engine-->>App: next step
 ```
 
+## One step, several actions
+
+A challenge does not add steps. The step keeps its `id` and `type`; the `action` changes. The `action.schema` of a response describes the data the app sends in its next request, so it is not the schema of the step definition in the flow file (that one validates the submitted `userInput` on the server).
+
+| Moment | `step` | `action` |
+|---|---|---|
+| The form | `phone`, `USER_INPUT` | `SUBMIT_INPUT` with the form's `schema` |
+| The form was submitted | `phone`, `USER_INPUT` | `INITIATE_CHALLENGE` with `challengeId`, `challengeTypes`; no schema |
+| The challenge was initiated | `phone`, `USER_INPUT` | `CONFIRM_CHALLENGE` with `challengeId`, provider `data`, and the proof `schema` when configured |
+| The proof passed | the next step | its own action |
+
+Initiate has no schema because the phone number was already submitted. The optional `data` of an initiate request is accepted but ignored today: it is not validated and not sent to the provider.
+
+An option can configure `confirmSchema`, a full JSON Schema of the proof:
+
+```json
+{ "type": "OTP_SMS", "provider": "REST", "confirmSchema": { "type": "object", "required": ["code"], "properties": { "code": { "type": "string" } } } }
+```
+
+- It is shown as `action.schema` of `CONFIRM_CHALLENGE`, and nothing is inferred from the challenge type or from provider placeholders when it is missing.
+- A proof that does not match it answers 400 `INVALID_INPUT` before the provider is called: no provider try is spent and the step stays pending.
+- A well-formed proof that the provider does not pass answers 400 `CHALLENGE_FAILED`.
+- A flow without `confirmSchema` loads as before and enforces no proof shape.
+
 ## Example messages: the first step
 
 The first step of the example flow is `welcome`: it asks for nothing and has a CAPTCHA challenge.
@@ -139,7 +163,8 @@ Start:
 ```json
 {
   "session": { "jwt": "<encrypted>" },
-  "nextStep": { "id": "welcome", "type": "USER_INPUT" }
+  "step": { "id": "welcome", "type": "USER_INPUT" },
+  "action": { "type": "SUBMIT_INPUT" }
 }
 ```
 
@@ -156,10 +181,9 @@ Submit, which keeps the input (here empty) in the session and asks for the chall
 ```json
 {
   "session": { "jwt": "<encrypted, holds the input>" },
-  "nextStep": {
-    "id": "welcome",
-    "type": "USER_INPUT",
-    "next": "INITIATE",
+  "step": { "id": "welcome", "type": "USER_INPUT" },
+  "action": {
+    "type": "INITIATE_CHALLENGE",
     "challengeId": "6f1c0c1e-3a0e-4a53-9a57-0d7b2f2f6a10",
     "challengeTypes": ["CAPTCHA"]
   }
@@ -172,18 +196,16 @@ Initiate:
 {
   "session": { "jwt": "<encrypted>" },
   "challengeId": "6f1c0c1e-3a0e-4a53-9a57-0d7b2f2f6a10",
-  "challengeType": "CAPTCHA",
-  "data": {}
+  "challengeType": "CAPTCHA"
 }
 ```
 
 ```json
 {
   "session": { "jwt": "<encrypted>" },
-  "nextStep": {
-    "id": "welcome",
-    "type": "USER_INPUT",
-    "next": "CONFIRM",
+  "step": { "id": "welcome", "type": "USER_INPUT" },
+  "action": {
+    "type": "CONFIRM_CHALLENGE",
     "challengeId": "6f1c0c1e-3a0e-4a53-9a57-0d7b2f2f6a10",
     "data": { "widget": "RECAPTCHA_GOOGLE", "siteKey": "<site key>", "action": "ONBOARDING" }
   }
@@ -203,7 +225,8 @@ Confirm, which creates the onboarding:
 ```json
 {
   "session": { "jwt": "<encrypted, onboardingId only>" },
-  "nextStep": { "id": "phone", "type": "USER_INPUT", "schema": { "type": "object" } }
+  "step": { "id": "phone", "type": "USER_INPUT" },
+  "action": { "type": "SUBMIT_INPUT", "schema": { "type": "object" } }
 }
 ```
 
@@ -222,10 +245,9 @@ Submit:
 ```json
 {
   "session": { "jwt": "<encrypted>" },
-  "nextStep": {
-    "id": "phone",
-    "type": "USER_INPUT",
-    "next": "INITIATE",
+  "step": { "id": "phone", "type": "USER_INPUT" },
+  "action": {
+    "type": "INITIATE_CHALLENGE",
     "challengeId": "b2a7d9f4-8a3c-4f0e-9d0a-51c5f7a1e2b3",
     "challengeTypes": ["OTP_SMS", "OTP_VOICE"]
   }
@@ -238,20 +260,19 @@ Initiate:
 {
   "session": { "jwt": "<encrypted>" },
   "challengeId": "b2a7d9f4-8a3c-4f0e-9d0a-51c5f7a1e2b3",
-  "challengeType": "OTP_SMS",
-  "data": { "phone": "+37255512345" }
+  "challengeType": "OTP_SMS"
 }
 ```
 
 ```json
 {
   "session": { "jwt": "<encrypted>" },
-  "nextStep": {
-    "id": "phone",
-    "type": "USER_INPUT",
-    "next": "CONFIRM",
+  "step": { "id": "phone", "type": "USER_INPUT" },
+  "action": {
+    "type": "CONFIRM_CHALLENGE",
     "challengeId": "b2a7d9f4-8a3c-4f0e-9d0a-51c5f7a1e2b3",
-    "data": { "sentTo": "+372 **** 345" }
+    "data": { "sentTo": "+372 **** 345" },
+    "schema": { "type": "object", "required": ["code"], "properties": { "code": { "type": "string" } } }
   }
 }
 ```
@@ -269,9 +290,25 @@ Confirm:
 ```json
 {
   "session": { "jwt": "<encrypted>" },
-  "nextStep": { "id": "done", "type": "COMPLETE_ONBOARDING" }
+  "step": { "id": "done", "type": "COMPLETE_ONBOARDING" },
+  "action": { "type": "NONE" }
 }
 ```
+
+A proof that does not match the `confirmSchema`:
+
+```json
+{ "error": { "code": "INVALID_INPUT", "message": "The input is not valid." } }
+```
+
+## Resume
+
+`POST /next-step` while a challenge waits:
+
+- **A later step:** the engine finds the step's `PENDING` row and returns the same step with `INITIATE_CHALLENGE` and the saved `challengeId`.
+- **The first step:** the engine reads the `challengeId` held in the session and returns the same.
+- **Never:** a provider call, a new `challengeId`, a saved row or a completed step. Fetching a step never sends a message.
+- **Limit:** the engine does not save that the challenge was initiated, nor the provider's answer. After a lost initiate response it cannot rebuild `CONFIRM_CHALLENGE`; it shows `INITIATE_CHALLENGE`, which does not say whether a message was already sent. This is not fixed here, because it needs a saved phase or provider answer.
 
 ## Engine
 
@@ -327,7 +364,7 @@ Initiate and confirm of a challenge that has already passed, on the first step o
 ## Limits and response shape
 
 - The session before the first step succeeds lives 10 minutes, configurable. Later requests do not extend it.
-- `next`, `challengeId`, `challengeTypes` and `data` are inside `nextStep`.
+- `type`, `challengeId`, `challengeTypes`, `data` and `schema` are inside `action`; `step` keeps the step's `id` and `type`.
 
 ## Not designed yet
 

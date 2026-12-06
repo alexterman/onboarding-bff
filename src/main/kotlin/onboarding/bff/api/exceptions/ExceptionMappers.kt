@@ -29,7 +29,7 @@ private val logger = KotlinLogging.logger {}
 
 private const val INVALID_REQUEST = "INVALID_REQUEST"
 
-/** Converts validation and malformed-body failures into the separate error envelope (never a `nextStep`). */
+/** Converts validation and malformed-body failures into the separate error envelope (never a `step` or `action`). */
 class ExceptionMappers {
     @ServerExceptionMapper
     fun mapConstraintViolation(exception: ConstraintViolationException): Response {

@@ -47,6 +47,7 @@ class ChallengeShould {
         google.requests.clear()
         google.answerWith("passed.json")
         dataSource.insertFlow("challenge-on-later-step.json")
+        dataSource.insertFlow("challenge-on-earlier-step.json")
         dataSource.insertFlow("challenge-on-first-step.json")
         dataSource.insertFlow("challenge-only-first-step.json")
     }
@@ -70,10 +71,14 @@ class ChallengeShould {
         val initiated = initiate(jwt, challengeId, 200)
 
         // Then
-        assertThat(submitted.extract().path<String>("nextStep.next")).isEqualTo("INITIATE")
-        assertThat(submitted.extract().path<List<String>>("nextStep.challengeTypes")).containsExactly("CAPTCHA")
-        assertThat(initiated.extract().path<String>("nextStep.next")).isEqualTo("CONFIRM")
-        assertThat(initiated.extract().path<Map<String, Any>>("nextStep.data"))
+        assertThat(submitted.extract().path<String>("step.id")).isEqualTo("phone")
+        assertThat(submitted.extract().path<String>("action.type")).isEqualTo("INITIATE_CHALLENGE")
+        assertThat(submitted.extract().path<List<String>>("action.challengeTypes")).containsExactly("CAPTCHA")
+        assertThat(submitted.extract().path<Map<String, Any>>("action")).doesNotContainKey("schema")
+        assertThat(initiated.extract().path<String>("step.id")).isEqualTo("phone")
+        assertThat(initiated.extract().path<String>("action.challengeId")).isEqualTo(challengeId)
+        assertThat(initiated.extract().path<String>("action.type")).isEqualTo("CONFIRM_CHALLENGE")
+        assertThat(initiated.extract().path<Map<String, Any>>("action.data"))
             .containsEntry("siteKey", "test-site-key")
             .containsEntry("action", "ONBOARDING")
         assertThat(nextStepId(jwt)).isEqualTo("phone")
@@ -81,7 +86,7 @@ class ChallengeShould {
 
         val confirmed = confirm(jwt, challengeId, 200)
 
-        assertThat(confirmed.extract().path<String>("nextStep.type")).isEqualTo("COMPLETE_ONBOARDING")
+        assertThat(confirmed.extract().path<String>("step.type")).isEqualTo("COMPLETE_ONBOARDING")
         assertThat(
             google.requests
                 .single()
@@ -142,8 +147,8 @@ class ChallengeShould {
         val confirmed = confirm(jwt, challengeId, 200)
 
         // Then
-        assertThat(initiated.extract().path<String>("nextStep.id")).isEqualTo("done")
-        assertThat(confirmed.extract().path<String>("nextStep.id")).isEqualTo("done")
+        assertThat(initiated.extract().path<String>("step.id")).isEqualTo("done")
+        assertThat(confirmed.extract().path<String>("step.id")).isEqualTo("done")
         assertThat(google.requests).hasSize(1)
     }
 
@@ -177,15 +182,15 @@ class ChallengeShould {
         val initiated = initiate(submitted.jwt(), challengeId, 200)
 
         // Then
-        assertThat(started.extract().path<String>("nextStep.id")).isEqualTo("phone")
-        assertThat(submitted.extract().path<String>("nextStep.next")).isEqualTo("INITIATE")
-        assertThat(initiated.extract().path<String>("nextStep.next")).isEqualTo("CONFIRM")
+        assertThat(started.extract().path<String>("step.id")).isEqualTo("phone")
+        assertThat(submitted.extract().path<String>("action.type")).isEqualTo("INITIATE_CHALLENGE")
+        assertThat(initiated.extract().path<String>("action.type")).isEqualTo("CONFIRM_CHALLENGE")
         assertThat(submitted.jwt().split(".")).hasSize(5)
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
 
         val confirmed = confirm(submitted.jwt(), challengeId, 200)
 
-        assertThat(confirmed.extract().path<String>("nextStep.type")).isEqualTo("COMPLETE_ONBOARDING")
+        assertThat(confirmed.extract().path<String>("step.type")).isEqualTo("COMPLETE_ONBOARDING")
         assertThat(
             dataSource.countRows(
                 "SELECT count(*) FROM step_submissions WHERE step_id = 'phone' AND status = 'COMPLETED' " +
@@ -240,8 +245,8 @@ class ChallengeShould {
         val initiated = initiate(waitingJwt, challengeId, 200)
 
         // Then
-        assertThat(repeated.extract().path<String>("nextStep.id")).isEqualTo("done")
-        assertThat(initiated.extract().path<String>("nextStep.id")).isEqualTo("done")
+        assertThat(repeated.extract().path<String>("step.id")).isEqualTo("done")
+        assertThat(initiated.extract().path<String>("step.id")).isEqualTo("done")
         assertThat(google.requests).hasSize(1)
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isEqualTo(1)
     }
@@ -289,9 +294,73 @@ class ChallengeShould {
         val submitted = submitFirst(jwt, "{}", 200, stepId = "human")
 
         // Then
-        assertThat(started.extract().path<Map<String, Any>>("nextStep")).doesNotContainKey("schema")
+        assertThat(started.extract().path<Map<String, Any>>("action")).doesNotContainKey("schema")
         assertThat(withInput.errorCode()).isEqualTo("INVALID_INPUT")
-        assertThat(submitted.extract().path<String>("nextStep.next")).isEqualTo("INITIATE")
+        assertThat(submitted.extract().path<String>("action.type")).isEqualTo("INITIATE_CHALLENGE")
+        assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
+    }
+
+    @Test
+    fun `present a pending challenge of a later step again as the same step, without calling the provider`() {
+        // Given
+        val jwt = startedOnboarding()
+        val submitted = submitPhone(jwt, 200)
+
+        // When
+        val resumed = post("/next-step", """{"session": {"jwt": "${submitted.jwt()}"}}""", 200)
+
+        // Then
+        assertThat(resumed.extract().path<String>("step.id")).isEqualTo("phone")
+        assertThat(resumed.extract().path<String>("action.type")).isEqualTo("INITIATE_CHALLENGE")
+        assertThat(resumed.extract().path<String>("action.challengeId")).isEqualTo(submitted.challengeId())
+        assertThat(resumed.extract().path<List<String>>("action.challengeTypes")).containsExactly("CAPTCHA")
+        assertThat(resumed.extract().path<Map<String, Any>>("action")).doesNotContainKey("schema")
+        assertThat(google.requests).isEmpty()
+        assertThat(
+            dataSource.countRows(
+                "SELECT count(*) FROM step_submissions WHERE status = 'PENDING' AND challenge_id = '${submitted.challengeId()}'",
+            ),
+        ).isEqualTo(1)
+    }
+
+    @Test
+    fun `present the pending challenge of an earlier step that was submitted again, not the later step`() {
+        // Given
+        val jwt = post("", """{"type": "CHALLENGED_EARLIER"}""", 200).extract().path<String>("session.jwt")
+        submitFirst(jwt, "{}", 200, stepId = "welcome")
+        val firstChallengeId = submitFirst(jwt, "{}", 200, stepId = "phone").challengeId()
+        confirm(jwt, firstChallengeId, 200)
+        val resubmitted = submitFirst(jwt, "{}", 200, stepId = "phone")
+
+        // When
+        val resumed = post("/next-step", """{"session": {"jwt": "${resubmitted.jwt()}"}}""", 200)
+
+        // Then
+        assertThat(resumed.extract().path<String>("step.id")).isEqualTo("phone")
+        assertThat(resumed.extract().path<String>("action.type")).isEqualTo("INITIATE_CHALLENGE")
+        assertThat(resumed.extract().path<String>("action.challengeId")).isEqualTo(resubmitted.challengeId())
+        assertThat(resubmitted.challengeId()).isNotEqualTo(firstChallengeId)
+        assertThat(google.requests).hasSize(1)
+        assertThat(
+            dataSource.countRows("SELECT count(*) FROM step_submissions WHERE status = 'PENDING'"),
+        ).isEqualTo(1)
+    }
+
+    @Test
+    fun `present a pending challenge of the first step again from the session, saving nothing`() {
+        // Given
+        val jwt = post("", """{"type": "CHALLENGED_FIRST"}""", 200).extract().path<String>("session.jwt")
+        val submitted = submitFirst(jwt, """{"phone": "+37255512345"}""", 200)
+
+        // When
+        val resumed = post("/next-step", """{"session": {"jwt": "${submitted.jwt()}"}}""", 200)
+
+        // Then
+        assertThat(resumed.extract().path<String>("step.id")).isEqualTo("phone")
+        assertThat(resumed.extract().path<String>("action.type")).isEqualTo("INITIATE_CHALLENGE")
+        assertThat(resumed.extract().path<String>("action.challengeId")).isEqualTo(submitted.challengeId())
+        assertThat(resumed.extract().path<Map<String, Any>>("action")).doesNotContainKey("schema")
+        assertThat(google.requests).isEmpty()
         assertThat(dataSource.countRows("SELECT count(*) FROM onboardings")).isZero()
     }
 
@@ -344,7 +413,7 @@ class ChallengeShould {
         )
 
     private fun nextStepId(jwt: String): String =
-        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200).extract().path("nextStep.id")
+        post("/next-step", """{"session": {"jwt": "$jwt"}}""", 200).extract().path("step.id")
 
     private fun post(
         path: String,
@@ -361,7 +430,7 @@ class ChallengeShould {
 
     private fun ValidatableResponse.jwt(): String = extract().path("session.jwt")
 
-    private fun ValidatableResponse.challengeId(): String = extract().path("nextStep.challengeId")
+    private fun ValidatableResponse.challengeId(): String = extract().path("action.challengeId")
 
     private fun ValidatableResponse.errorCode(): String = extract().path("error.code")
 }

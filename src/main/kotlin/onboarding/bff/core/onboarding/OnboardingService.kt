@@ -33,6 +33,7 @@ import onboarding.bff.core.flow.StepDefinition
 import onboarding.bff.core.integrations.IntegrationContext
 import onboarding.bff.core.integrations.IntegrationExecutor
 import onboarding.bff.core.steps.StepHandler
+import onboarding.bff.core.steps.StepInputValidator
 import onboarding.bff.persistence.Onboarding
 import onboarding.bff.persistence.OnboardingRepository
 import onboarding.bff.persistence.StepSubmission
@@ -61,6 +62,7 @@ class OnboardingService(
     private val stepHandlers: Instance<StepHandler>,
     private val challengeProviders: ChallengeProviders,
     private val integrationExecutor: IntegrationExecutor,
+    private val inputValidator: StepInputValidator,
 ) {
     fun startOnboarding(
         onboardingId: UUID,
@@ -209,6 +211,7 @@ class OnboardingService(
         proof: ObjectNode,
     ): OnboardingNextStep {
         val pending = findPendingStepChallenge(onboardingId, challengeId)
+        inputValidator.validateProof(pending.step, pending.option.confirmSchema, proof)
         val result = verifyProof(pending.buildChallengeCall(challengeId), proof)
 
         val details = result.details
@@ -238,7 +241,7 @@ class OnboardingService(
         val waitingState = firstStepState.waitingFor(challengeId, input)
         val waitingSession = session.copy(firstStepState = waitingState)
 
-        val stepChallenge = StepChallenge(challengeId, ChallengeAction.INITIATE, challenge.types)
+        val stepChallenge = StepChallenge(challengeId, ChallengeAction.INITIATE_CHALLENGE, challenge.types)
 
         logger.debug { "submitStep returns [stepId: ${firstStep.id}, next: ${stepChallenge.next}]" }
         val presentedStep =
@@ -278,6 +281,7 @@ class OnboardingService(
         checkOnboardingDoesNotExist(onboardingId, challengeId)
         val flow = flowRegistry.getFlow(firstStepState.flowType, firstStepState.flowVersion)
         val call = buildFirstStepChallengeCall(onboardingId, flow, firstStepState, challengeId)
+        inputValidator.validateProof(flow.entryStep, call.option.confirmSchema, proof)
         val result = verifyProof(call, proof)
 
         val input = checkNotNull(firstStepState.input)
@@ -326,9 +330,15 @@ class OnboardingService(
     ): OnboardingNextStep {
         val flow = flowRegistry.getFlow(firstStepState.flowType, firstStepState.flowVersion)
 
+        val pendingChallenge =
+            firstStepState.challengeId?.let {
+                StepChallenge(it, ChallengeAction.INITIATE_CHALLENGE, flow.entryStep.challenge?.types)
+            }
+
         return buildResponse(
             session,
             runFirstStepIntegration(session.onboardingId, flow.type, flow.version, flow.entryStep),
+            pendingChallenge,
         )
     }
 
@@ -336,6 +346,12 @@ class OnboardingService(
         if (onboarding.status == OnboardingStatus.FAILED) throw OnboardingFailedException()
 
         val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
+        val pendingStep =
+            onboardingRepository
+                .findLatestPendingStep(onboarding.onboardingId)
+                ?.takeIf { onboarding.status == OnboardingStatus.IN_PROGRESS }
+        if (pendingStep != null) return toPendingChallengeStep(onboarding, flow, pendingStep)
+
         val completedSteps = onboardingRepository.completedSteps(onboarding.onboardingId)
         val nextStep =
             runInternalSteps(
@@ -349,6 +365,23 @@ class OnboardingService(
         return toOnboardingNextStep(onboarding, nextStep)
     }
 
+    private fun toPendingChallengeStep(
+        onboarding: Onboarding,
+        flow: Flow,
+        pendingStep: StepSubmission,
+    ): OnboardingNextStep {
+        val step = flow.step(pendingStep.stepId)
+        val challenge =
+            StepChallenge(
+                checkNotNull(pendingStep.challengeId),
+                ChallengeAction.INITIATE_CHALLENGE,
+                step.challenge?.types,
+            )
+
+        logger.debug { "toPendingChallengeStep returns [stepId: ${step.id}, challengeId: ${challenge.challengeId}]" }
+        return toOnboardingNextStep(onboarding, step, challenge)
+    }
+
     private fun toInitiatedChallenge(
         step: StepDefinition,
         call: ChallengeCall,
@@ -359,7 +392,12 @@ class OnboardingService(
         }
         val data = challengeProviders.get(call.option.provider).initiate(call)
 
-        return StepChallenge(call.challengeId, ChallengeAction.CONFIRM, data = data)
+        return StepChallenge(
+            call.challengeId,
+            ChallengeAction.CONFIRM_CHALLENGE,
+            data = data,
+            schema = call.option.confirmSchema,
+        )
     }
 
     private fun buildFirstStepChallengeCall(
@@ -397,7 +435,7 @@ class OnboardingService(
         val pendingSubmission = submission.pending(challengeId)
         onboardingRepository.savePendingStep(onboarding.onboardingId, pendingSubmission)
 
-        val stepChallenge = StepChallenge(challengeId, ChallengeAction.INITIATE, challenge.types)
+        val stepChallenge = StepChallenge(challengeId, ChallengeAction.INITIATE_CHALLENGE, challenge.types)
 
         logger.debug { "submitStep returns [stepId: ${step.id}, next: ${stepChallenge.next}]" }
         return toOnboardingNextStep(onboarding, step, stepChallenge)

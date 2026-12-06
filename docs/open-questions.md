@@ -26,11 +26,11 @@
 - OPEN: counter store and consistency model under distributed concurrent requests.
 - OPEN: safe customer recovery when throttled without allowing attackers to force long phone lockouts.
 
-11. **RESOLVED — Public terminal contract (revised 2026-11-19):** the ending is a terminal step, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`, returned as HTTP 200 `nextStep` with a generic `payload`.
+11. **RESOLVED — Public terminal contract (revised 2026-11-19):** the ending is a terminal step, `COMPLETE_ONBOARDING` or `REJECT_ONBOARDING`, returned as HTTP 200 as the `step`, with `action.type = NONE` and a generic `payload` (the `nextStep` field was replaced on 2026-12-06, see ADR-056).
 
 ## API contract — agreed versus unresolved (2026-11-15)
 
-**Resolved:** `session.jwt` refreshed on successful calls; `stepId` and `userInput` object (the free-form `additionalAttributes` was dropped on 2026-12-02); full step JSON Schema in `nextStep`; `WAIT` and optional polling interval; `COMPLETE_ONBOARDING`; independent error response; internal integration mappings; no duplicated expiry/status fields.
+**Resolved:** `session.jwt` refreshed on successful calls; `stepId` and `userInput` object (the free-form `additionalAttributes` was dropped on 2026-12-02); full step JSON Schema in `action.schema` (it was `nextStep.schema` until 2026-12-06, see ADR-056); `WAIT` and optional polling interval; `COMPLETE_ONBOARDING`; independent error response; internal integration mappings; no duplicated expiry/status fields.
 
 **Resolved since:** endpoint paths and error codes are in the [OpenAPI contract](../src/main/resources/META-INF/openapi.yaml) and the README.
 
