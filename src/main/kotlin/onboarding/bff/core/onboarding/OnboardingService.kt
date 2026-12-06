@@ -454,19 +454,14 @@ class OnboardingService(
 
         val context =
             IntegrationContext(onboardingId, flow.type, flow.version, flow.effectiveHistory(completedSteps))
-        val outcome =
+        val ranStep =
             try {
                 integrationExecutor.run(nextStep, context)
             } catch (e: PermanentIntegrationFailureException) {
                 throw markOnboardingFailed(onboardingId, e)
             }
         val submission =
-            StepSubmission.completed(
-                nextStep.id,
-                JsonNodeFactory.instance.objectNode(),
-                outcome.step.payload,
-                response = outcome.response,
-            )
+            StepSubmission.completed(nextStep.id, JsonNodeFactory.instance.objectNode(), ranStep.payload)
         val completed = completedSteps + submission.toCompletedStep()
         val following = findNextStepOrFailOnboarding(onboardingId, flow, completed)
         onboardingRepository.saveCompletedStep(onboardingId, submission, following.onboardingStatus)
@@ -480,7 +475,7 @@ class OnboardingService(
         flowType: String,
         flowVersion: Int,
         firstStep: StepDefinition,
-    ): StepDefinition = integrationExecutor.invoke(firstStep, IntegrationContext(onboardingId, flowType, flowVersion))
+    ): StepDefinition = integrationExecutor.run(firstStep, IntegrationContext(onboardingId, flowType, flowVersion))
 
     private fun findNextStepOrFailOnboarding(
         onboardingId: UUID,
@@ -508,7 +503,7 @@ class OnboardingService(
         context: IntegrationContext,
     ): StepDefinition =
         try {
-            integrationExecutor.invoke(step, context)
+            integrationExecutor.run(step, context)
         } catch (e: PermanentIntegrationFailureException) {
             if (step.isTerminal) throw e
 

@@ -42,7 +42,6 @@ A challenge option with `"provider": "REST"` runs its challenge through a third 
 - **Structured values:** an object or an array in `${input.…}` or `${proof.…}` is sent as its JSON text, like a saved value. A missing or null value is not sent: it ends the call (a missing proof field answers 400, a missing input field is a flow error).
 - **Idempotency key:** `<challengeId>:initiate` for the first call, and `<challengeId>:confirm:<hash of the proof>` for the second. A code sent again keeps its key, and a corrected code gets a new one, so a provider that replays an answer per key never replays the rejection of a different code.
 - **In a URL,** values from `${input.…}`, `${proof.…}` and `${stored.…}` are encoded, so a `+` or an `&` in a phone number or code cannot change the query. Values from `env.…` are inserted as written.
-- **`storeResponse` is not supported in a challenge call;** a flow that sets it is refused when it loads.
 - **Checked when the flow loads:** a `REST` option needs both calls, and other providers must not have them. A `confirm` rule needs an `outcome`, an `initiate` rule or a step's integration must not have one, and `${input.<field>}` must name a property of the step's schema that is not in the step's `storeConfig.ignoredFields`.
 
 ## Tampering protection and what is saved
@@ -64,6 +63,36 @@ A step can prove that what the app sends back is what the step sent, for example
 - **`result` stays empty for such a step:** it holds what the system produced (a challenge's outcome, an `INTERNAL` step's answer), not the user's input.
 - **Both settings are checked when the flow loads:** every protected field must be a required string field of the step's schema, and every ignored field must be a property of it, so a typo cannot silently save a field you meant to leave out.
 - **The app must send the latest session:** every response carries a new session, and the signature lives in it. A session from an earlier response does not match.
+
+## What is saved from an answer
+
+Only what the flow maps is saved. The raw answer (status, headers, body) is not.
+
+- **`input`:** what the user submitted, after validation.
+- **`result`:** the fields your response rules map from the answer.
+  - Saved for an `INTERNAL` step, and for a challenge when its `confirm` call passes.
+  - Not saved for a step the user submits without a challenge. Its mapped fields only fill the payload sent to the app.
+- **To route on a value, map it.** A condition and a later request read `result`, never the answer.
+- **Removed:** `dataContract.storeResponse` and the `response` name in conditions. A flow that sets `storeResponse` is refused when it loads, and so is a condition that reads `response`.
+- **Why:** the raw answer is a second copy of data you already mapped, and third-party data the engine does not need should not sit in the database. Diagnostics belong in logs.
+
+Example: map what the decision needs, from the body or from the status or a header, and route on it.
+
+```json
+"response": [
+  {
+    "status": [200],
+    "map": {
+      "score": { "from": "body", "path": "$.riskScore" },
+      "httpStatus": { "from": "status" }
+    }
+  }
+]
+```
+
+```json
+{ "from": "risk", "if": "result.score >= 70", "then": "approved", "else": "rejected" }
+```
 
 ## Flow format
 
@@ -114,7 +143,6 @@ A step can prove that what the app sends back is what the step sent, for example
 | `connectivity.timeoutSeconds` | Timeout of each attempt |
 | `dataContract.request.headers` | Extra headers; the engine always adds `Idempotency-Key: <onboardingId>:<stepId>` and `X-Onboarding-ID` |
 | `dataContract.request.payload` | The request body; sent for `POST`, `PUT` and `PATCH` |
-| `dataContract.storeResponse` | Optional, `false` unless set. When `true`, the raw answer (`status`, `headers`, `body`) is kept with the step and conditions can read it as `response`; leave it out so third-party data you do not need is not stored |
 | `dataContract.response` | A list of rules: each says which statuses it covers and how that answer fills the step's `payload` (see below) |
 
 `connectivity` says how to call (where, how often, how long); `dataContract` says what is sent and what is used from the answer. `url`, `method`, `retries`, `timeoutSeconds` and `dataContract.response` are required: nothing is assumed for the operator. `dataContract.request`, with its `headers` and `payload`, may be left out, which means none.

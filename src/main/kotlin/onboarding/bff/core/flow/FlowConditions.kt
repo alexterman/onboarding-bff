@@ -22,7 +22,6 @@ internal object FlowConditions {
             .setStandardMacros(CelStandardMacro.STANDARD_MACROS)
             .addVar("stored", dynamicMap)
             .addVar("result", dynamicMap)
-            .addVar("response", dynamicMap)
             .setResultType(SimpleType.BOOL)
             .build()
     private val runtime = CelRuntimeFactory.standardCelRuntimeBuilder().build()
@@ -49,7 +48,7 @@ internal object FlowConditions {
 
         return try {
             program.eval(
-                mapOf("stored" to stored, "result" to toMap(lastStep.result), "response" to toMap(lastStep.response)),
+                mapOf("stored" to stored, "result" to toMap(lastStep.result)),
             ) as Boolean
         } catch (e: CelEvaluationException) {
             throw ConditionEvaluationException(e.message.orEmpty())

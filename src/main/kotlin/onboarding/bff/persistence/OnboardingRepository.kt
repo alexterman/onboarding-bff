@@ -35,13 +35,12 @@ data class StepSubmission(
     val input: ObjectNode,
     val result: ObjectNode? = null,
     val challengeId: UUID? = null,
-    val response: ObjectNode? = null,
 ) {
     fun pending(challengeId: UUID): StepSubmission = copy(status = SubmissionStatus.PENDING, challengeId = challengeId)
 
     fun copyWithInput(input: ObjectNode): StepSubmission = copy(input = input)
 
-    fun toCompletedStep(): CompletedStep = CompletedStep(stepId, input, result, response)
+    fun toCompletedStep(): CompletedStep = CompletedStep(stepId, input, result)
 
     companion object {
         fun completed(
@@ -49,8 +48,7 @@ data class StepSubmission(
             input: ObjectNode,
             result: ObjectNode? = null,
             challengeId: UUID? = null,
-            response: ObjectNode? = null,
-        ): StepSubmission = StepSubmission(stepId, SubmissionStatus.COMPLETED, input, result, challengeId, response)
+        ): StepSubmission = StepSubmission(stepId, SubmissionStatus.COMPLETED, input, result, challengeId)
     }
 }
 
@@ -237,7 +235,6 @@ class OnboardingRepository(
                 STEP_SUBMISSIONS.STATUS,
                 STEP_SUBMISSIONS.RESULT,
                 STEP_SUBMISSIONS.CHALLENGE_ID,
-                STEP_SUBMISSIONS.RESPONSE,
             ).select(
                 dsl
                     .select(
@@ -248,7 +245,6 @@ class OnboardingRepository(
                         DSL.inline(submission.status.name),
                         DSL.inline(submission.result?.let { toJsonb(it) }, STEP_SUBMISSIONS.RESULT),
                         DSL.inline(submission.challengeId, STEP_SUBMISSIONS.CHALLENGE_ID),
-                        DSL.inline(submission.response?.let { toJsonb(it) }, STEP_SUBMISSIONS.RESPONSE),
                     ).from(STEP_SUBMISSIONS)
                     .where(
                         STEP_SUBMISSIONS.ONBOARDING_ID
@@ -284,7 +280,6 @@ class OnboardingRepository(
                     STEP_SUBMISSIONS.STEP_ID,
                     STEP_SUBMISSIONS.INPUT,
                     STEP_SUBMISSIONS.RESULT,
-                    STEP_SUBMISSIONS.RESPONSE,
                 ).from(STEP_SUBMISSIONS)
                 .where(
                     STEP_SUBMISSIONS.ONBOARDING_ID
@@ -296,7 +291,6 @@ class OnboardingRepository(
                         it[STEP_SUBMISSIONS.STEP_ID]!!,
                         toObject(it[STEP_SUBMISSIONS.INPUT]!!),
                         it[STEP_SUBMISSIONS.RESULT]?.let(::toObject),
-                        it[STEP_SUBMISSIONS.RESPONSE]?.let(::toObject),
                     )
                 }
         logger.debug { "completedSteps returns ${completedSteps.map { it.stepId }}" }

@@ -7,5 +7,4 @@ data class CompletedStep(
     val stepId: String,
     val input: ObjectNode = JsonNodeFactory.instance.objectNode(),
     val result: ObjectNode? = null,
-    val response: ObjectNode? = null,
 )

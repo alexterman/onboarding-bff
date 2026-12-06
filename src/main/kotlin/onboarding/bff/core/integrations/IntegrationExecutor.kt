@@ -56,34 +56,23 @@ data class MatchedAnswer(
     val rule: ResponseRule,
 )
 
-data class IntegrationOutcome(
-    val step: StepDefinition,
-    val response: ObjectNode?,
-)
-
 @ApplicationScoped
 class IntegrationExecutor(
     private val client: RestIntegrationClient,
     private val environment: Config,
 ) {
-    fun invoke(
-        step: StepDefinition,
-        context: IntegrationContext,
-    ): StepDefinition = run(step, context).step
-
     fun run(
         step: StepDefinition,
         context: IntegrationContext,
-    ): IntegrationOutcome {
+    ): StepDefinition {
         val integration = step.integration
         logger.debug { "run [stepId: ${step.id}, hasIntegration: ${integration != null}]" }
-        if (integration == null) return IntegrationOutcome(step, null)
+        if (integration == null) return step
 
         val answer = call(integration, context, "${context.onboardingId}:${step.id}") { null }
         val payload = mapAnswer(step, integration, answer)
-        val response = answer.takeIf { integration.dataContract.storeResponse }?.let { toResponseNode(it) }
 
-        return IntegrationOutcome(step.copy(payload = payload), response)
+        return step.copy(payload = payload)
     }
 
     fun findProblems(
@@ -148,18 +137,13 @@ class IntegrationExecutor(
                 option.confirm?.let { Triple("confirm", it, true) },
             ).flatMap { (name, call, isConfirm) ->
                 val callLabel = "$label $name"
-                val storeResponseProblem =
-                    "$callLabel: storeResponse is not supported in a challenge call".takeIf {
-                        call.dataContract.storeResponse
-                    }
                 val known = { placeholder: String ->
                     placeholder == "challengeId" ||
                         (placeholder.startsWith("input.") && placeholder.removePrefix("input.") in schemaFields) ||
                         (isConfirm && placeholder.startsWith("proof."))
                 }
 
-                findProblems(callLabel, call, known) + findOutcomeProblems(callLabel, call, isConfirm) +
-                    listOfNotNull(storeResponseProblem)
+                findProblems(callLabel, call, known) + findOutcomeProblems(callLabel, call, isConfirm)
             }
 
         return missing + unexpected + calls
@@ -256,22 +240,6 @@ class IntegrationExecutor(
 
         return payload
     }
-
-    private fun toResponseNode(answer: RestAnswer): ObjectNode {
-        val response = JsonNodeFactory.instance.objectNode().put("status", answer.status)
-        val headers = response.putObject("headers")
-        answer.headers.forEach { (name, value) -> headers.put(name, value) }
-        response.set<JsonNode>("body", parseBody(answer.body))
-
-        return response
-    }
-
-    private fun parseBody(body: String): JsonNode =
-        try {
-            mapper.readTree(body) ?: TextNode(body)
-        } catch (e: JsonProcessingException) {
-            TextNode(body)
-        }
 
     private fun encodeDataValueForUrl(
         name: String,

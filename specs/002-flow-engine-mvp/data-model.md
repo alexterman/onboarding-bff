@@ -34,6 +34,8 @@ How many simultaneous pending actions? Parallel step execution? Deterministic or
 
 ## Historical edits and invalidation
 
+`input` is the validated data the user submitted. `result` is the mapped business data the engine produced for the step (an `INTERNAL` step's mapped answer, or a challenge's mapped confirmation). Raw integration answers are not stored; see the [decision](../../docs/decisions.md).
+
 Each resubmission creates a new step record with an incrementing integer `submission_version`, timestamp, user input, and status. The latest valid attempt is effective; older attempts are retained. A resubmission of an earlier step marks every subsequent step execution/result invalid for the current path. Forward progression can then recompute downstream work. Introduce a conceptual **point-of-no-return** constraint for irreversible steps; representation and persistence are TBD.
 
 ## Multiple flow types (agreed)

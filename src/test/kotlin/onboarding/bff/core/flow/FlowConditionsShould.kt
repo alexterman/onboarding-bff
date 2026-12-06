@@ -23,7 +23,6 @@ class FlowConditionsShould {
             "input-and-result-together",
             "any-element-matches",
             "result-of-an-earlier-step",
-            "raw-response",
         ],
     )
     fun `decide a condition from the completed steps`(case: String) {
@@ -38,7 +37,7 @@ class FlowConditionsShould {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["missing-result-field", "missing-stored-step", "response-not-kept"])
+    @ValueSource(strings = ["missing-result-field", "missing-stored-step"])
     fun `fail when the condition reads something that is not there`(case: String) {
         // Given
         val example = jsonExample("conditions/failing/$case.json")

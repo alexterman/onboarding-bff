@@ -557,16 +557,16 @@ class OnboardingsResourceShould {
 
     @ParameterizedTest
     @CsvSource("90, approved", "40, rejected")
-    fun `choose the next step from the raw response the flow asked to keep, also after resuming`(
+    fun `choose the next step from the saved result of an internal step, also after resuming`(
         score: Int,
         expectedStepId: String,
     ) {
         // Given
-        dataSource.insertFlow("internal-risk-by-response.json")
+        dataSource.insertFlow("internal-risk-check.json")
         thirdParty.stubFor(
             post(urlEqualTo("/risk")).willReturn(aResponse().withBody(integrationAnswer("score-$score.json"))),
         )
-        val jwt = post("", """{"type": "RISKED_RAW"}""", 200).extract().path<String>("session.jwt")
+        val jwt = post("", """{"type": "RISKED"}""", 200).extract().path<String>("session.jwt")
         submit(jwt, "welcome", "{}", 200)
 
         // When
@@ -578,8 +578,7 @@ class OnboardingsResourceShould {
         assertThat(resumed.extract().path<String>("nextStep.id")).isEqualTo(expectedStepId)
         assertThat(
             dataSource.countRows(
-                "SELECT count(*) FROM step_submissions WHERE step_id = 'risk' " +
-                    "AND (response -> 'body' ->> 'score')::int = $score AND (response ->> 'status')::int = 200",
+                "SELECT count(*) FROM step_submissions WHERE step_id = 'risk' AND (result ->> 'score')::int = $score",
             ),
         ).isEqualTo(1)
         thirdParty.verify(1, postRequestedFor(urlEqualTo("/risk")))
