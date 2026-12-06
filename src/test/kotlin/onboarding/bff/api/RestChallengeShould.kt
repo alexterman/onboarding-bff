@@ -26,6 +26,7 @@ import onboarding.bff.core.flow.insertFlow
 import onboarding.bff.core.flow.integrationAnswer
 import onboarding.bff.core.flow.runSql
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -57,6 +58,7 @@ class RestChallengeShould {
         dataSource.insertFlow("rest-challenge-later-step.json")
         dataSource.insertFlow("rest-challenge-url-value.json")
         dataSource.insertFlow("rest-challenge-structured-value.json")
+        dataSource.insertFlow("rest-challenge-input-payload.json")
         thirdParty.stubFor(
             post(urlEqualTo("/otp/send")).willReturn(aResponse().withBody(integrationAnswer("otp-sent.json"))),
         )
@@ -178,6 +180,34 @@ class RestChallengeShould {
         // Then
         assertThat(initiated.extract().path<Map<String, Any>>("action")).doesNotContainKey("schema")
         assertThat(confirmed.extract().path<String>("step.id")).isEqualTo("done")
+    }
+
+    @Test
+    fun `send the input payload only while the app collects input, and keep the other payload fields`() {
+        // Given
+        val started = post("", """{"type": "RESTCHALLENGE_PAYLOAD"}""", 200)
+        val submitted =
+            post(
+                "/steps",
+                """{"stepId": "phone", "session": {"jwt": "${started.jwt()}"}, "userInput": {"phone": "+31612345678"}}""",
+                200,
+            )
+
+        // When
+        val initiated = initiate(submitted.jwt(), submitted.challengeId(), 200)
+        val resumed = post("/next-step", """{"session": {"jwt": "${initiated.jwt()}"}}""", 200)
+
+        // Then
+        assertThat(started.extract().path<String>("action.type")).isEqualTo("SUBMIT_INPUT")
+        assertThat(started.extract().path<Map<String, Any>>("step.payload"))
+            .containsOnly(entry("brand", "ACME"), entry("clientTask", "INITIALIZE"))
+        assertThat(submitted.extract().path<String>("action.type")).isEqualTo("INITIATE_CHALLENGE")
+        assertThat(submitted.extract().path<Map<String, Any>>("step.payload")).containsOnly(entry("brand", "ACME"))
+        assertThat(initiated.extract().path<String>("action.type")).isEqualTo("CONFIRM_CHALLENGE")
+        assertThat(initiated.extract().path<Map<String, Any>>("step.payload")).containsOnly(entry("brand", "ACME"))
+        assertThat(initiated.extract().path<String>("action.data.clientTask")).isEqualTo("CAPTURE")
+        assertThat(resumed.extract().path<String>("action.type")).isEqualTo("INITIATE_CHALLENGE")
+        assertThat(resumed.extract().path<Map<String, Any>>("step.payload")).containsOnly(entry("brand", "ACME"))
     }
 
     @Test

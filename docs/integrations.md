@@ -61,6 +61,7 @@ A step can prove that what the app sends back is what the step sent, for example
 - **A different value, or a session that did not carry this step's signature:** 403 `INPUT_TAMPERED`, and nothing is saved.
 - **What is saved:** the request's input, minus the `ignoredFields` of `storeConfig`. Without `storeConfig` everything is saved. The ignored fields are removed before anything is written, also while the step waits for its challenge. The app still receives the whole payload.
 - **`result` stays empty for such a step:** it holds what the system produced (a challenge's outcome, an `INTERNAL` step's answer), not the user's input.
+- **A protected field cannot be only in `inputPayload`:** that payload is not sent with every action, so the signature could not be made for the other responses of the step. Put the field in `payload`.
 - **Both settings are checked when the flow loads:** every protected field must be a required string field of the step's schema, and every ignored field must be a property of it, so a typo cannot silently save a field you meant to leave out.
 - **The app must send the latest session:** every response carries a new session, and the signature lives in it. A session from an earlier response does not match.
 

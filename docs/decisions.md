@@ -355,3 +355,17 @@ ADR-056 supersedes the response shape of ADR-022, ADR-023, ADR-024 and ADR-048 (
 - Resume: `POST /next-step` returns a pending challenge as the same step with `INITIATE_CHALLENGE` and the same `challengeId`, from the `PENDING` row or, for the first step, from the session. It never calls a provider.
 - **Known limit.** The engine saves neither that a challenge was initiated nor the provider's answer. After a lost initiate response it cannot rebuild `CONFIRM_CHALLENGE` and shows `INITIATE_CHALLENGE`, which does not say whether a message was sent. Fixing this needs a saved phase, and is not part of this change.
 - No database change.
+
+### Decision — a payload field can be sent only with the input action (2026-12-06)
+
+ADR-057 refines ADR-056. A step's `payload` was sent with every action of the step, so a task meant to run once, such as `INITIALIZE_IDENTITY_SDK`, came back with `INITIATE_CHALLENGE` and `CONFIRM_CHALLENGE` too.
+
+A step can have `inputPayload`, static fields added to `step.payload` only while the action is `SUBMIT_INPUT`. `payload` is unchanged and still comes with every action; if both define a field, `payload` wins. Only `USER_INPUT` steps may have `inputPayload`, and the flow is refused when it loads otherwise.
+
+**Why a field and not a rule.** Dropping the whole payload during a challenge would also drop fields the app still needs, such as a brand or a text. The flow author says which fields are for the input action only.
+
+A field of the step's `tamperingProtection` must not be only in `inputPayload`: the signature is made for every response of the step, and the field would be missing from the others. The flow is refused when it loads.
+
+**Rejected.** Dropping `payload` from challenge responses; a payload per action type for every action: more configuration than one case needs.
+
+**Consequences.** The response shape is unchanged, and flows without `inputPayload` behave as before. For a flow that uses it, `step.payload` depends on `action.type`. The task for the confirm phase is provider data (`action.data`), set as a constant in the initiate rule's `map`. Resume is unchanged: a pending challenge comes back as `INITIATE_CHALLENGE` with `payload` only.

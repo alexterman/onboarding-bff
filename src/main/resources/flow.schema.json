@@ -103,6 +103,9 @@
         },
         "payload": {
           "type": "object"
+        },
+        "inputPayload": {
+          "type": "object"
         }
       },
       "allOf": [
@@ -147,7 +150,8 @@
           },
           "then": {
             "properties": {
-              "challenge": false
+              "challenge": false,
+              "inputPayload": false
             }
           }
         }
