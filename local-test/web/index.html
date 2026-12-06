@@ -92,8 +92,9 @@
       element("subtitle").textContent = "";
       element("form").replaceChildren();
 
-      if (step.type === "USER_INPUT") showForm(step, action);
-      else showEnd(step);
+      if (action.type === "SUBMIT_INPUT") showForm(step, action);
+      else if (action.type === "NONE") showEnd(step);
+      else report(async () => show(await continueChallenge(action)));
     }
 
     function showForm(step, action) {
@@ -138,8 +139,7 @@
     async function submit(step, action, userInput, button) {
       button.disabled = true;
       try {
-        let answer = await call("/steps", { session, stepId: step.id, userInput });
-        if (answer.action.type === "INITIATE_CHALLENGE") answer = await passChallenge(answer.action);
+        const answer = await call("/steps", { session, stepId: step.id, userInput });
 
         remember(action.schema, userInput);
         show(answer);
@@ -173,15 +173,24 @@
       setTimeout(() => location.assign(call.url), 2500);
     }
 
-    async function passChallenge({ challengeId, challengeTypes }) {
+    function continueChallenge(action) {
       showBusy("Checking that you are human…");
+
+      return action.type === "INITIATE_CHALLENGE" ? initiateChallenge(action) : confirmChallenge(action);
+    }
+
+    async function initiateChallenge({ challengeId, challengeTypes }) {
       const initiated = await call("/challenges/initiate", {
         session,
         challengeId,
         challengeType: challengeTypes[0],
       });
 
-      const token = await recaptchaToken(initiated.action.data);
+      return confirmChallenge(initiated.action);
+    }
+
+    async function confirmChallenge({ challengeId, data }) {
+      const token = await recaptchaToken(data);
 
       return call("/challenges/confirm", { session, challengeId, data: { token } });
     }

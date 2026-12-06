@@ -1,0 +1,55 @@
+{
+  "id": "challenge-on-earlier-step",
+  "type": "CHALLENGED_EARLIER",
+  "version": 1,
+  "steps": [
+    {
+      "id": "welcome",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "phone",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      },
+      "challenge": {
+        "options": [
+          {
+            "type": "CAPTCHA",
+            "provider": "RECAPTCHA_GOOGLE"
+          }
+        ],
+        "passThroughOnTechnicalError": false
+      }
+    },
+    {
+      "id": "address",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "done",
+      "type": "COMPLETE_ONBOARDING"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "welcome",
+      "to": "phone"
+    },
+    {
+      "from": "phone",
+      "to": "address"
+    },
+    {
+      "from": "address",
+      "to": "done"
+    }
+  ]
+}

@@ -47,6 +47,7 @@ class ChallengeShould {
         google.requests.clear()
         google.answerWith("passed.json")
         dataSource.insertFlow("challenge-on-later-step.json")
+        dataSource.insertFlow("challenge-on-earlier-step.json")
         dataSource.insertFlow("challenge-on-first-step.json")
         dataSource.insertFlow("challenge-only-first-step.json")
     }
@@ -319,6 +320,29 @@ class ChallengeShould {
             dataSource.countRows(
                 "SELECT count(*) FROM step_submissions WHERE status = 'PENDING' AND challenge_id = '${submitted.challengeId()}'",
             ),
+        ).isEqualTo(1)
+    }
+
+    @Test
+    fun `present the pending challenge of an earlier step that was submitted again, not the later step`() {
+        // Given
+        val jwt = post("", """{"type": "CHALLENGED_EARLIER"}""", 200).extract().path<String>("session.jwt")
+        submitFirst(jwt, "{}", 200, stepId = "welcome")
+        val firstChallengeId = submitFirst(jwt, "{}", 200, stepId = "phone").challengeId()
+        confirm(jwt, firstChallengeId, 200)
+        val resubmitted = submitFirst(jwt, "{}", 200, stepId = "phone")
+
+        // When
+        val resumed = post("/next-step", """{"session": {"jwt": "${resubmitted.jwt()}"}}""", 200)
+
+        // Then
+        assertThat(resumed.extract().path<String>("step.id")).isEqualTo("phone")
+        assertThat(resumed.extract().path<String>("action.type")).isEqualTo("INITIATE_CHALLENGE")
+        assertThat(resumed.extract().path<String>("action.challengeId")).isEqualTo(resubmitted.challengeId())
+        assertThat(resubmitted.challengeId()).isNotEqualTo(firstChallengeId)
+        assertThat(google.requests).hasSize(1)
+        assertThat(
+            dataSource.countRows("SELECT count(*) FROM step_submissions WHERE status = 'PENDING'"),
         ).isEqualTo(1)
     }
 

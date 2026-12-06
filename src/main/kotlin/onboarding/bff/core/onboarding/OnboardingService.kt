@@ -346,6 +346,12 @@ class OnboardingService(
         if (onboarding.status == OnboardingStatus.FAILED) throw OnboardingFailedException()
 
         val flow = flowRegistry.getFlow(onboarding.flowType, onboarding.flowVersion)
+        val pendingStep =
+            onboardingRepository
+                .findLatestPendingStep(onboarding.onboardingId)
+                ?.takeIf { onboarding.status == OnboardingStatus.IN_PROGRESS }
+        if (pendingStep != null) return toPendingChallengeStep(onboarding, flow, pendingStep)
+
         val completedSteps = onboardingRepository.completedSteps(onboarding.onboardingId)
         val nextStep =
             runInternalSteps(
@@ -356,23 +362,25 @@ class OnboardingService(
             )
 
         logger.debug { "toCurrentNextStep returns [nextStep: ${nextStep.id}]" }
-        return toOnboardingNextStep(onboarding, nextStep, findPendingChallenge(onboarding.onboardingId, nextStep))
+        return toOnboardingNextStep(onboarding, nextStep)
     }
 
-    private fun findPendingChallenge(
-        onboardingId: UUID,
-        step: StepDefinition,
-    ): StepChallenge? =
-        onboardingRepository
-            .findLatestPendingStep(onboardingId)
-            ?.takeIf { it.stepId == step.id }
-            ?.let {
-                StepChallenge(
-                    checkNotNull(it.challengeId),
-                    ChallengeAction.INITIATE_CHALLENGE,
-                    step.challenge?.types,
-                )
-            }
+    private fun toPendingChallengeStep(
+        onboarding: Onboarding,
+        flow: Flow,
+        pendingStep: StepSubmission,
+    ): OnboardingNextStep {
+        val step = flow.step(pendingStep.stepId)
+        val challenge =
+            StepChallenge(
+                checkNotNull(pendingStep.challengeId),
+                ChallengeAction.INITIATE_CHALLENGE,
+                step.challenge?.types,
+            )
+
+        logger.debug { "toPendingChallengeStep returns [stepId: ${step.id}, challengeId: ${challenge.challengeId}]" }
+        return toOnboardingNextStep(onboarding, step, challenge)
+    }
 
     private fun toInitiatedChallenge(
         step: StepDefinition,
