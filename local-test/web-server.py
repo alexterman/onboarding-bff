@@ -27,6 +27,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         except urllib.error.URLError:
             self.forward(502, b'{"error": {"code": "ENGINE_UNREACHABLE", "message": "The service is not running."}}')
 
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def forward(self, status, body):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")

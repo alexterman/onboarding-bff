@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/otp/send"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "sentTo": "{{jsonPath request.body '$.phone'}}",
+      "expiresIn": 300
+    }
+  }
+}

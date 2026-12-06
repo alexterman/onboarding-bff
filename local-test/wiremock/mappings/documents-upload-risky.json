@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/documents/upload",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$[?(@.documentType == 'id_card')]"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "documentId": "doc-risky-{{randomValue length=6 type='ALPHANUMERIC'}}",
+      "status": "processed"
+    }
+  },
+  "priority": 1
+}

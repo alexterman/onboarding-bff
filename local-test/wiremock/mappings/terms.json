@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/terms"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "text": "By opening an account with Demo Bank you agree to the demo terms: this is not a real bank, no money moves, and the data you enter is only used to show how onboarding works.",
+      "version": "1"
+    }
+  }
+}

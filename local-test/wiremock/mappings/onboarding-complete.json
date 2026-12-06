@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/onboarding:complete"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "link": "/account.html",
+      "accessCode": "{{jsonPath request.body '$.accessCode'}}"
+    }
+  }
+}

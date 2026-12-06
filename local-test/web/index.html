@@ -39,15 +39,26 @@
   </main>
 
   <script>
+    const THIRD_PARTY = "http://localhost:9091";
     const element = (id) => document.getElementById(id);
 
     let session;
     let collected = [];
+    let documentId;
+    let camera;
 
-    async function call(path, body) {
-      log(`POST /api/v1/onboardings${path}`, body);
+    function el(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    }
 
-      const response = await fetch(`/api/v1/onboardings${path}`, {
+    const field = (label, input) => el("label", {}, label, input);
+
+    async function send(url, body) {
+      log(`POST ${url}`, body);
+
+      const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -55,15 +66,31 @@
       const answer = await response.json().catch(() => null);
       log(`${response.status}`, answer);
 
+      return { response, answer };
+    }
+
+    async function call(path, body) {
+      const { response, answer } = await send(`/api/v1/onboardings${path}`, body);
+
       if (!answer) throw new Error(`The service failed (HTTP ${response.status}). Check its log or restart it.`);
       if (!response.ok) throw new Error(`${answer.error.message} (${answer.error.code})`);
       session = answer.session;
       return answer;
     }
 
+    async function callThirdParty(path, body) {
+      const { response, answer } = await send(`${THIRD_PARTY}${path}`, body);
+
+      if (!response.ok) throw new Error(`The third party ${path} answered HTTP ${response.status}.`);
+      return answer;
+    }
+
+    const submit = (stepId, userInput) => call("/steps", { session, stepId, userInput });
+    const confirm = (challengeId, data) => call("/challenges/confirm", { session, challengeId, data });
+
     function log(heading, body) {
       const shorten = (key, value) =>
-        (key === "jwt" || key === "token") && value ? `${value.slice(0, 16)}…` : value;
+        (key === "jwt" || key === "token") && value ? `${value.slice(0, 16)}…` : key === "image" ? `${value?.length} characters` : value;
 
       element("calls").textContent += `${heading}\n${JSON.stringify(body, shorten, 2)}\n\n`;
     }
@@ -85,73 +112,189 @@
       element("content").hidden = true;
     }
 
-    function show({ step, action }) {
+    const screens = {
+      "browse-products": showProducts,
+      "terms-acceptance": showTerms,
+      "phone-verification": showPhone,
+      "document-upload": showDocument,
+      "identity-verification": showIdentity,
+    };
+
+    function show(answer) {
+      const { step, action } = answer;
+      stopCamera();
       element("busy").hidden = true;
       element("content").hidden = false;
       element("badge").hidden = true;
       element("subtitle").textContent = "";
       element("form").replaceChildren();
+      document.querySelector("main").classList.toggle("wide", step.id === "browse-products");
 
-      if (action.type === "SUBMIT_INPUT") showForm(step, action);
-      else if (action.type === "NONE") showEnd(step);
-      else report(async () => show(await continueChallenge(action)));
+      if (action.type === "NONE") showEnd(step);
+      else if (action.type === "INITIATE_CHALLENGE") report(async () => show(await initiate(action)));
+      else (screens[step.id] ?? showForm)(answer);
     }
 
-    function showForm(step, action) {
-      element("title").textContent = action.schema?.title ?? step.id;
+    function initiate({ challengeId, challengeTypes }) {
+      showBusy("One moment…");
+
+      return call("/challenges/initiate", { session, challengeId, challengeType: challengeTypes[0] });
+    }
+
+    function showScreen(title, subtitle, fields, buttonText, run) {
+      element("title").textContent = title;
+      element("subtitle").textContent = subtitle;
+
+      const button = el("button", { className: "primary", textContent: buttonText });
+      element("form").replaceChildren(...fields, button);
+      element("form").onsubmit = (event) => {
+        event.preventDefault();
+        button.disabled = true;
+        report(run).finally(() => (button.disabled = false));
+      };
+      element("form").querySelector("input, select")?.focus();
+    }
+
+    const PACKAGES = [
+      { value: "basic", name: "Basic", price: "€0", perks: ["Free debit card", "Send money instantly"], icon: "☕", note: "Coffee in Paris", amount: "−€3.25" },
+      { value: "standard", name: "Standard", price: "€4.99", perks: ["Cashback on card payments", "Free ATM withdrawals"], icon: "🛡", note: "Protected", amount: "up to €100k", featured: true },
+      { value: "premium", name: "Premium", price: "€14.99", perks: ["Metal card", "Travel insurance"], icon: "🏠", note: "House bills", amount: "−€225" },
+    ];
+
+    function showProducts() {
+      element("title").textContent = "Pick your account";
+      element("subtitle").textContent = "Choose the package that fits you. You can change it later.";
+      element("form").replaceChildren(el("div", { className: "packages" }, ...PACKAGES.map(packageCard)));
+      element("form").onsubmit = (event) => event.preventDefault();
+    }
+
+    function packageCard({ value, name, price, perks, icon, note, amount, featured }) {
+      const choose = el("button", { type: "button", className: "choose", textContent: `Choose ${name}` });
+      choose.onclick = () => {
+        choose.disabled = true;
+        report(async () => {
+          const answer = await submit("browse-products", { package: value });
+          collected.push({ label: "Package", value: name });
+          show(answer);
+        }).finally(() => (choose.disabled = false));
+      };
+
+      return el(
+        "div",
+        { className: `package ${value}${featured ? " featured" : ""}` },
+        el("div", {}, el("span", { className: "tag" }, featured ? "Most popular" : "Personal"), el("h2", {}, name)),
+        el("div", {}, el("div", { className: "price" }, price, el("small", {}, " / month")), el("ul", {}, ...perks.map((perk) => el("li", {}, perk))), choose),
+        el("div", { className: "chip" }, el("i", {}, icon), el("span", {}, note), el("b", {}, amount)),
+      );
+    }
+
+    function showTerms({ step }) {
+      const accepted = el("input", { type: "checkbox", required: true });
+      const fields = [
+        el("div", { className: "terms" }, step.payload?.text ?? ""),
+        el("label", {}, accepted, "I accept the terms and conditions"),
+      ];
+
+      showScreen("Terms and conditions", "", fields, "Continue", async () => {
+        show(await submit("terms-acceptance", { acceptTerms: accepted.checked }));
+      });
+    }
+
+    function showPhone({ action }) {
+      if (action.type === "CONFIRM_CHALLENGE") return askForCode(action);
+
+      const phone = el("input", { type: "tel", placeholder: "+31 6 12345678", required: true });
+
+      showScreen("Verify your phone", "We will text you a code.", [field("Phone number", phone)], "Send code", async () => {
+        const answer = await submit("phone-verification", { phone: phone.value });
+        collected.push({ label: "Phone", value: phone.value });
+        show(answer);
+      });
+    }
+
+    function askForCode({ challengeId, data }) {
+      const code = el("input", { inputMode: "numeric", autocomplete: "one-time-code", required: true });
+
+      showScreen("Enter the code", `We sent it to ${data?.sentTo ?? "your phone"}.`, [field("Code", code)], "Verify", async () => {
+        show(await confirm(challengeId, { code: code.value }));
+      });
+    }
+
+    function showDocument() {
+      const type = el("select", { required: true }, el("option", { value: "passport" }, "Passport"), el("option", { value: "id_card" }, "ID card"));
+      const photo = el("input", { type: "file", accept: "image/*", required: true });
+
+      showScreen("Upload your ID", "Take a photo of your document.", [field("Document type", type), field("Photo", photo)], "Upload", async () => {
+        showBusy("Uploading your document…");
+        const uploaded = await callThirdParty("/documents/upload", { documentType: type.value, fileName: photo.files[0].name });
+        documentId = uploaded.documentId;
+        const answer = await submit("document-upload", { documentType: type.value, documentId });
+        collected.push({ label: "Document", value: type.selectedOptions[0].text });
+        show(answer);
+      });
+    }
+
+    function showIdentity({ step, action }) {
+      if (action.data?.clientTask === "CAPTURE_SELFIE") return captureSelfie(action);
+      if (step.payload?.clientTask === "INITIALIZE_IDENTITY_SDK") return initializeIdentitySdk();
+
+      showForm({ step, action });
+    }
+
+    function initializeIdentitySdk() {
+      showScreen("Verify your identity", "We compare a selfie with your document.", [], "Start", async () => {
+        showBusy("Preparing the identity check…");
+        const sdk = await callThirdParty("/kyc/sdk/initialize", { documentId });
+        show(await submit("identity-verification", { sdkSessionId: sdk.sdkSessionId }));
+      });
+    }
+
+    function captureSelfie({ challengeId, data }) {
+      const video = el("video", { className: "selfie", autoplay: true, muted: true, playsInline: true });
+
+      showScreen("Take a selfie", "Look at the camera and keep your face in the frame.", [video], "Capture selfie", async () => {
+        const image = takePicture(video);
+        stopCamera();
+        showBusy("Checking your identity…");
+        const selfie = await callThirdParty("/kyc/sdk/selfie", { sdkToken: data.sdkToken, image });
+        show(await confirm(challengeId, { verificationId: selfie.verificationId }));
+      });
+      startCamera(video);
+    }
+
+    async function startCamera(video) {
+      try {
+        camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+        video.srcObject = camera;
+      } catch (error) {
+        element("message").textContent = "The camera is not available, so a test selfie will be used.";
+      }
+    }
+
+    function stopCamera() {
+      camera?.getTracks().forEach((track) => track.stop());
+      camera = undefined;
+    }
+
+    function takePicture(video) {
+      if (!camera || !video.videoWidth) return undefined;
+
+      const canvas = el("canvas", { width: 320, height: Math.round((320 * video.videoHeight) / video.videoWidth) });
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      return canvas.toDataURL("image/jpeg", 0.7);
+    }
+
+    function showForm({ step, action }) {
       const properties = action.schema?.properties ?? {};
       const required = action.schema?.required ?? [];
       const names = new Set([...required, ...Object.keys(properties)]);
+      const inputs = [...names].map((name) => el("input", { name, required: required.includes(name) }));
+      const fields = [...names].map((name, index) => field(properties[name]?.title ?? name, inputs[index]));
 
-      for (const name of names) {
-        const property = properties[name];
-        const label = document.createElement("label");
-        label.textContent = property.title ?? name;
-
-        const input = document.createElement("input");
-        input.name = name;
-        input.required = required.includes(name);
-        if (property.format === "email") input.type = "email";
-        if (property.format === "phone") {
-          input.type = "tel";
-          input.placeholder = "+31 6 12345678";
-        }
-        label.append(input);
-        element("form").append(label);
-      }
-
-      onContinue("Continue", step, action, () => Object.fromEntries(new FormData(element("form"))));
-      element("form").querySelector("input")?.focus();
-    }
-
-    function onContinue(text, step, action, readInput) {
-      const button = document.createElement("button");
-      button.className = "primary";
-      button.textContent = text;
-      element("form").append(button);
-
-      element("form").onsubmit = (event) => {
-        event.preventDefault();
-        report(() => submit(step, action, readInput(), button));
-      };
-    }
-
-    async function submit(step, action, userInput, button) {
-      button.disabled = true;
-      try {
-        const answer = await call("/steps", { session, stepId: step.id, userInput });
-
-        remember(action.schema, userInput);
-        show(answer);
-      } finally {
-        button.disabled = false;
-      }
-    }
-
-    function remember(schema, userInput) {
-      for (const [name, value] of Object.entries(userInput)) {
-        collected.push({ label: schema?.properties?.[name]?.title ?? name, value });
-      }
+      showScreen(step.id, "", fields, "Continue", async () => {
+        show(await submit(step.id, Object.fromEntries(inputs.map((input) => [input.name, input.value]))));
+      });
     }
 
     function showEnd(step) {
@@ -160,9 +303,9 @@
       element("title").textContent = step.payload?.message ?? step.type;
       element("content").classList.toggle("centered", isCompleted);
 
-      const call = step.payload?.call;
-      const isLocalLink = call?.url?.startsWith("/") && !call.url.startsWith("//");
-      if (!isCompleted || call?.method !== "GET" || !isLocalLink) return;
+      const next = step.payload?.call;
+      const isLocalLink = next?.url?.startsWith("/") && !next.url.startsWith("//");
+      if (!isCompleted || next?.method !== "GET" || !isLocalLink) return;
 
       element("subtitle").textContent = "Taking you to your account…";
       element("restart").hidden = true;
@@ -170,48 +313,7 @@
         ? [...collected, { label: "Access code", value: step.payload.accessCode }]
         : collected;
       sessionStorage.setItem("account", JSON.stringify(details));
-      setTimeout(() => location.assign(call.url), 2500);
-    }
-
-    function continueChallenge(action) {
-      showBusy("Checking that you are human…");
-
-      return action.type === "INITIATE_CHALLENGE" ? initiateChallenge(action) : confirmChallenge(action);
-    }
-
-    async function initiateChallenge({ challengeId, challengeTypes }) {
-      const initiated = await call("/challenges/initiate", {
-        session,
-        challengeId,
-        challengeType: challengeTypes[0],
-      });
-
-      return confirmChallenge(initiated.action);
-    }
-
-    async function confirmChallenge({ challengeId, data }) {
-      const token = await recaptchaToken(data);
-
-      return call("/challenges/confirm", { session, challengeId, data: { token } });
-    }
-
-    async function recaptchaToken({ siteKey, action }) {
-      await loadRecaptcha(siteKey);
-      await new Promise((resolve) => grecaptcha.enterprise.ready(resolve));
-
-      return grecaptcha.enterprise.execute(siteKey, { action });
-    }
-
-    function loadRecaptcha(siteKey) {
-      if (window.grecaptcha?.enterprise) return Promise.resolve();
-
-      return new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = `https://www.google.com/recaptcha/enterprise.js?render=${encodeURIComponent(siteKey)}`;
-        script.onload = resolve;
-        script.onerror = () => reject(new Error("The reCAPTCHA script could not be loaded."));
-        document.head.append(script);
-      });
+      setTimeout(() => location.assign(next.url), 2500);
     }
 
     async function report(action) {
@@ -219,7 +321,7 @@
       try {
         await action();
       } catch (error) {
-        const message = error?.message ?? "reCAPTCHA refused the request. Check the allowed domains of the key.";
+        const message = error?.message ?? "Something went wrong.";
         element("busy").hidden = true;
         if (!element("form").hasChildNodes()) {
           element("onboarding").hidden = true;

@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/accounts/open"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "accessCode": "ACC-{{randomValue length=6 type='NUMERIC'}}"
+    }
+  }
+}

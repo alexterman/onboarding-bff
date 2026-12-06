@@ -52,6 +52,9 @@ input {
   border: 1px solid var(--line);
   border-radius: 0.5rem;
 }
+select { display: block; width: 100%; margin-top: 0.375rem; padding: 0.75rem; font: inherit; font-weight: 400; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 0.5rem; }
+input[type="radio"], input[type="checkbox"] { display: inline-block; width: auto; margin: 0 0.5rem 0 0; }
+.terms { max-height: 10rem; overflow: auto; margin-bottom: 1rem; padding: 0.75rem; font-size: 0.875rem; border: 1px solid var(--line); border-radius: 0.5rem; }
 input:focus { outline: 2px solid var(--accent); border-color: transparent; }
 button { font: inherit; cursor: pointer; border-radius: 0.5rem; }
 .primary, .secondary { width: 100%; margin-top: 0.5rem; padding: 0.8rem; font-weight: 600; }
@@ -81,3 +84,35 @@ pre {
   border: 1px solid var(--line);
   border-radius: 0.75rem;
 }
+main.wide { max-width: 62rem; }
+.wide .card { padding: 0; background: transparent; border: 0; box-shadow: none; }
+.wide h1 { font-size: 2.5rem; text-align: center; }
+.wide .subtitle { text-align: center; }
+.wide .message { text-align: center; }
+.packages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; align-items: center; margin: 2.75rem 0 2.5rem; }
+.package { display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem; min-height: 25rem; padding: 1.5rem; border-radius: 1.5rem; color: #fff; box-shadow: 0 1.25rem 3rem rgb(0 0 0 / 0.2); transition: transform 0.2s, box-shadow 0.2s; }
+.package:hover { transform: translateY(-0.4rem); box-shadow: 0 1.75rem 3.5rem rgb(0 0 0 / 0.28); }
+.package.featured { min-height: 29rem; transform: scale(1.05); }
+.package.featured:hover { transform: scale(1.05) translateY(-0.4rem); }
+.package.basic { background: linear-gradient(165deg, #2b1d14, #7a4f33 55%, #c48a55); }
+.package.standard { background: linear-gradient(165deg, #2f5fcf, #5b97ee 55%, #a9cbf7); }
+.package.premium { background: linear-gradient(165deg, #090b10, #1a2133 55%, #35425f); }
+.package h2 { margin: 0.35rem 0 0; font-size: 1.75rem; }
+.tag { display: inline-block; padding: 0.2rem 0.7rem; font-size: 0.75rem; font-weight: 600; border-radius: 999px; background: rgb(255 255 255 / 0.22); }
+.price { font-size: 3rem; font-weight: 700; line-height: 1.1; }
+.price small { font-size: 0.9rem; font-weight: 400; opacity: 0.85; }
+.package ul { margin: 0.75rem 0 1.25rem; padding: 0; list-style: none; opacity: 0.95; }
+.package li { margin: 0.3rem 0; }
+.package li::before { content: "✓"; margin-right: 0.5rem; }
+.choose { padding: 0.75rem 1.6rem; font-weight: 600; color: #1a1d29; background: #fff; border: 0; border-radius: 999px; }
+.choose:hover { background: #eef1f8; }
+.choose:disabled { opacity: 0.6; cursor: progress; }
+.chip { display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 1rem; color: #1a1d29; background: #fff; border-radius: 1rem; font-size: 0.9rem; }
+.chip i { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; font-style: normal; background: #e6e8fb; border-radius: 50%; }
+.chip span { flex: 1; font-weight: 600; }
+@media (max-width: 52rem) {
+  .packages { grid-template-columns: 1fr; }
+  .package, .package.featured { min-height: 0; transform: none; }
+  .package.featured:hover { transform: translateY(-0.4rem); }
+}
+.selfie { display: block; width: 100%; margin-bottom: 1rem; aspect-ratio: 4 / 3; object-fit: cover; background: #000; border-radius: 1rem; transform: scaleX(-1); }

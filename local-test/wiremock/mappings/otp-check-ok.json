@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/otp/check",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$[?(@.code == '4422')]"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "status": "approved"
+    }
+  },
+  "priority": 1
+}
