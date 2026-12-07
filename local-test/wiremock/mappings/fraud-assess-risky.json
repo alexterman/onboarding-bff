@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/fraud/assess",
+    "bodyPatterns": [
+      {
+        "contains": "doc-risky"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "riskScore": 55
+    },
+    "fixedDelayMilliseconds": 3000
+  },
+  "priority": 1
+}

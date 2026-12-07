@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/documents/upload"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "documentId": "doc-{{randomValue length=8 type='ALPHANUMERIC'}}",
+      "status": "processed"
+    }
+  },
+  "priority": 10
+}

@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/fraud/assess"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "riskScore": 88
+    },
+    "fixedDelayMilliseconds": 3000
+  },
+  "priority": 10
+}

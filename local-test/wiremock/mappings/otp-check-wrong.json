@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/otp/check"
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "status": "wrong code"
+    }
+  },
+  "priority": 10
+}

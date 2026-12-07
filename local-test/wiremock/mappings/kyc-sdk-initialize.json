@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/kyc/sdk/initialize"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "sdkSessionId": "sdk-{{randomValue length=8 type='ALPHANUMERIC'}}"
+    }
+  }
+}

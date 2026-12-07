@@ -1,0 +1,445 @@
+{
+  "id": "banking-onboarding",
+  "type": "SIGNUP",
+  "version": 11,
+  "steps": [
+    {
+      "id": "browse-products",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "required": [
+          "package"
+        ],
+        "properties": {
+          "package": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "terms-acceptance",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "required": [
+          "acceptTerms"
+        ],
+        "properties": {
+          "acceptTerms": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:9091/terms",
+          "method": "GET",
+          "retries": 0,
+          "timeoutSeconds": 5
+        },
+        "dataContract": {
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "text": {
+                  "from": "body",
+                  "path": "$.text"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "phone-verification",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "challenge": {
+        "options": [
+          {
+            "type": "OTP_SMS",
+            "provider": "REST",
+            "initiate": {
+              "type": "sync-rest",
+              "connectivity": {
+                "url": "http://localhost:9091/otp/send",
+                "method": "POST",
+                "retries": 0,
+                "timeoutSeconds": 5
+              },
+              "dataContract": {
+                "response": [
+                  {
+                    "status": [
+                      200
+                    ],
+                    "map": {
+                      "sentTo": {
+                        "from": "body",
+                        "path": "$.sentTo",
+                        "optional": true
+                      },
+                      "expiresIn": {
+                        "from": "body",
+                        "path": "$.expiresIn"
+                      }
+                    }
+                  }
+                ],
+                "request": {
+                  "payload": {
+                    "challengeId": "${challengeId}",
+                    "phone": "${input.phone}"
+                  }
+                }
+              }
+            },
+            "confirm": {
+              "type": "sync-rest",
+              "connectivity": {
+                "url": "http://localhost:9091/otp/check",
+                "method": "POST",
+                "retries": 0,
+                "timeoutSeconds": 5
+              },
+              "dataContract": {
+                "response": [
+                  {
+                    "status": [
+                      200
+                    ],
+                    "outcome": "PASSED"
+                  },
+                  {
+                    "status": [
+                      "4xx"
+                    ],
+                    "outcome": "FAILED"
+                  }
+                ],
+                "request": {
+                  "payload": {
+                    "challengeId": "${challengeId}",
+                    "code": "${proof.code}"
+                  }
+                }
+              }
+            },
+            "confirmSchema": {
+              "type": "object",
+              "required": [
+                "code"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "passThroughOnTechnicalError": false
+      }
+    },
+    {
+      "id": "document-upload",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "required": [
+          "documentType",
+          "documentId"
+        ],
+        "properties": {
+          "documentType": {
+            "type": "string",
+            "enum": [
+              "passport",
+              "id_card"
+            ]
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "identity-verification",
+      "type": "USER_INPUT",
+      "schema": {
+        "type": "object",
+        "required": [
+          "sdkSessionId"
+        ],
+        "properties": {
+          "sdkSessionId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "inputPayload": {
+        "clientTask": "INITIALIZE_IDENTITY_SDK"
+      },
+      "challenge": {
+        "options": [
+          {
+            "type": "KYC_IDENTITY",
+            "provider": "REST",
+            "initiate": {
+              "type": "sync-rest",
+              "connectivity": {
+                "url": "http://localhost:9091/kyc/initiate",
+                "method": "POST",
+                "retries": 0,
+                "timeoutSeconds": 5
+              },
+              "dataContract": {
+                "response": [
+                  {
+                    "status": [
+                      200
+                    ],
+                    "map": {
+                      "sdkToken": {
+                        "from": "body",
+                        "path": "$.sdkToken"
+                      },
+                      "expiresIn": {
+                        "from": "body",
+                        "path": "$.expiresIn"
+                      },
+                      "clientTask": "CAPTURE_SELFIE"
+                    }
+                  }
+                ],
+                "request": {
+                  "payload": {
+                    "operation": "initiateVerification",
+                    "sdkSessionId": "${input.sdkSessionId}"
+                  }
+                }
+              }
+            },
+            "confirm": {
+              "type": "sync-rest",
+              "connectivity": {
+                "url": "http://localhost:9091/kyc/confirm",
+                "method": "POST",
+                "retries": 0,
+                "timeoutSeconds": 5
+              },
+              "dataContract": {
+                "response": [
+                  {
+                    "status": [
+                      200
+                    ],
+                    "outcome": "PASSED"
+                  },
+                  {
+                    "status": [
+                      "4xx"
+                    ],
+                    "outcome": "FAILED"
+                  }
+                ],
+                "request": {
+                  "payload": {
+                    "operation": "confirmVerification",
+                    "sdkSessionId": "${input.sdkSessionId}",
+                    "verificationId": "${proof.verificationId}"
+                  }
+                }
+              }
+            },
+            "confirmSchema": {
+              "type": "object",
+              "required": [
+                "verificationId"
+              ],
+              "properties": {
+                "verificationId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "passThroughOnTechnicalError": false
+      }
+    },
+    {
+      "id": "fraud-check",
+      "type": "INTERNAL",
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:9091/fraud/assess",
+          "method": "POST",
+          "retries": 0,
+          "timeoutSeconds": 10
+        },
+        "dataContract": {
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "score": {
+                  "from": "body",
+                  "path": "$.riskScore"
+                }
+              }
+            }
+          ],
+          "request": {
+            "payload": {
+              "onboardingId": "${onboardingId}",
+              "documentId": "${stored.document-upload.input.documentId}"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "account-opening",
+      "type": "INTERNAL",
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:9091/accounts/open",
+          "method": "POST",
+          "retries": 0,
+          "timeoutSeconds": 5
+        },
+        "dataContract": {
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "accessCode": {
+                  "from": "body",
+                  "path": "$.accessCode"
+                }
+              }
+            }
+          ],
+          "request": {
+            "payload": {
+              "onboardingId": "${onboardingId}"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "onboarding-completed",
+      "type": "COMPLETE_ONBOARDING",
+      "payload": {
+        "message": "Your account is ready"
+      },
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:9091/onboarding:complete",
+          "method": "POST",
+          "retries": 0,
+          "timeoutSeconds": 5
+        },
+        "dataContract": {
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "call": {
+                  "method": "GET",
+                  "url": {
+                    "from": "body",
+                    "path": "$.link"
+                  }
+                },
+                "accessCode": {
+                  "from": "body",
+                  "path": "$.accessCode"
+                }
+              }
+            }
+          ],
+          "request": {
+            "payload": {
+              "onboardingId": "${onboardingId}",
+              "accessCode": "${stored.account-opening.result.accessCode}"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "onboarding-rejected",
+      "type": "REJECT_ONBOARDING",
+      "payload": {
+        "message": "We could not open an account for you."
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "browse-products",
+      "to": "terms-acceptance"
+    },
+    {
+      "from": "terms-acceptance",
+      "to": "phone-verification"
+    },
+    {
+      "from": "phone-verification",
+      "to": "document-upload"
+    },
+    {
+      "from": "document-upload",
+      "to": "identity-verification"
+    },
+    {
+      "from": "identity-verification",
+      "to": "fraud-check"
+    },
+    {
+      "from": "fraud-check",
+      "if": "result.score >= 70",
+      "then": "account-opening",
+      "else": "onboarding-rejected"
+    },
+    {
+      "from": "account-opening",
+      "to": "onboarding-completed"
+    }
+  ]
+}

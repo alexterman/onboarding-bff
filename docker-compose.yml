@@ -27,7 +27,7 @@ services:
   bank-integrations:
     image: wiremock/wiremock:3.13.2
     container_name: onboarding-bff-bank-integrations
-    command: ["--global-response-templating"]
+    command: ["--global-response-templating", "--enable-stub-cors"]
     ports:
       - "${INTEGRATIONS_PORT:-9091}:8080"
     volumes:

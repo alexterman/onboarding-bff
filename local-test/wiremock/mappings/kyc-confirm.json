@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/kyc/confirm"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "matched": true
+    }
+  }
+}

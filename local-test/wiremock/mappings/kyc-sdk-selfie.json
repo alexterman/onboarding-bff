@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/kyc/sdk/selfie"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "verificationId": "verify-{{randomValue length=8 type='ALPHANUMERIC'}}"
+    }
+  }
+}

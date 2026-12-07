@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/kyc/initiate"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "sdkToken": "token-{{randomValue length=10 type='ALPHANUMERIC'}}",
+      "expiresIn": 300
+    }
+  }
+}
