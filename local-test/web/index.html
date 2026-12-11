@@ -155,16 +155,10 @@
       element("form").querySelector("input, select")?.focus();
     }
 
-    const PACKAGES = [
-      { value: "basic", name: "Basic", price: "€0", perks: ["Free debit card", "Send money instantly"], icon: "☕", note: "Coffee in Paris", amount: "−€3.25" },
-      { value: "standard", name: "Standard", price: "€4.99", perks: ["Cashback on card payments", "Free ATM withdrawals"], icon: "🛡", note: "Protected", amount: "up to €100k", featured: true },
-      { value: "premium", name: "Premium", price: "€14.99", perks: ["Metal card", "Travel insurance"], icon: "🏠", note: "House bills", amount: "−€225" },
-    ];
-
-    function showProducts() {
+    function showProducts({ step }) {
       element("title").textContent = "Pick your account";
       element("subtitle").textContent = "Choose the package that fits you. You can change it later.";
-      element("form").replaceChildren(el("div", { className: "packages" }, ...PACKAGES.map(packageCard)));
+      element("form").replaceChildren(el("div", { className: "packages" }, ...(step.payload?.products ?? []).map(packageCard)));
       element("form").onsubmit = (event) => event.preventDefault();
     }
 
@@ -191,12 +185,13 @@
     function showTerms({ step }) {
       const accepted = el("input", { type: "checkbox", required: true });
       const fields = [
-        el("div", { className: "terms" }, step.payload?.text ?? ""),
+        el("div", { className: "terms" }, step.payload?.termsText ?? ""),
         el("label", {}, accepted, "I accept the terms and conditions"),
       ];
 
       showScreen("Terms and conditions", "", fields, "Continue", async () => {
-        show(await submit("terms-acceptance", { acceptTerms: accepted.checked }));
+        const { termsText, termsVersion } = step.payload;
+        show(await submit("terms-acceptance", { acceptTerms: accepted.checked, termsText, termsVersion }));
       });
     }
 
@@ -226,12 +221,22 @@
 
       showScreen("Upload your ID", "Take a photo of your document.", [field("Document type", type), field("Photo", photo)], "Upload", async () => {
         showBusy("Uploading your document…");
-        const uploaded = await callThirdParty("/documents/upload", { documentType: type.value, fileName: photo.files[0].name });
+        const image = await readPhoto(photo.files[0]);
+        const uploaded = await callThirdParty("/documents/upload", { documentType: type.value, fileName: photo.files[0].name, image });
         documentId = uploaded.documentId;
         const answer = await submit("document-upload", { documentType: type.value, documentId });
         collected.push({ label: "Document", value: type.selectedOptions[0].text });
         show(answer);
       });
+    }
+
+    async function readPhoto(file) {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1280 / bitmap.width);
+      const canvas = el("canvas", { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+      return canvas.toDataURL("image/jpeg", 0.8);
     }
 
     function showIdentity({ step, action }) {

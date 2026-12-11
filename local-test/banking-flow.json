@@ -1,7 +1,7 @@
 {
   "id": "banking-onboarding",
   "type": "SIGNUP",
-  "version": 11,
+  "version": 13,
   "steps": [
     {
       "id": "browse-products",
@@ -17,6 +17,30 @@
             "minLength": 1
           }
         }
+      },
+      "integration": {
+        "type": "sync-rest",
+        "connectivity": {
+          "url": "http://localhost:9091/products",
+          "method": "GET",
+          "retries": 0,
+          "timeoutSeconds": 5
+        },
+        "dataContract": {
+          "response": [
+            {
+              "status": [
+                200
+              ],
+              "map": {
+                "products": {
+                  "from": "body",
+                  "path": "$.products"
+                }
+              }
+            }
+          ]
+        }
       }
     },
     {
@@ -25,12 +49,20 @@
       "schema": {
         "type": "object",
         "required": [
-          "acceptTerms"
+          "acceptTerms",
+          "termsText",
+          "termsVersion"
         ],
         "properties": {
           "acceptTerms": {
             "type": "boolean",
             "const": true
+          },
+          "termsText": {
+            "type": "string"
+          },
+          "termsVersion": {
+            "type": "string"
           }
         }
       },
@@ -49,14 +81,29 @@
                 200
               ],
               "map": {
-                "text": {
+                "termsText": {
                   "from": "body",
                   "path": "$.text"
+                },
+                "termsVersion": {
+                  "from": "body",
+                  "path": "$.version"
                 }
               }
             }
           ]
         }
+      },
+      "tamperingProtection": {
+        "fields": [
+          "termsText",
+          "termsVersion"
+        ]
+      },
+      "storeConfig": {
+        "ignoredFields": [
+          "termsText"
+        ]
       }
     },
     {
