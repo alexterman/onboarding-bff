@@ -47,6 +47,14 @@ dependencies {
     testImplementation("com.google.api.grpc:grpc-google-cloud-recaptchaenterprise-v1:3.100.0")
 }
 
+configurations.all {
+    resolutionStrategy.force("com.google.guava:guava:33.7.2-jre", "net.minidev:json-smart:2.5.2")
+}
+
+configurations.runtimeClasspath {
+    resolutionStrategy.activateDependencyLocking()
+}
+
 group = "io.altera"
 version = "0.1.0-SNAPSHOT"
 
