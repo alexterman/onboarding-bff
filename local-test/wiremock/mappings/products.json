@@ -1,0 +1,53 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/products"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "products": [
+        {
+          "value": "basic",
+          "name": "Basic",
+          "price": "€0",
+          "perks": [
+            "Free debit card",
+            "Send money instantly"
+          ],
+          "icon": "☕",
+          "note": "Coffee in Paris",
+          "amount": "−€3.25"
+        },
+        {
+          "value": "standard",
+          "name": "Standard",
+          "price": "€4.99",
+          "perks": [
+            "Cashback on card payments",
+            "Free ATM withdrawals"
+          ],
+          "icon": "🛡",
+          "note": "Protected",
+          "amount": "up to €100k",
+          "featured": true
+        },
+        {
+          "value": "premium",
+          "name": "Premium",
+          "price": "€14.99",
+          "perks": [
+            "Metal card",
+            "Travel insurance"
+          ],
+          "icon": "🏠",
+          "note": "House bills",
+          "amount": "−€225"
+        }
+      ]
+    }
+  }
+}
