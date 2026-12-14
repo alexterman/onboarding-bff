@@ -70,3 +70,10 @@ jobs:
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: 'trivy-results.sarif'
+
+      # Trivy's Maven feed currently omits some published upstream advisories.
+      # Use Trivy's own resolved Gradle inventory to block those explicitly.
+      - name: Check missing Maven advisories in Trivy inventory
+        run: |
+          trivy fs --scanners vuln --format json --list-all-pkgs --output trivy-inventory.json .
+          python3 scripts/trivy_advisory_gate.py trivy-inventory.json
